@@ -253,8 +253,8 @@ const missions=[
 function normalizePlayerProgress(){
  player.done=THREE.MathUtils.clamp(Math.floor(Number(player.done)||0),0,missions.length);
  player.money=Math.max(0,Number.isFinite(player.money)?player.money:2500);
- player.health=THREE.MathUtils.clamp(Number(player.health)||100,0,100);
- player.fuel=THREE.MathUtils.clamp(Number(player.fuel)||100,0,100);
+ player.health=THREE.MathUtils.clamp(Number.isFinite(Number(player.health))?Number(player.health):100,0,100);
+ player.fuel=THREE.MathUtils.clamp(Number.isFinite(Number(player.fuel))?Number(player.fuel):100,0,100);
  player.wanted=THREE.MathUtils.clamp(Math.floor(Number(player.wanted)||0),0,5);
  if(!Number.isInteger(player.mission)||player.mission<0||player.mission>=missions.length||player.mission!==player.done)player.mission=null;
  player.stage=player.mission===null?0:(player.stage===1?1:0);
@@ -263,6 +263,7 @@ function normalizePlayerProgress(){
  for(const type of ['pistol','shotgun','smg'])player.ammo[type]=Math.max(0,Math.floor(Number(player.ammo[type])||0));
 }
 normalizePlayerProgress();
+if(!Number.isFinite(player.yaw))player.yaw=START_POS.yaw;
 const missionMarker=markerFor('mission',shopPoints.mission);let targetMarker=null;
 function setTargetMarker(){if(targetMarker){scene.remove(targetMarker);const i=markers.findIndex(m=>m.group===targetMarker);if(i>=0)markers.splice(i,1);targetMarker=null}if(player.mission!==null){const m=missions[player.mission];targetMarker=markerFor(player.stage===0?'pickup':'drop',player.stage===0?m.pickup:m.drop)}}
 function addFaceFeatures(parent,headY,skin){
@@ -717,7 +718,7 @@ function startGame(){if(started)return;started=true;$('startScreen').style.displ
 if(hasExistingSave){$('startButton').textContent='ПРОДОЛЖИТЬ ИГРУ ↗';$('startCopy').textContent=player.mission!==null?'Сохранение найдено. Текущее задание и его этап сохранены. Продолжай с того места, где остановился.':player.done>0?'Сохранение найдено. Твой прогресс, деньги и положение в городе восстановлены. История продолжается.':'Сохранение найдено. Ты вернёшься в город в той же точке, где закончил прошлый сеанс.';}
 $('startButton').addEventListener('click',startGame);$('resumeButton').addEventListener('click',()=>{paused=false;$('pauseScreen').style.display='none';requestGamePointerLock()});$('pauseSave').addEventListener('click',()=>{syncSave();save()});
 function togglePause(){if(!started||cinematic||shopOpen||phoneOpen)return;paused=!paused;$('pauseScreen').style.display=paused?'flex':'none';if(paused){syncSave();save(true)}}
-function keyDown(e){const k=e.key.toLowerCase();if(e.repeat&&k==='e')return;if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys[k]=true;if(k==='e')interact();if(k==='escape'){if(cinematic)finishCutscene();else togglePause()}if(k==='p'&&started&&!paused){updateHUD();openModal('phonePanel')}if(k==='r')serviceVehicle();if(k==='f')fireWeapon()}
+function keyDown(e){const k=e.key.toLowerCase();if(e.repeat&&k==='e')return;if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys[k]=true;if(k==='e')interact();if(k==='escape'){if(cinematic)finishCutscene();else togglePause()}if(k==='p'&&started&&!paused){updateHUD();openModal('phonePanel')}if(k==='r'&&player.inCar)serviceVehicle();if(k==='f')fireWeapon()}
 function keyUp(e){keys[e.key.toLowerCase()]=false}
 addEventListener('keydown',keyDown);addEventListener('keyup',keyUp);addEventListener('blur',()=>{Object.keys(keys).forEach(k=>keys[k]=false);resetVirtualStick();touchLookPointer=null});
 document.querySelectorAll('[data-key]').forEach(btn=>{let activeKey=null;const down=e=>{e.preventDefault();activeKey=player.inCar?' ':'shift';keys[activeKey]=true;btn.classList.add('active')},up=e=>{e.preventDefault();if(activeKey!==null)keys[activeKey]=false;activeKey=null;btn.classList.remove('active')};btn.addEventListener('pointerdown',down);['pointerup','pointercancel','pointerleave'].forEach(ev=>btn.addEventListener(ev,up))});
