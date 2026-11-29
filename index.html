@@ -435,6 +435,31 @@ function makeMoscowLandmark(kind,cx,cz){
   addSolid(cx,cz,46,30,20);
   return;
  }
+ if(kind==='ostankino'){
+  const base=material(0xc9c9bd),glass=new THREE.MeshStandardMaterial({color:0x9ca8a7,metalness:.55,roughness:.27});
+  box(28,.22,28,park,cx,.11,cz);
+  const tower=new THREE.Mesh(new THREE.CylinderGeometry(2.4,8.5,145,16),base);tower.position.set(cx,72.5,cz);scene.add(tower);
+  for(let y=20;y<128;y+=18)cylinder(2.5,2.5,.9,glass,cx,y,cz,scene,16);
+  const antenna=new THREE.Mesh(new THREE.ConeGeometry(.45,26,8),material(0x9fa6a3));antenna.position.set(cx,158,cz);scene.add(antenna);
+  cylinder(.8,.8,4,material(0xd34b43),cx,145,cz,scene,12);
+  for(let i=0;i<8;i++){const a=i*Math.PI/4;createTree(cx+Math.cos(a)*20,cz+Math.sin(a)*16,.55)}
+  addSolid(cx,cz,18,18,145);return;
+ }
+ if(kind==='sokolniki'||kind==='izmailovo'||kind==='kolomenskoye'||kind==='tsaritsyno'||kind==='strogino'||kind==='krylatskoye'){
+  const forest=material(kind==='strogino'?0x567957:0x617d55),pathMat=material(0xb9b09b),water=material(0x3e7185);
+  box(95,.25,82,forest,cx,.12,cz);
+  for(let i=0;i<40;i++){const x=cx-42+(i%8)*12,z=cz-34+Math.floor(i/8)*17;if(Math.hypot(x-cx,z-cz)>10)createTree(x,z,.55+(i%4)*.08)}
+  if(kind==='izmailovo'||kind==='tsaritsyno'||kind==='kolomenskoye'){
+   box(19,.35,14,material(0xc6b79c),cx,1.1,cz);
+   for(const x of [-7,7])box(2.4,7,2.4,material(0x9d473b),cx+x,4.7,cz);
+   for(const x of [-7,7]){const dome=new THREE.Mesh(new THREE.SphereGeometry(1.7,14,10),material(0xc9a34d));dome.position.set(cx+x,8.5,cz);scene.add(dome)}
+  }else if(kind==='strogino'){
+   const lake=new THREE.Mesh(new THREE.CircleGeometry(22,40),water);lake.rotation.x=-Math.PI/2;lake.position.set(cx, .28, cz);scene.add(lake);
+  }else{
+   const path=new THREE.Mesh(new THREE.RingGeometry(14,17,48),pathMat);path.rotation.x=-Math.PI/2;path.position.set(cx,.28,cz);scene.add(path);
+  }
+  return;
+ }
  if(kind.startsWith('precinct_')){
   const district=POLICE_DISTRICTS.find(d=>'precinct_'+d.id.toLowerCase().replace('ё','е')===kind);
   const fallback=POLICE_DISTRICTS.find(d=>{
@@ -444,39 +469,61 @@ function makeMoscowLandmark(kind,cx,cz){
   makePoliceStation(cx,cz,district||fallback||POLICE_DISTRICTS[0]);return;
  }
 }
-function createMoscowRiver(){
- const pts=MOSCOW_RIVER_PATH,half=10,shape=new THREE.Shape();
+function createRiverRibbon(points,halfWidth,color){
  const left=[],right=[];
- for(let i=0;i<pts.length;i++){const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],dx=b.x-a.x,dz=b.z-a.z,len=Math.max(.001,Math.hypot(dx,dz)),nx=-dz/len,nz=dx/len;left.push({x:pts[i].x+nx*half,z:pts[i].z+nz*half});right.push({x:pts[i].x-nx*half,z:pts[i].z-nz*half})}
- shape.moveTo(left[0].x,left[0].z);left.slice(1).forEach(p=>shape.lineTo(p.x,p.z));right.reverse().forEach(p=>shape.lineTo(p.x,p.z));shape.closePath();
- const water=new THREE.Mesh(new THREE.ShapeGeometry(shape),new THREE.MeshStandardMaterial({color:0x315b70,roughness:.22,metalness:.18,transparent:true,opacity:.94,side:THREE.DoubleSide}));
- water.rotation.x=Math.PI/2;water.position.y=.04;scene.add(water);
+ for(let i=0;i<points.length;i++){
+  const a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)],dx=b.x-a.x,dz=b.z-a.z,len=Math.max(.001,Math.hypot(dx,dz)),nx=-dz/len,nz=dx/len;
+  left.push({x:points[i].x+nx*halfWidth,z:points[i].z+nz*halfWidth});right.push({x:points[i].x-nx*halfWidth,z:points[i].z-nz*halfWidth});
+ }
+ const shape=new THREE.Shape();shape.moveTo(left[0].x,left[0].z);left.slice(1).forEach(p=>shape.lineTo(p.x,p.z));right.reverse().forEach(p=>shape.lineTo(p.x,p.z));shape.closePath();
+ const water=new THREE.Mesh(new THREE.ShapeGeometry(shape),new THREE.MeshStandardMaterial({color,roughness:.2,metalness:.18,transparent:true,opacity:.94,side:THREE.DoubleSide}));
+ water.rotation.x=Math.PI/2;water.position.y=.045;scene.add(water);
  const bank=material(0x8a8778),rail=material(0x424f4e);
- for(let i=0;i<pts.length-1;i++){
-  const a=pts[i],b=pts[i+1],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz),angle=Math.atan2(dz,dx),midX=(a.x+b.x)/2,midZ=(a.z+b.z)/2;
+ for(let i=0;i<points.length-1;i++){
+  const a=points[i],b=points[i+1],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz),angle=Math.atan2(dz,dx),midX=(a.x+b.x)/2,midZ=(a.z+b.z)/2;
   for(const side of [-1,1]){
    const nx=-Math.sin(angle)*side,nz=Math.cos(angle)*side;
-   const promenade=box(len,.18,3,bank,midX,.15,midZ+nz*12,null);promenade.rotation.y=-angle;
-   const railing=box(len,.9,.18,rail,midX,.75,midZ+nz*14,null);railing.rotation.y=-angle;
+   const promenade=box(len,.18,4,bank,midX,.15,midZ+nz*(halfWidth+2),null);promenade.rotation.y=-angle;
+   const railing=box(len,.9,.18,rail,midX,.75,midZ+nz*(halfWidth+4),null);railing.rotation.y=-angle;
   }
  }
- // Seven real crossings connect the north and south road grid.
- for(const x of WORLD.gridX){
-  const z=riverZAt(x),deck=box(15,.48,26,material(0x8b8e87),x,.45,z,null);
-  box(15,.18,1.0,material(0x454f4e),x,.74,z-12.5,null);box(15,.18,1.0,material(0x454f4e),x,.74,z+12.5,null);
-  for(const sx of [-5,5]){box(.34,2.4,.42,rail,x+sx,.1,z-8,null);box(.34,2.4,.42,rail,x+sx,.1,z+8,null)}
+}
+function createMoscowRiver(){
+ createRiverRibbon(MOSCOW_RIVER_PATH,24,0x315b70);
+ createRiverRibbon(MOSCOW_YAUZA_PATH,13,0x396b80);
+ // Bridges are placed only on major streets to keep the river network readable.
+ const bridgeXs=WORLD.gridX.filter(x=>Math.abs(x)%1000<1||Math.abs(x)<1000);
+ for(const x of bridgeXs){
+  const z=riverZAt(x),angle=Math.atan2(riverTangent(x).z,riverTangent(x).x);
+  const deck=box(19,.55,62,material(0x8b8e87),x,.45,z,null);deck.rotation.y=-angle;
+  for(const side of [-1,1]){const rail=box(19,.65,.3,material(0x454f4e),x,.9,z+side*28,null);rail.rotation.y=-angle}
+ }
+ for(const p of [{x:1700,z:-900},{x:1200,z:-350},{x:900,z:100}]){
+  const deck=box(46,.5,18,material(0x8b8e87),p.x,.45,p.z,null);
+  for(const side of [-1,1])box(46,.55,.28,material(0x454f4e),p.x,.82,p.z+side*8.6,null);
  }
 }
 function riverZAt(x){
  const pts=MOSCOW_RIVER_PATH;for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1];if(x>=a.x&&x<=b.x){const t=(x-a.x)/(b.x-a.x);return a.z+(b.z-a.z)*t}}
  return x<pts[0].x?pts[0].z:pts[pts.length-1].z;
 }
-function riverBlocks(x,z){
- const nearestX=THREE.MathUtils.clamp(x,-190,190),center=riverZAt(nearestX);
- if(Math.abs(z-center)>10.5)return false;
- return !WORLD.gridX.some(bridgeX=>Math.abs(x-bridgeX)<7.7&&Math.abs(z-riverZAt(bridgeX))<14.5);
+function riverTangent(x){
+ const pts=MOSCOW_RIVER_PATH;let i=0;while(i<pts.length-2&&x>pts[i+1].x)i++;const a=pts[i],b=pts[i+1];return{x:b.x-a.x,z:b.z-a.z};
 }
-
+function pathDistanceToPoint(points,x,z){
+ let best=Infinity;for(let i=0;i<points.length-1;i++){
+  const a=points[i],b=points[i+1],dx=b.x-a.x,dz=b.z-a.z,len2=dx*dx+dz*dz,t=THREE.MathUtils.clamp(((x-a.x)*dx+(z-a.z)*dz)/len2,0,1);
+  best=Math.min(best,Math.hypot(x-(a.x+t*dx),z-(a.z+t*dz)));
+ }
+ return best;
+}
+function riverBlocks(x,z){
+ const main=pathDistanceToPoint(MOSCOW_RIVER_PATH,x,z)<25.5,yauza=pathDistanceToPoint(MOSCOW_YAUZA_PATH,x,z)<14.5;
+ if(!main&&!yauza)return false;
+ const bridge=main&&WORLD.gridX.some(bx=>Math.abs(x-bx)<9&&Math.abs(z-riverZAt(bx))<34);
+ const yauzaBridge=yauza&&[{x:1700,z:-900},{x:1200,z:-350},{x:900,z:100}].some(p=>Math.abs(x-p.x)<25&&Math.abs(z-p.z)<23);
+ return !(bridge||yauzaBridge);
+}
 const storeDoorAnimations=[];
 const brandedStores=[
  {id:'pyaterochka',brand:'ПЯТЁРОЧКА',x:-100,z:18,kind:'grocery',bg:'#e52b35',accent:'#27a35a',offers:[{name:'Вода 0,5 л',description:'Холодная вода из холодильника',price:35,health:5},{name:'Перекус',description:'Сэндвич и небольшой напиток',price:115,health:18},{name:'Аптечка',description:'Базовый набор первой помощи',price:280,health:38}]},
@@ -528,15 +575,7 @@ const cityMapPlaces=[
  ...brandedStores.filter(store=>!['arms','lukoil','fitservice','medsi'].includes(store.id)).map(store=>({id:store.id,name:store.brand,x:store.x,z:store.z+8.4,color:store.bg,kind:'retail',store}))
 ];
 cityMapPlaces.push(
- {id:'kremlin',name:'КРЕМЛЬ · КРАСНАЯ ПЛОЩАДЬ',x:30,z:25,color:'#c7463d',kind:'landmark'},
- {id:'zaryadye',name:'ЗАРЯДЬЕ',x:-30,z:25,color:'#5c9a62',kind:'landmark'},
- {id:'moscowcity',name:'МОСКВА-СИТИ',x:150,z:-75,color:'#5aa7c7',kind:'landmark'},
- {id:'vdnh',name:'ВДНХ',x:-150,z:-125,color:'#d6b66a',kind:'landmark'},
- {id:'arbat',name:'АРБАТ',x:150,z:-25,color:'#bd8a62',kind:'landmark'},
- {id:'patriarchs',name:'ПАТРИАРШИЕ ПРУДЫ',x:-30,z:-25,color:'#6c99b0',kind:'landmark'},
- {id:'gorky',name:'ПАРК ГОРЬКОГО',x:-30,z:125,color:'#5b9b5a',kind:'landmark'},
- {id:'luzhniki',name:'ЛУЖНИКИ',x:-90,z:125,color:'#d5d9de',kind:'landmark'},
- {id:'msu',name:'МГУ · ВОРОБЬЁВЫ ГОРЫ',x:-150,z:125,color:'#c5aa6c',kind:'landmark'},
+ ...MOSCOW_CELL_FEATURES.map((f,i)=>({id:'landmark_'+i,name:f.name,x:f.x,z:f.z,color:f.kind==='kremlin'?'#c7463d':f.kind==='moscowCity'?'#5aa7c7':f.kind.includes('park')||['zaryadye','gorky','sokolniki','izmailovo','kolomenskoye','tsaritsyno','strogino','krylatskoye'].includes(f.kind)?'#5c9a62':'#d6b66a',kind:'landmark'})),
  ...POLICE_DISTRICTS.map((d,i)=>({id:'police_'+i,name:d.label,x:d.x,z:d.z,color:'#3c80b6',kind:'police'}))
 );
 
