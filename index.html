@@ -406,17 +406,20 @@ function createRetailInterior(store,detailsOnly=false){
  store.interiorGroup=g;return g;
 }
 function updateStoreAnimations(dt,now){
+ if(!player||!player.pos)return;
+ const p=player.pos;
  for(const item of storeDoorAnimations){
-  const store=item.store,p=player.pos;
+  const store=item&&item.store;
+  if(!store||!store.entry||!item.leftDoor||!item.rightDoor)continue;
   const d=Math.hypot(p.x-store.entry.x,p.z-store.entry.z),target=d<5.6?1:0;
   item.open+=(target-item.open)*(1-Math.exp(-dt*7));const slide=1.2*item.open;
   item.leftDoor.position.x=-.82-slide;item.rightDoor.position.x=.82+slide;
-  // Полноценное помещение создаётся только после пересечения дверного проёма.
   const insideNow=!!started&&!paused&&!cinematic&&!player.inCar&&Math.abs(p.x-store.x)<6.55&&p.z<store.z+5.35&&p.z>store.z-5.85;
   if(insideNow&&!store.inside){
    store.inside=true;
-   if(!store.interiorGroup)createRetailInterior(store,true);
-   else store.interiorGroup.visible=true;
+   if(!store.interiorGroup){
+    if(store.group)createRetailInterior(store,true);
+   }else store.interiorGroup.visible=true;
    if(store.staff&&store.staff.group)store.staff.group.visible=true;
   }else if(!insideNow&&store.inside){
    store.inside=false;
