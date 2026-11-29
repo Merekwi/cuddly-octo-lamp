@@ -612,28 +612,54 @@ function trafficPoseClear(car,x,z,yaw,ignoreA=null,ignoreB=null){
   if(!other.alive||other===car||other===ignoreA||other===ignoreB)continue;
   if(obbHit(test,carRect(other)))return false;
  }
+ for(const npc of pedestrians)if(npc.alive&&circleOBBHit(npc.group.position.x,npc.group.position.z,.48,test))return false;
  return true;
 }
 function separateTrafficPair(car,other,attemptX,attemptZ,attemptYaw){
- if(!isTrafficVehicle(car)||!isTrafficVehicle(other)||other.axis==='parked')return false;
- const test={x:attemptX,z:attemptZ,yaw:attemptYaw,halfW:car.halfW,halfL:car.halfL};
- const mtv=vehicleOverlapVector(test,carRect(other));if(!mtv)return false;
- const push=mtv.depth+.3,perpX=-mtv.z,perpZ=mtv.x;
- const candidates=[
-  {x:other.x-mtv.x*push,z:other.z-mtv.z*push},
-  {x:other.x+perpX*(push+1.1),z:other.z+perpZ*(push+1.1)},
-  {x:other.x-perpX*(push+1.1),z:other.z-perpZ*(push+1.1)}
- ];
- for(const point of candidates){
-  if(!trafficPoseClear(other,point.x,point.z,other.yaw,car,other))continue;
-  other.x=point.x;other.z=point.z;other.group.position.set(other.x,.13,other.z);
-  other.speed=Math.max(0,(other.speed||0)*.38);
-  other.aiBlockedFor=Math.max(other.aiBlockedFor||0,1.25);
-  other.aiRecoveryCooldown=0;
-  car.aiBlockedFor=Math.max(car.aiBlockedFor||0,.85);
+ if(!isTrafficVehicle(car)||!isTrafficVehicle(other))return false;
+ const attempted={x:attemptX,z:attemptZ,yaw:attemptYaw,halfW:car.halfW,halfL:car.halfL};
+ const mtv=vehicleOverlapVector(attempted,carRect(other));if(!mtv)return false;
+ const clearance=mtv.depth+.34;
+ // Split the overlap correction between both cars. If one side is blocked, let the other yield more.
+ for(const share of [.52,.72,.32,1,0]){
+  const ax=attemptX+mtv.x*clearance*share,az=attemptZ+mtv.z*clearance*share;
+  const bx=other.x-mtv.x*clearance*(1-share),bz=other.z-mtv.z*clearance*(1-share);
+  const aPose={x:ax,z:az,yaw:attemptYaw,halfW:car.halfW,halfL:car.halfL};
+  const bPose={x:bx,z:bz,yaw:other.yaw,halfW:other.halfW,halfL:other.halfL};
+  if(obbHit(aPose,bPose))continue;
+  if(!trafficPoseClear(car,ax,az,attemptYaw,other))continue;
+  if(!trafficPoseClear(other,bx,bz,other.yaw,car))continue;
+  car.x=ax;car.z=az;car.yaw=attemptYaw;car.group.position.set(ax,.13,az);car.group.rotation.y=attemptYaw;
+  other.x=bx;other.z=bz;other.group.position.set(bx,.13,bz);
+  // Keep both engines running. A contact should cause a brief slowdown, not freeze the whole lane.
+  car.speed=Math.max(0,(car.speed||0)*.78);
+  other.speed=Math.max(0,(other.speed||0)*.82);
+  car.aiBlockedFor=Math.max(car.aiBlockedFor||0,.28);
+  other.aiBlockedFor=Math.max(other.aiBlockedFor||0,.22);
+  for(const unit of [car,other]){
+   const lateral=unit.axis==='x'?unit.z-unit.laneZ:unit.x-unit.laneX;
+   if(Math.abs(lateral)>1.15){
+    unit.aiAvoidOffset=THREE.MathUtils.clamp(lateral,-3.35,3.35);
+    unit.aiAvoidTimer=Math.max(unit.aiAvoidTimer||0,1.25);
+    unit.aiRecoveryCooldown=Math.max(unit.aiRecoveryCooldown||0,.7);
+   }
+  }
   return true;
  }
- other.aiBlockedFor=Math.max(other.aiBlockedFor||0,1.25);other.aiRecoveryCooldown=0;
+ // Tight intersections can prevent a clean split. One car must give way and change lane.
+ const sameLane=car.axis===other.axis&&car.dir===other.dir;
+ const gap=sameLane?(car.axis==='x'?(other.x-car.x)*car.dir:(other.z-car.z)*car.dir):0;
+ const yielding=sameLane?(gap>=0?car:other):(car.trafficId>other.trafficId?car:other);
+ if(!beginTrafficLaneChange(yielding)){
+  yielding.speed=Math.min(yielding.speed||0,1.35);
+  yielding.aiBlockedFor=Math.max(yielding.aiBlockedFor||0,1.35);
+  yielding.aiQueueTime=Math.max(yielding.aiQueueTime||0,1.5);
+ }
+ const passing=yielding===car?other:car;
+ passing.speed=Math.max(0,(passing.speed||0)*.86);
+ passing.aiBlockedFor=Math.max(passing.aiBlockedFor||0,.35);
+ car.speed=Math.max(0,(car.speed||0)*.88);
+ other.speed=Math.max(0,(other.speed||0)*.88);
  return false;
 }
 function resolveVehicleImpact(car,attemptX,attemptZ,attemptYaw){
@@ -641,24 +667,40 @@ function resolveVehicleImpact(car,attemptX,attemptZ,attemptYaw){
  if(!blocker)return;
  if(blocker.type==='person'){
   const npc=blocker.target,impactSpeed=Math.abs(car.speed||0);
-  if(npc?.alive&&impactSpeed>1.05&&now-(car.lastPersonImpactAt||0)>450){
+  if(npc?.alive&&impactSpeed>.28&&now-(car.lastPersonImpactAt||0)>360){
    car.lastPersonImpactAt=now;
-   const damage=THREE.MathUtils.clamp((impactSpeed-1)*17,10,100);
+   const damage=THREE.MathUtils.clamp((impactSpeed-.2)*23,6,100);
    npc.hp=Math.max(0,npc.hp-damage);
    const awayX=npc.group.position.x-car.x,awayZ=npc.group.position.z-car.z,length=Math.max(.01,Math.hypot(awayX,awayZ));
-   if(npc.hp<=0||impactSpeed>=7.2)killPedestrian(npc,'vehicle',car);
+   // At road speed a pedestrian can die from the impact; at low speed they are shoved clear.
+   if(npc.hp<=0||impactSpeed>=5.8)killPedestrian(npc,'vehicle',car);
    else{
-    const shove=1.05+impactSpeed*.18;
-    npc.group.position.x+=awayX/length*shove;npc.group.position.z+=awayZ/length*shove;
+    const shove=2.15+Math.min(1.6,impactSpeed*.14),nx=awayX/length,nz=awayZ/length;
+    const candidates=[
+     {x:npc.group.position.x+nx*shove,z:npc.group.position.z+nz*shove},
+     {x:npc.group.position.x-nx*shove*.55,z:npc.group.position.z-nz*shove*.55}
+    ];
+    const safe=candidates.find(p=>!npcPositionBlocked(p.x,p.z,npc));
+    if(safe){npc.group.position.x=safe.x;npc.group.position.z=safe.z}
     npc.group.rotation.y=Math.atan2(-awayX,-awayZ);
-    if(car.player&&impactSpeed>5.2&&now-(player.lastDamage||0)>700){player.health=Math.max(0,player.health-Math.min(8,(impactSpeed-4)*.6));player.lastDamage=now}
+    if(npc.type==='civilian'){npc.state='flee';npc.walkSpeed=3.25;npc.targetX=npc.group.position.x+nx*12;npc.targetZ=npc.group.position.z+nz*12;npc.think=0}
+    if(car.player&&impactSpeed>3.8&&now-(player.lastDamage||0)>700){player.health=Math.max(0,player.health-Math.min(10,(impactSpeed-3)*.7));player.lastDamage=now}
    }
-   car.speed*=impactSpeed>5?.48:.68;
+   car.speed*=impactSpeed>5?.52:.74;
+   spawnCollisionEffect(npc.group.position.x,npc.group.position.z,impactSpeed*.55,awayX/length,awayZ/length);
   }
   return;
  }
  const other=blocker.type==='vehicle'?blocker.target:null;
- if(other&&isTrafficVehicle(car)&&isTrafficVehicle(other))separateTrafficPair(car,other,attemptX,attemptZ,attemptYaw);
+ if(other&&isTrafficVehicle(car)&&isTrafficVehicle(other)){
+  const relativeSpeed=Math.abs(car.speed||0)+Math.abs(other.speed||0)*.35;
+  separateTrafficPair(car,other,attemptX,attemptZ,attemptYaw);
+  if(relativeSpeed>4.5&&now-(car.lastTrafficImpactAt||0)>650){
+   car.lastTrafficImpactAt=now;
+   spawnCollisionEffect(blocker.x,blocker.z,relativeSpeed*.45,car.x-other.x,car.z-other.z);
+  }
+  return;
+ }
  const relativeSpeed=Math.abs(car.speed)+(other?Math.abs(other.speed)*.42:0);
  if(relativeSpeed>1.6&&now-(car.lastImpactAt||0)>520){
   car.lastImpactAt=now;
@@ -1128,7 +1170,8 @@ function updateTraffic(dt){
   }
   if(nearestGap<11)targetSpeed=Math.min(targetSpeed,Math.max(0,(nearestGap-5.2)*1.05));
   if(nearestGap<7.4&&car.speed<1.6)car.aiQueueTime=(car.aiQueueTime||0)+dt;
-  else car.aiQueueTime=Math.max(0,(car.aiQueueTime||0)-dt*.7);
+  else car.aiQueueTime=Math.max(0,(car.aiQueueTime||0)-dt*1.15);
+  if((car.aiBlockedFor||0)>0&&car.aiAvoidTimer<=0)targetSpeed=Math.max(targetSpeed,car.cruiseSpeed*.42);
   const engine=car.health/100,accel=targetSpeed>car.speed?3.4*(.25+.75*engine):8.4;
   car.speed+=THREE.MathUtils.clamp(targetSpeed-car.speed,-accel*dt,accel*dt);
   car.speed=Math.max(0,car.speed);
@@ -1137,7 +1180,7 @@ function updateTraffic(dt){
   if(!moved)car.aiBlockedFor=(car.aiBlockedFor||0)+dt;
   else car.aiBlockedFor=Math.max(0,(car.aiBlockedFor||0)-dt*.8);
   // A car waiting behind a wreck or a blocked junction tries the other side of its lane.
-  if(car.aiBlockedFor>1.15||car.aiQueueTime>1.35)beginTrafficLaneChange(car);
+  if(car.aiBlockedFor>0.8||car.aiQueueTime>1.2)beginTrafficLaneChange(car);
   car.angularVelocity=THREE.MathUtils.clamp(car.angularVelocity||0,-.35,.35);
   if(Math.abs(car.angularVelocity)>.001){car.yaw+=car.angularVelocity*dt;car.angularVelocity*=Math.exp(-dt*2.8);car.group.rotation.y=car.yaw}
   if(car.axis==='x'&&((car.dir>0&&car.x>WORLD.w/2-7)||(car.dir<0&&car.x<-WORLD.w/2+7))||
