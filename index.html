@@ -538,25 +538,197 @@ const brandedStores=[
  {id:'fitservice',brand:'FIT SERVICE',x:-80,z:32,kind:'garage',bg:'#24292c',accent:'#f28a34',offers:[]},
  {id:'medsi',brand:'МЕДСИ',x:-80,z:-18,kind:'clinic',bg:'#147b79',accent:'#c5eee5',offers:[]}
 ];
+const citySectorCache=new Map(),citySectorQueue=[];
+let cityBuildGroup=null,lastCityStreamAt=0,cityBuildSerial=0;
+const rawSceneAdd=scene.add.bind(scene);
+scene.add=function(...objects){if(cityBuildGroup){cityBuildGroup.add(...objects);return this}rawSceneAdd(...objects);return this};
 function makeCity(){
- groundPlane(WORLD.w,WORLD.d,mats.side,0,0);const xs=WORLD.gridX,zs=WORLD.gridZ;
- xs.forEach(x=>{box(WORLD.road,.12,WORLD.d,mats.road,x,.08,0);box(.14,.025,WORLD.d,mats.line,x-WORLD.road*.26,.155,0);box(.14,.025,WORLD.d,mats.line,x+WORLD.road*.26,.155,0);for(let z=-158;z<=158;z+=13){if(zs.some(v=>Math.abs(v-z)<9))continue;box(.12,.025,3.5,mats.line,x,.16,z)}});
- zs.forEach(z=>{box(WORLD.w,.12,WORLD.road,mats.road,0,.08,z);box(WORLD.w,.025,.14,mats.line,0,.155,z-WORLD.road*.26);box(WORLD.w,.025,.14,mats.line,0,.155,z+WORLD.road*.26);for(let x=-188;x<=188;x+=13){if(xs.some(v=>Math.abs(v-x)<9))continue;box(3.5,.025,.12,mats.line,x,.16,z)}});
- for(const x of xs)for(const z of zs)for(const sign of [-1,1])for(let i=0;i<5;i++){box(1.45,.035,.58,mats.white,x+(i-2)*1.8,.17,z+sign*8.1);box(.58,.035,1.45,mats.white,x+sign*8.1,.17,z+(i-2)*1.8)}
- for(let ix=0;ix<xs.length-1;ix++)for(let iz=0;iz<zs.length-1;iz++){
-  const cx=(xs[ix]+xs[ix+1])/2,cz=(zs[iz]+zs[iz+1])/2,bw=xs[ix+1]-xs[ix]-WORLD.road,bd=zs[iz+1]-zs[iz]-WORLD.road;
-  const landmark=MOSCOW_LANDMARK_CELLS[ix+','+iz];if(landmark){makeMoscowLandmark(landmark,cx,cz);continue;}
-  if(ix===2&&iz===3){box(bw,.18,bd,mats.grass2,cx,.09,cz);box(2.2,.05,bd-3,mats.side,cx,.205,cz);box(bw-3,.05,2.2,mats.side,cx,.205,cz);cylinder(2.7,2.7,.32,material(0x617d7c),cx,.32,cz,scene,32);cylinder(.32,.45,2.1,material(0x8c9b91),cx,1.48,cz,scene,16);sphere(.42,material(0xb4c9c4),cx,2.65,cz);for(let i=0;i<12;i++){const ang=i*Math.PI/6;createTree(cx+Math.cos(ang)*17,cz+Math.sin(ang)*13,.72+Math.random()*.15)}for(const side of [-1,1])for(const sz of [-1,1]){const bx=cx+side*11,bz=cz+sz*8;box(2.4,.18,.65,material(0x795c42),bx,.72,bz);for(const sx of [-.9,.9])cylinder(.07,.07,.7,material(0x343d3c),bx+sx,.37,bz,scene,8)}continue}
-  box(bw,.18,bd,mats.paving,cx,.09,cz);
-  if(ix===1&&iz===1){createBuilding(cx,cz-4,26,15,13,2,'ЛЕНИНГРАДСКИЙ · ЯРОСЛАВСКИЙ · КАЗАНСКИЙ');box(7,.07,13,mats.side,cx,.225,cz+11);box(20,.22,2.2,material(0x344341),cx,3.6,cz+4.2);for(const sx of [-8,8])box(.18,3.45,.18,material(0x4c5856),cx+sx,1.85,cz+4.2);for(const sx of [-1,1]){box(2.4,.75,1.1,material(0x8b9684),cx+sx*17,.48,cz+12);sphere(.7,material(0x5a7955),cx+sx*17,.9,cz+12)}continue}
-  const blocks=[{x:cx-10,z:cz-7,w:15,d:13,h:12+Math.random()*12},{x:cx+10,z:cz+7,w:15,d:13,h:9+Math.random()*15}];
-  blocks.forEach((b,j)=>{const retail=brandedStores.find(store=>Math.abs(store.x-b.x)<.2&&Math.abs(store.z-b.z)<.2);if(retail)createRetailInterior(retail);else createBuilding(b.x,b.z,b.w,b.d,b.h,(ix*5+iz*3+j)%buildingMats.length,j===0&&((ix+iz)%4===0)?'МАГАЗИН':null)});
-  if((ix+iz)%2===0)createTree(cx-19,cz+14,.62);
+ groundPlane(WORLD.w,WORLD.d,mats.side,0,0);
+ const xs=WORLD.gridX,zs=WORLD.gridZ;
+ xs.forEach(x=>{
+  box(WORLD.road,.12,WORLD.d,mats.road,x,.08,0);
+  box(.14,.025,WORLD.d,mats.line,x-WORLD.road*.26,.155,0);
+  box(.14,.025,WORLD.d,mats.line,x+WORLD.road*.26,.155,0);
+ });
+ zs.forEach(z=>{
+  box(WORLD.w,.12,WORLD.road,mats.road,0,.08,z);
+  box(WORLD.w,.025,.14,mats.line,0,.155,z-WORLD.road*.26);
+  box(WORLD.w,.025,.14,mats.line,0,.155,z+WORLD.road*.26);
+ });
+ // Mark pedestrian crossings only around the dense inner city; one instanced mesh avoids thousands of draw calls.
+ const crossingGeometry=new THREE.BoxGeometry(1,.035,1),crossings=[];
+ const coreLines=xs.filter(x=>Math.abs(x)<=1000);
+ for(const x of coreLines)for(const z of coreLines)for(const side of [-1,1])for(let i=0;i<5;i++){
+  crossings.push({x:x+(i-2)*1.8,z:z+side*(WORLD.road/2+3.1),w:1.45,d:.58});
+  crossings.push({x:x+side*(WORLD.road/2+3.1),z:z+(i-2)*1.8,w:.58,d:1.45});
  }
- function streetLamp(x,z){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);cylinder(.11,.16,5.3,material(0x414b49),0,2.65,0,g,10);box(1.15,.16,.48,material(0x414b49),.28,5.18,0,g);box(.88,.09,.35,material(0xf0dfb1),.28,5.04,0,g);addSolid(x,z,.62,.62,5.6)}
- for(let ix=0;ix<xs.length-1;ix++)for(let iz=0;iz<zs.length-1;iz++){const cx=(xs[ix]+xs[ix+1])/2,cz=(zs[iz]+zs[iz+1])/2;if(ix===1&&iz===1)continue;streetLamp(cx-21,cz-16);streetLamp(cx+21,cz+16)}
- createSign('МОСКВА',-30,42,'#d2bc83');createSign('АВТОБАЗА',99,-73,'#e5bc73');createSign('ВОКЗАЛ',-90,-68,'#e7c56f');
+ const crossMesh=new THREE.InstancedMesh(crossingGeometry,mats.white,crossings.length),dummy=new THREE.Object3D();
+ crossings.forEach((v,i)=>{dummy.position.set(v.x,.17,v.z);dummy.scale.set(v.w,1,v.d);dummy.updateMatrix();crossMesh.setMatrixAt(i,dummy.matrix)});
+ crossMesh.instanceMatrix.needsUpdate=true;crossMesh.castShadow=false;crossMesh.receiveShadow=false;scene.add(crossMesh);
+ createMoscowRingRoads();
+ createSign('МОСКВА · ЦЕНТР',-30,-150,'#d2bc83');
+ createSign('ПЛОЩАДЬ ТРЁХ ВОКЗАЛОВ',-90,-68,'#e5bc73');
 }
+function createMoscowRingRoads(){
+ const rings=[{r:285,w:13,label:'БУЛЬВАРНОЕ КОЛЬЦО'},{r:620,w:17,label:'САДОВОЕ КОЛЬЦО'},{r:1750,w:23,label:'ТРЕТЬЕ ТРАНСПОРТНОЕ КОЛЬЦО'}];
+ for(const item of rings){
+  const road=new THREE.Mesh(new THREE.RingGeometry(item.r-item.w/2,item.r+item.w/2,192),mats.road);road.rotation.x=-Math.PI/2;road.position.y=.095;road.receiveShadow=true;scene.add(road);
+  const marking=new THREE.Mesh(new THREE.RingGeometry(item.r-.32,item.r+.32,192),mats.line);marking.rotation.x=-Math.PI/2;marking.position.y=.16;scene.add(marking);
+ }
+}
+function cityCellCenter(ix,iz){return{x:(WORLD.gridX[ix]+WORLD.gridX[ix+1])*.5,z:(WORLD.gridZ[iz]+WORLD.gridZ[iz+1])*.5}}
+function cityCellKey(ix,iz){return ix+','+iz}
+function cityFeatureAt(cx,cz){
+ const landmark=MOSCOW_CELL_FEATURES.find(f=>Math.abs(f.x-cx)<.8&&Math.abs(f.z-cz)<.8);
+ if(landmark)return{type:'landmark',feature:landmark};
+ const precinct=POLICE_DISTRICTS.find(d=>Math.abs(d.x-cx)<.8&&Math.abs(d.z-cz)<.8);
+ if(precinct)return{type:'precinct',district:precinct};
+ return null;
+}
+function makeCityTreeCluster(cx,cz,count,spreadX,spreadZ,seed){
+ for(let i=0;i<count;i++){
+  const a=(i*2.399963229728653+(seed||0))%Math.PI*2,r=.35+((i*37+seed*11)%61)/100;
+  createTree(cx+Math.cos(a)*spreadX*r,cz+Math.sin(a)*spreadZ*r,.52+((i*13)%5)*.09);
+ }
+}
+function makeDistantCityCell(cx,cz,bw,bd,ix,iz){
+ const base=box(bw-WORLD.road-2,.12,bd-WORLD.road-2,mats.paving,cx,.08,cz);base.receiveShadow=false;base.castShadow=false;
+ const seed=Math.abs(Math.sin(ix*127.1+iz*311.7)*43758.5453),theme=cityAreaTheme(cx,cz);
+ const count=3+(Math.floor(seed*10)%3),usableW=Math.max(40,bw-WORLD.road-50),usableD=Math.max(40,bd-WORLD.road-50);
+ for(let i=0;i<count;i++){
+  const a=(i*2.399+seed*6.28),rx=Math.cos(a)*usableW*.28,rz=Math.sin(a)*usableD*.28;
+  const w=Math.min(62,Math.max(24,usableW*(.18+(i%2)*.04))),d=Math.min(44,Math.max(22,usableD*(.15+(i%3)*.025)));
+  const h=theme==='business'?65+(i%3)*25:theme==='park'?12+(i%2)*8:25+(i%4)*13;
+  const proxy=box(w,h,d,buildingMats[(ix*3+iz*5+i+buildingMats.length*8)%buildingMats.length],cx+rx,h/2+.18,cz+rz);
+  proxy.castShadow=false;proxy.receiveShadow=false;
+ }
+}
+function cityAreaTheme(x,z){
+ const r=Math.hypot(x,z);
+ if(r<1250)return'historic';
+ if(x<-1800&&z<-500)return'park';
+ if(x<-1800&&z>500)return'park';
+ if(x>1800&&z<-400)return'residential';
+ if(x>1500&&z>1500)return'green';
+ if(Math.abs(x)<2600&&Math.abs(z)<2600)return'residential';
+ if(r>3900)return'outer';
+ return'neighbourhood';
+}
+function makeDetailedCityCell(cx,cz,bw,bd,ix,iz){
+ const legacyX=ix-MOSCOW_CORE_START,legacyZ=iz-MOSCOW_CORE_START;
+ const isLegacyCore=legacyX>=0&&legacyX<6&&legacyZ>=0&&legacyZ<6;
+ const feature=cityFeatureAt(cx,cz);
+ if(feature?.type==='landmark'){makeMoscowLandmark(feature.feature.kind,cx,cz);return}
+ if(feature?.type==='precinct'){makePoliceStation(cx,cz,feature.district);return}
+ if(isLegacyCore&&legacyX===1&&legacyZ===1){
+  box(bw,.18,bd,mats.paving,cx,.09,cz);
+  createBuilding(cx,cz-4,26,15,13,2,'ПЛОЩАДЬ ТРЁХ ВОКЗАЛОВ');
+  box(7,.07,13,mats.side,cx,.225,cz+11);box(20,.22,2.2,material(0x344341),cx,3.6,cz+4.2);
+  for(const sx of [-8,8])box(.18,3.45,.18,material(0x4c5856),cx+sx,1.85,cz+4.2);
+  for(const sx of [-1,1]){box(2.4,.75,1.1,material(0x8b9684),cx+sx*17,.48,cz+12);sphere(.7,material(0x5a7955),cx+sx*17,.9,cz+12)}
+  return;
+ }
+ if(isLegacyCore&&legacyX===2&&legacyZ===3){
+  box(bw,.18,bd,mats.grass2,cx,.09,cz);box(2.2,.05,bd-3,mats.side,cx,.205,cz);box(bw-3,.05,2.2,mats.side,cx,.205,cz);
+  cylinder(2.7,2.7,.32,material(0x617d7c),cx,.32,cz,scene,32);cylinder(.32,.45,2.1,material(0x8c9b91),cx,1.48,cz,scene,16);sphere(.42,material(0xb4c9c4),cx,2.65,cz);
+  makeCityTreeCluster(cx,cz,12,17,13,ix+iz);
+  return;
+ }
+ box(bw-WORLD.road,.18,bd-WORLD.road,mats.paving,cx,.09,cz);
+ const stores=brandedStores.filter(store=>store.x>WORLD.gridX[ix]&&store.x<WORLD.gridX[ix+1]&&store.z>WORLD.gridZ[iz]&&store.z<WORLD.gridZ[iz+1]);
+ stores.forEach(store=>{if(!store.group)createRetailInterior(store)});
+ const seed=Math.abs(Math.sin(ix*127.1+iz*311.7)*43758.5453),theme=cityAreaTheme(cx,cz);
+ const inner=(bw<100||bd<100),margin=inner?10:Math.max(18,WORLD.road*.9),usableW=Math.max(18,bw-WORLD.road-2*margin),usableD=Math.max(18,bd-WORLD.road-2*margin);
+ if(inner){
+  for(let j=0;j<2;j++){
+   const x=cx+(j===0?-1:1)*Math.min(10,usableW*.2),z=cz+(j===0?-1:1)*Math.min(7,usableD*.2);
+   const store=stores.find(q=>Math.hypot(q.x-x,q.z-z)<12);
+   if(!store)createBuilding(x,z,Math.min(20,usableW*.38),Math.min(17,usableD*.4),11+((ix+iz+j)%4)*4,(ix*5+iz*3+j)%buildingMats.length,j===0&&((ix+iz)%4===0)?'МАГАЗИН':null);
+  }
+  if((ix+iz)%2===0)createTree(cx-19,cz+14,.62);
+  return;
+ }
+ const buildingCount=theme==='outer'?3:theme==='park'?2:4;
+ for(let j=0;j<buildingCount;j++){
+  const angle=(j*2.399963+seed*6.28),radius=.25+(j%2)*.16;
+  const x=cx+Math.cos(angle)*usableW*radius,z=cz+Math.sin(angle)*usableD*radius;
+  const w=Math.min(theme==='historic'?48:66,Math.max(24,usableW*(.19+(j%2)*.035)));
+  const d=Math.min(theme==='historic'?31:43,Math.max(18,usableD*(.17+(j%3)*.025)));
+  const h=theme==='business'?62+(j%3)*25:theme==='historic'?16+(j%4)*7:theme==='outer'?12+(j%3)*8:25+(j%5)*10;
+  createBuilding(x,z,w,d,h,(ix*5+iz*3+j)%buildingMats.length,j===0&&((ix+iz)%5===0)?'МОСКВА':null);
+ }
+ const treeCount=theme==='park'||theme==='green'?12:theme==='outer'?5:7;
+ makeCityTreeCluster(cx,cz,treeCount,usableW*.42,usableD*.4,ix*3+iz);
+ if(theme==='residential'&&seed>.35){
+  for(let k=-1;k<=1;k++){const x=cx+k*9;box(4,.25,2.4,material(0x8b8b7b),x,.22,cz+usableD*.35);box(.18,1.2,.18,material(0x444c4a),x-1.6,.7,cz+usableD*.35)}
+ }
+ if(((ix*7+iz*3)%4)===0){
+  const sign=createSign(theme==='business'?'ДЕЛОВОЙ ЦЕНТР':theme==='park'?'ПАРК':'МОСКВА',cx,cz+bd*.42,'#e7c56f');
+  sign.scale.set(.65,.65,.65);
+ }
+}
+function buildCitySector(ix,iz,level){
+ const key=cityCellKey(ix,iz),group=new THREE.Group(),solidStart=solids.length,carStart=cars.length,pedStart=pedestrians.length,storeRefs=[];
+ rawSceneAdd(group);cityBuildGroup=group;
+ try{
+  const c=cityCellCenter(ix,iz),bw=WORLD.gridX[ix+1]-WORLD.gridX[ix],bd=WORLD.gridZ[iz+1]-WORLD.gridZ[iz];
+  if(level==='far')makeDistantCityCell(c.x,c.z,bw,bd,ix,iz);
+  else{
+   makeDetailedCityCell(c.x,c.z,bw,bd,ix,iz);
+   // Each loaded neighbourhood contributes a little traffic and pedestrian life.
+   const legacyX=ix-MOSCOW_CORE_START,legacyZ=iz-MOSCOW_CORE_START,core=legacyX>=0&&legacyX<6&&legacyZ>=0&&legacyZ<6;
+   if(!core&&Math.abs(c.x)>500||!core&&Math.abs(c.z)>500){
+    const seed=Math.abs(Math.sin(ix*71.7+iz*19.3)*10000);
+    if(seed%3<1.6){
+     const xLine=WORLD.gridX[ix]+WORLD.road*.34,zLine=WORLD.gridZ[iz]+WORLD.road*.34;
+     createCar(c.x,zLine,(seed%2)<1? -Math.PI/2:Math.PI/2,['#b7bcb8','#8e4038','#354a5c','#b9a15f'][Math.floor(seed)%4],{axis:'x',speed:8+(seed%6),dir:(seed%2)<1?1:-1});
+    }
+    if(seed%4<1.3){
+     const z= c.z+(seed%2?12:-12),x=c.x+(seed%3?16:-16);
+     if(!riverBlocks(x,z)&&Math.abs(x)<WORLD.w/2-30&&Math.abs(z)<WORLD.d/2-30){const npc=createPerson(x,z,'civilian');npc.walkSpeed=.85+(seed%7)*.12}
+    }
+   }
+  }
+  for(const store of brandedStores)if(store.group&&store.x>WORLD.gridX[ix]&&store.x<WORLD.gridX[ix+1]&&store.z>WORLD.gridZ[iz]&&store.z<WORLD.gridZ[iz+1])storeRefs.push(store);
+ }finally{cityBuildGroup=null}
+ const sector={key,ix,iz,level,group,solids:solids.slice(solidStart),cars:cars.slice(carStart),pedestrians:pedestrians.slice(pedStart),storeRefs};
+ citySectorCache.set(key,sector);return sector;
+}
+function disposeCitySector(sector){
+ if(!sector)return;scene.remove(sector.group);
+ for(const solid of sector.solids){const i=solids.indexOf(solid);if(i>=0)solids.splice(i,1)}
+ for(const car of sector.cars){car.alive=false;const i=cars.indexOf(car);if(i>=0)cars.splice(i,1)}
+ for(const npc of sector.pedestrians){npc.alive=false;const i=pedestrians.indexOf(npc);if(i>=0)pedestrians.splice(i,1)}
+ for(const store of sector.storeRefs){
+  store.group=null;store.interiorGroup=null;store.staff=null;store.inside=false;
+  for(let i=storeDoorAnimations.length-1;i>=0;i--)if(storeDoorAnimations[i].store===store)storeDoorAnimations.splice(i,1);
+ }
+ const geometries=new Set();sector.group.traverse(o=>{if(o.geometry)geometries.add(o.geometry)});geometries.forEach(g=>g.dispose());sector.group.clear();
+ citySectorCache.delete(sector.key);
+}
+function updateCityStreaming(force=false){
+ if(!player||!player.pos)return;
+ const now=performance.now();if(!force&&now-lastCityStreamAt<180)return;lastCityStreamAt=now;
+ const fx=Math.sin(cameraYaw||0),fz=-Math.cos(cameraYaw||0),wanted=new Map(),queue=[];
+ for(let ix=0;ix<WORLD.gridX.length-1;ix++)for(let iz=0;iz<WORLD.gridZ.length-1;iz++){
+  const c=cityCellCenter(ix,iz),dx=c.x-player.pos.x,dz=c.z-player.pos.z,dist=Math.hypot(dx,dz),dot=dist<1?1:(dx*fx+dz*fz)/dist;
+  const behind=dot<-.45&&dist>260;
+  let level=null;if(dist<540&&!behind)level='near';else if(dist<1780&&!behind&&dot>-.72)level='far';
+  const key=cityCellKey(ix,iz),sector=citySectorCache.get(key);
+  if(level)wanted.set(key,level);
+  if(sector&&(!level||sector.level!==level)){
+   const preserve=sector.storeRefs.length>0&&dist<4200;
+   if(!preserve)disposeCitySector(sector);
+  }
+  if(level&&(!citySectorCache.has(key)||citySectorCache.get(key).level!==level))queue.push({ix,iz,level,dist});
+ }
+ queue.sort((a,b)=>a.dist-b.dist);citySectorQueue.length=0;citySectorQueue.push(...queue);
+ const allowance=force?10:2;
+ for(let i=0;i<Math.min(allowance,citySectorQueue.length);i++){
+  const item=citySectorQueue[i];if(!citySectorCache.has(cityCellKey(item.ix,item.iz)))buildCitySector(item.ix,item.iz,item.level);
+ }
+}
+
 makeCity();
 createMoscowRiver();
 const kioskCenters={weapon:{x:51,z:18,label:'ОРУЖЕЙНЫЙ'},gas:{x:109,z:10,label:'АЗС'},garage:{x:-70,z:10,label:'АВТОСЕРВИС'},clinic:{x:-72,z:-39,label:'КЛИНИКА'}};
