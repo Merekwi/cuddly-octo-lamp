@@ -1295,6 +1295,48 @@ function createBulletLine(a,b,color){const geo=new THREE.BufferGeometry().setFro
 const raycaster=new THREE.Raycaster();
 function fireWeapon(){if(!started||paused||cinematic||shopOpen||phoneOpen||mapOpen||policeDialogOpen)return;if(player.inCar){toast('Выйди из машины, чтобы стрелять');return}const type=player.equipped;if(type==='unarmed'){toast('В магазине можно купить оружие');return}const w=weaponInfo[type],now=performance.now();if(now-player.lastShot<w.rate*1000)return;player.lastShot=now;if((player.ammo[type]||0)<=0){toast('Патроны закончились. Загляни в оружейный магазин.');return}player.ammo[type]--;let hitAny=false;const shots=type==='shotgun'?5:1;for(let i=0;i<shots;i++){const direction=new THREE.Vector3();camera.getWorldDirection(direction);if(shots>1){direction.x+=(Math.random()-.5)*.11;direction.y+=(Math.random()-.5)*.08;direction.z+=(Math.random()-.5)*.11;direction.normalize()}raycaster.set(camera.position.clone(),direction);raycaster.far=w.range;const targets=pedestrians.filter(n=>n.alive).flatMap(n=>n.group.children);const hits=raycaster.intersectObjects(targets,false);const end=camera.position.clone().add(direction.clone().multiplyScalar(w.range));const wallDistance=nearestSolidDistance(camera.position,direction,w.range);if(hits.length&&hits[0].distance<wallDistance){const h=hits[0],npc=h.object.userData.npc;if(npc&&npc.alive){if(npc.type==='police'){npc.underFireUntil=performance.now()+14000;npc.patience=0;player.wanted=Math.max(3,player.wanted);toast('Сотрудник полиции вызвал вооружённое подкрепление!')}npc.hp-=w.damage;if(npc.hp<=0)killPedestrian(npc,'weapon');hitAny=true;end.copy(h.point)}}createBulletLine(camera.position.clone(),end,0xffd18a)}if(!hitAny&&type==='pistol')toast('Выстрел');updateHUD();syncSave();save(true)}
 canvas.addEventListener('pointerdown',e=>{if(e.button===0&&pointerLocked)fireWeapon()});$('touchFire').addEventListener('pointerdown',e=>{e.preventDefault();if(player.inCar)serviceVehicle();else fireWeapon()});
+function planVehicleAvoidance(car,desiredYaw,lookAhead){
+ const offsets=[0,.22,-.22,.42,-.42,.68,-.68,.96,-.96,1.28,-1.28,1.62,-1.62,2.05,-2.05];
+ const startYaw=car.yaw||0,distance=THREE.MathUtils.clamp(lookAhead||7,4.2,22);
+ let best=null;
+ for(const offset of offsets){
+  const finalYaw=desiredYaw+offset,turn=angleDelta(startYaw,finalYaw),steps=Math.max(4,Math.ceil(distance/1.35));
+  let x=car.x,z=car.z,clear=true;
+  for(let i=1;i<=steps;i++){
+   const t=i/steps,yaw=startYaw+turn*(t*t*(3-2*t)),step=distance/steps;
+   x+=-Math.sin(yaw)*step;z+=-Math.cos(yaw)*step;
+   if(!trafficPoseClear(car,x,z,yaw)){clear=false;break}
+  }
+  if(!clear)continue;
+  const laneOffset=car.axis==='x'?Math.abs(z-(car.laneZ+(car.aiAvoidOffset||0))):Math.abs(x-(car.laneX+(car.aiAvoidOffset||0)));
+  const score=Math.abs(offset)*2.1+Math.abs(turn)*.14+laneOffset*.11;
+  if(!best||score<best.score)best={yaw:finalYaw,offset,score,clear:true};
+ }
+ return best;
+}
+function applyAIVehicleMotion(car,desiredYaw,targetSpeed,dt,maxSpeed){
+ const lookAhead=4.8+Math.abs(car.speed||0)*.82,plan=planVehicleAvoidance(car,desiredYaw,lookAhead);
+ if(!plan){
+  car.aiBlockedFor=(car.aiBlockedFor||0)+dt;
+  car.speed=Math.max(0,(car.speed||0)-30*dt);
+  if(car.aiBlockedFor>1.5){
+   const reverse=planVehicleAvoidance(car,car.yaw+Math.PI,4.5);
+   if(reverse){car.speed=Math.max(-2.2,(car.speed||0)-8*dt);const back=new THREE.Vector3(Math.sin(car.yaw),0,Math.cos(car.yaw));moveCar(car,back.x*Math.abs(car.speed)*dt,back.z*Math.abs(car.speed)*dt,car.yaw);return true}
+  }
+  return false;
+ }
+ car.aiBlockedFor=Math.max(0,(car.aiBlockedFor||0)-dt*1.2);
+ const turn=angleDelta(car.yaw,plan.yaw),steerRate=plan.offset===0?3.7:2.7;
+ const yaw=car.yaw+THREE.MathUtils.clamp(turn,-steerRate*dt,steerRate*dt);
+ const turnPenalty=1-THREE.MathUtils.clamp(Math.abs(plan.offset)*.24,0,.42);
+ const safeSpeed=targetSpeed*turnPenalty;
+ const accel=safeSpeed>(car.speed||0)?3.1:12.5;
+ car.speed=THREE.MathUtils.clamp((car.speed||0)+THREE.MathUtils.clamp(safeSpeed-(car.speed||0),-accel*dt,accel*dt),0,maxSpeed);
+ const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+ const moved=moveCar(car,forward.x*car.speed*dt,forward.z*car.speed*dt,yaw);
+ if(!moved){car.aiBlockedFor=(car.aiBlockedFor||0)+dt;car.speed=Math.max(0,car.speed-9*dt)}
+ return moved;
+}
 function beginTrafficLaneChange(car){
  if(!isTrafficVehicle(car)||(car.aiAvoidTimer||0)>0||(car.aiRecoveryCooldown||0)>0)return false;
  const offsets=(car.trafficId%2===0?[3.35,-3.35]:[-3.35,3.35]);
@@ -1311,46 +1353,39 @@ function beginTrafficLaneChange(car){
 function updateTraffic(dt){
  for(const car of cars){
   if(car.player||car.police||car.aiStolen||carjackState?.car===car||car.axis==='parked'||!car.alive)continue;
-  car.impactCooldown=Math.max(0,(car.impactCooldown||0)-dt);
   car.aiAvoidTimer=Math.max(0,(car.aiAvoidTimer||0)-dt);
   car.aiRecoveryCooldown=Math.max(0,(car.aiRecoveryCooldown||0)-dt);
   if(car.aiAvoidTimer<=0)car.aiAvoidOffset=0;
-  const laneOffset=car.aiAvoidOffset||0;
-  const targetYaw=car.axis==='x'?(car.dir>0?-Math.PI/2:Math.PI/2):(car.dir>0?Math.PI:0);
-  let desiredYaw=targetYaw;
-  if(car.axis==='x'){
-   const laneError=car.laneZ+laneOffset-car.z;desiredYaw-=car.dir*THREE.MathUtils.clamp(laneError*.055,-.19,.19);
-  }else{
-   const laneError=car.laneX+laneOffset-car.x;desiredYaw+=car.dir*THREE.MathUtils.clamp(laneError*.055,-.19,.19);
-  }
-  car.yaw+=angleDelta(car.yaw,desiredYaw)*(1-Math.exp(-dt*2.4));
+  let desiredYaw=car.axis==='x'?(car.dir>0?-Math.PI/2:Math.PI/2):(car.dir>0?Math.PI:0);
+  if(car.axis==='x'){const error=car.laneZ+(car.aiAvoidOffset||0)-car.z;desiredYaw-=car.dir*THREE.MathUtils.clamp(error*.06,-.25,.25)}
+  else{const error=car.laneX+(car.aiAvoidOffset||0)-car.x;desiredYaw+=car.dir*THREE.MathUtils.clamp(error*.06,-.25,.25)}
   let targetSpeed=car.health<=0?0:car.cruiseSpeed*(.32+.68*THREE.MathUtils.clamp(car.health/100,0,1));
-  let nearestGap=Infinity;
+  let nearestGap=Infinity,frontRisk=0;
   for(const other of cars){
-   if(other===car||!other.alive||other.axis!==car.axis)continue;
-   const sameDirection=other.dir===car.dir;
+   if(other===car||!other.alive)continue;
    const lateral=car.axis==='x'?Math.abs(other.z-car.z):Math.abs(other.x-car.x);
-   if(lateral>2.85)continue;
-   const gap=car.axis==='x'?(other.x-car.x)*car.dir:(other.z-car.z)*car.dir;
-   if(gap>0&&gap<nearestGap)nearestGap=gap;
-   // Opposite-direction cars should not be treated as a car queue.
-   if(!sameDirection&&gap>0&&gap<5)targetSpeed=Math.min(targetSpeed,1.2);
+   const otherAlong=car.axis==='x'?other.x-car.x:other.z-car.z;
+   const gap=otherAlong*car.dir;
+   if(lateral<3.6&&gap>0&&gap<nearestGap)nearestGap=gap;
+   const movingToward=other.axis===car.axis&&other.dir!==car.dir&&lateral<3.2&&Math.abs(otherAlong)<10;
+   if(movingToward)frontRisk=Math.max(frontRisk,1);
   }
-  if(nearestGap<11)targetSpeed=Math.min(targetSpeed,Math.max(0,(nearestGap-5.2)*1.05));
-  if(nearestGap<7.4&&car.speed<1.6)car.aiQueueTime=(car.aiQueueTime||0)+dt;
-  else car.aiQueueTime=Math.max(0,(car.aiQueueTime||0)-dt*1.15);
-  if((car.aiBlockedFor||0)>0&&car.aiAvoidTimer<=0)targetSpeed=Math.max(targetSpeed,car.cruiseSpeed*.42);
-  const engine=car.health/100,accel=targetSpeed>car.speed?3.4*(.25+.75*engine):8.4;
-  car.speed+=THREE.MathUtils.clamp(targetSpeed-car.speed,-accel*dt,accel*dt);
-  car.speed=Math.max(0,car.speed);
-  const forward=new THREE.Vector3(-Math.sin(car.yaw),0,-Math.cos(car.yaw));
-  const moved=moveCar(car,forward.x*car.speed*dt,forward.z*car.speed*dt,car.yaw);
-  if(!moved)car.aiBlockedFor=(car.aiBlockedFor||0)+dt;
-  else car.aiBlockedFor=Math.max(0,(car.aiBlockedFor||0)-dt*.8);
-  // A car waiting behind a wreck or a blocked junction tries the other side of its lane.
-  if(car.aiBlockedFor>0.8||car.aiQueueTime>1.2)beginTrafficLaneChange(car);
-  car.angularVelocity=THREE.MathUtils.clamp(car.angularVelocity||0,-.35,.35);
-  if(Math.abs(car.angularVelocity)>.001){car.yaw+=car.angularVelocity*dt;car.angularVelocity*=Math.exp(-dt*2.8);car.group.rotation.y=car.yaw}
+  if(nearestGap<22){
+   const stoppingDistance=4.8+(car.speed*car.speed)/15;
+   const safeGap=Math.max(6,stoppingDistance);
+   if(nearestGap<safeGap+7)targetSpeed=Math.min(targetSpeed,Math.max(0,(nearestGap-safeGap)*1.65));
+  }
+  if(frontRisk)targetSpeed=Math.min(targetSpeed,Math.max(0,car.speed-7*dt));
+  if((car.aiQueueTime||0)>1.1)targetSpeed=Math.min(targetSpeed,car.cruiseSpeed*.7);
+  const oldX=car.x,oldZ=car.z,moved=applyAIVehicleMotion(car,desiredYaw,targetSpeed,dt,car.cruiseSpeed);
+  const actualStep=Math.hypot(car.x-oldX,car.z-oldZ);
+  if(actualStep<.02&&(car.speed||0)<1.2)car.aiQueueTime=(car.aiQueueTime||0)+dt;
+  else car.aiQueueTime=Math.max(0,(car.aiQueueTime||0)-dt*1.8);
+  if(car.aiBlockedFor>1.2||car.aiQueueTime>2.0){
+   if(beginTrafficLaneChange(car)){car.speed=Math.max(car.speed,1.2);car.aiBlockedFor=0}
+  }
+  car.angularVelocity=THREE.MathUtils.clamp(car.angularVelocity||0,-.28,.28);
+  if(Math.abs(car.angularVelocity)>.001){car.yaw+=car.angularVelocity*dt;car.angularVelocity*=Math.exp(-dt*3.1);car.group.rotation.y=car.yaw}
   if(car.axis==='x'&&((car.dir>0&&car.x>WORLD.w/2-7)||(car.dir<0&&car.x<-WORLD.w/2+7))||
      car.axis==='z'&&((car.dir>0&&car.z>WORLD.d/2-7)||(car.dir<0&&car.z<-WORLD.d/2+7))){
    car.x=car.axis==='x'?(car.dir>0?-WORLD.w/2+7:WORLD.w/2-7):car.x;
