@@ -1304,7 +1304,7 @@ function updateHUD(){
  $('money').textContent=Math.round(player.money).toLocaleString('ru-RU')+' ₽';
  $('clock').textContent=String(Math.floor(gameTime)%24).padStart(2,'0')+':'+String(Math.floor((gameTime%1)*60)).padStart(2,'0');
  $('wanted').textContent='★'.repeat(player.wanted)+'☆'.repeat(5-player.wanted);
- $('wantedStatus').textContent=player.wanted===0?'Чисто':policeIntel?.mode==='pursuit'?'Визуальный контакт':'Поиск по ориентировке';
+ $('wantedStatus').textContent=player.wanted===0?'Чисто':policeIntel?.mode==='pursuit'?'Патруль видит':'Район ищут';
  $('wantedStatus').style.color=player.wanted===0?'#a8b5ae':policeIntel?.mode==='pursuit'?'#ff8b79':'#e9c879';
  $('healthBar').style.width=player.health+'%';$('healthText').textContent=Math.round(player.health)+'%';
  $('fuelHud').style.display=player.inCar?'flex':'none';$('fuelBar').style.width=player.fuel+'%';$('fuelText').textContent=Math.round(player.fuel)+'%';
