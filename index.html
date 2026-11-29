@@ -868,7 +868,12 @@ function updatePoliceOfficer(dt){
  if(d>18){
   removePoliceOfficer();police.state='approach';police.approach=findPoliceRoadPoint(player.pos);police.route=buildPoliceRoute(police,police.approach).slice(1);police.routeIndex=0;police.routeTarget={x:player.pos.x,z:player.pos.z};police.blockedTime=0;return;
  }
- if(d>2.55){police.state='officer_approach';moveNpcAgent(policeOfficer,target.x,target.z,2.45,dt);return}
+ if(d>2.55){
+  police.state='officer_approach';const moved=moveNpcAgent(policeOfficer,target.x,target.z,2.45,dt);
+  policeOfficer.walk+=dt;const swing=Math.sin(policeOfficer.walk*8)*(moved?.26:.02);
+  if(policeOfficer.limbs){policeOfficer.limbs.legs[0].rotation.x=swing;policeOfficer.limbs.legs[1].rotation.x=-swing;policeOfficer.limbs.arms[0].rotation.x=-swing*.75;policeOfficer.limbs.arms[1].rotation.x=swing*.75}
+  return;
+ }
  police.state='talk';
 }
 function wantedLogic(dt){
@@ -894,14 +899,14 @@ function wantedLogic(dt){
    const sides=[-1,1].map(side=>({side,pos:getDoorWorldPosition(police,side,2.7)})).filter(o=>!npcPositionBlocked(o.pos.x,o.pos.z,null));
    sides.sort((a,b)=>Math.hypot(a.pos.x-player.pos.x,a.pos.z-player.pos.z)-Math.hypot(b.pos.x-player.pos.x,b.pos.z-player.pos.z));
    const side=sides[0]?.side||-1,pos=sides[0]?.pos||getDoorWorldPosition(police,side,2.7);
-   policeOfficer=createPerson(pos.x,pos.z,'police');policeOfficer.group.rotation.y=police.yaw;policeOfficer.walkSpeed=2.45;
+   police.exitSide=side;policeOfficer=createPerson(pos.x,pos.z,'police');policeOfficer.group.rotation.y=police.yaw;policeOfficer.walkSpeed=2.45;
    police.state='officer_approach';police.exitTimer=0;setDoorOpen(police,side,1);
    toast('Полицейский вышел из патрульной машины и направляется к тебе');
   }
   return;
  }
  if(police.state==='officer_approach'||police.state==='talk'){
-  police.exitTimer+=dt;if(police.exitTimer>.5&&policeOfficer)setDoorOpen(police,-1,0);
+  police.exitTimer+=dt;if(police.exitTimer>.5&&policeOfficer)setDoorOpen(police,police.exitSide||-1,0);
   updatePoliceOfficer(dt);
  }
 }
