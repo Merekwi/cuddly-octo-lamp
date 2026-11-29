@@ -204,18 +204,18 @@ function setTargetMarker(){if(targetMarker){scene.remove(targetMarker);const i=m
 function createPerson(x,z,type){
  const g=new THREE.Group();g.position.set(x,.14,z);scene.add(g);
  const jacket=material(type==='enemy'?0x743c36:type==='police'?0x243f61:type==='contact'?0x9a7142:([0x4e6d72,0x8a745c,0x687a56,0x7f6a82][Math.floor(Math.random()*4)]));
- const skin=material(0xd3a27e),pants=material(0x343d3e),shoe=material(0x242b2b),hair=material(0x292a29);
+ const skin=material(0xd3a27e),pants=material(0x343d3e),shoe=material(0x242b2b),hair=material(0x292a29),limbs={legs:[],arms:[]};
  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.31,.62,4,9),jacket);torso.position.set(0,1.35,0);torso.castShadow=true;g.add(torso);
  const neck=cylinder(.11,.12,.2,skin,0,1.84,0,g,10);
  sphere(.245,skin,0,2.08,0,g);sphere(.245,hair,0,2.24,.035,g);
  for(const side of [-1,1]){
-  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.135,.48,4,8),pants);leg.position.set(side*.17,.58,0);leg.castShadow=true;g.add(leg);
+  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.135,.48,4,8),pants);leg.position.set(side*.17,.58,0);leg.castShadow=true;g.add(leg);limbs.legs.push(leg);
   box(.28,.14,.42,shoe,side*.17,.12,-.045,g);
-  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.48,4,8),jacket);arm.position.set(side*.39,1.38,0);arm.rotation.z=side*-.13;arm.castShadow=true;g.add(arm);
+  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.48,4,8),jacket);arm.position.set(side*.39,1.38,0);arm.rotation.z=side*-.13;arm.castShadow=true;g.add(arm);limbs.arms.push(arm);
   sphere(.105,skin,side*.4,1.08,0,g);
  }
  if(type==='contact')box(.7,.075,.42,material(0xceb978),0,1.86,0,g);
- const npc={group:g,x,z,type,hp:type==='enemy'?65:100,alive:true,body:torso,walk:Math.random()*6};
+ const npc={group:g,x,z,type,hp:type==='enemy'?65:100,alive:true,body:torso,walk:Math.random()*6,limbs};
  g.children.forEach(m=>m.userData.npc=npc);pedestrians.push(npc);return npc;
 }
 function createNameTag(text,x,z,color){const cv=document.createElement('canvas');cv.width=256;cv.height=72;const c=cv.getContext('2d');c.fillStyle='rgba(10,16,16,.88)';c.fillRect(4,4,248,64);c.strokeStyle=color;c.lineWidth=4;c.strokeRect(4,4,248,64);c.fillStyle='#f4f1e8';c.font='900 34px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText(text,128,37);const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));tag.position.set(x,3.1,z);tag.scale.set(3.2,.9,1);scene.add(tag);return tag}
@@ -223,13 +223,13 @@ const civilianSpots=[[-109,-59],[-74,-61],[-110,-10],[-50,-10],[-10,-40],[50,-40
 for(let i=0;i<civilianSpots.length;i++)createPerson(civilianSpots[i][0],civilianSpots[i][1],'civilian');
 createPerson(-86,-61,'contact');createNameTag('ЛЁХА',-86,-61,'#e2bd70');
 for(let i=0;i<6;i++)createPerson(42+(i%3)*2,-42+Math.floor(i/3)*3,'enemy');
-const playerGroup=new THREE.Group();scene.add(playerGroup);const playerMat=material(0x304c47),skinMat=material(0xd7aa83),pantsMat=material(0x26323b),shoeMat=material(0xddd8c9);
+const playerGroup=new THREE.Group();scene.add(playerGroup);const playerLimbs={legs:[],arms:[]};const playerMat=material(0x304c47),skinMat=material(0xd7aa83),pantsMat=material(0x26323b),shoeMat=material(0xddd8c9);
 const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.34,.68,5,10),playerMat);torso.position.set(0,1.43,0);torso.castShadow=true;playerGroup.add(torso);
 sphere(.29,skinMat,0,2.18,0,playerGroup);sphere(.29,material(0x282727),0,2.35,.035,playerGroup);
 for(const side of [-1,1]){
- const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.15,.53,4,9),pantsMat);leg.position.set(side*.19,.58,0);leg.castShadow=true;playerGroup.add(leg);
+ const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.15,.53,4,9),pantsMat);leg.position.set(side*.19,.58,0);leg.castShadow=true;playerGroup.add(leg);playerLimbs.legs.push(leg);
  box(.29,.15,.42,shoeMat,side*.19,.12,-.055,playerGroup);
- const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.55,4,9),playerMat);arm.position.set(side*.42,1.42,0);arm.rotation.z=side*-.12;arm.castShadow=true;playerGroup.add(arm);
+ const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.55,4,9),playerMat);arm.position.set(side*.42,1.42,0);arm.rotation.z=side*-.12;arm.castShadow=true;playerGroup.add(arm);playerLimbs.arms.push(arm);
  sphere(.12,skinMat,side*.43,1.08,0,playerGroup);
 }
 cylinder(.10,.12,.18,skinMat,0,1.86,0,playerGroup,10);
@@ -328,7 +328,7 @@ function updateHUD(){$('money').textContent=Math.round(player.money).toLocaleStr
  $('weaponName').textContent=weaponInfo[player.equipped].name;$('ammoText').textContent=player.equipped==='unarmed'?'Кулаки · ∞':(player.ammo[player.equipped]||0)+' патронов';$('profileMoney').textContent=Math.round(player.money).toLocaleString('ru-RU')+' ₽';$('profileInfo').textContent=(player.done>=5?'Свой человек':player.done>=2?'Знакомый':'Новичок')+' · выполнено '+player.done+' поручений';const district=player.pos.z<-45?'СЕВЕРНЫЙ ОКРУГ':player.pos.z>45?'ЮЖНЫЙ ОКРУГ':'ЦЕНТР';$('district').textContent=district+' · МОСКВА'}
 function updateMini(){const c=mctx;c.fillStyle='#aaa99e';c.fillRect(0,0,220,220);const sx=220/WORLD.w,sz=220/WORLD.d,mapX=x=>(x+WORLD.w/2)*sx,mapZ=z=>(z+WORLD.d/2)*sz;c.fillStyle='#70845f';c.fillRect(mapX(-53.5),mapZ(6.5),47*sx,37*sz);c.fillStyle='#b8b3a5';c.fillRect(mapX(-113.5),mapZ(-93.5),47*sx,37*sz);c.fillStyle='#353c3d';WORLD.gridX.forEach(x=>c.fillRect(mapX(x)-WORLD.road*sx/2,0,WORLD.road*sx,220));WORLD.gridZ.forEach(z=>c.fillRect(0,mapZ(z)-WORLD.road*sz/2,220,WORLD.road*sz));solids.forEach(b=>{c.fillStyle='#697573';c.fillRect(mapX(b.x-b.hx),mapZ(b.z-b.hz),b.hx*2*sx,b.hz*2*sz)});c.fillStyle='#d9bc79';Object.values(shopPoints).forEach(p=>{c.beginPath();c.arc(mapX(p.x),mapZ(p.z),2.6,0,Math.PI*2);c.fill()});if(player.mission!==null){const m=missions[player.mission],p=player.stage===0?m.pickup:m.drop;c.fillStyle='#ffbd59';c.beginPath();c.arc(mapX(p.x),mapZ(p.z),4,0,Math.PI*2);c.fill()}c.fillStyle='#c8f05a';c.beginPath();c.arc(mapX(player.pos.x),mapZ(player.pos.z),4,0,Math.PI*2);c.fill();c.strokeStyle='#fff';c.lineWidth=1;c.strokeRect(0,0,220,220)}
 function updateMarkers(t){markers.forEach(m=>{m.group.position.y=.2+Math.sin(t/370)*.15;m.group.rotation.y=t/2600})}
-function updatePedestrians(dt){pedestrians.forEach(n=>{if(!n.alive)return;if(n.type==='enemy'){n.walk+=dt;return}n.walk+=dt;n.group.position.x+=Math.sin(n.walk*.7)*dt*.25;n.group.rotation.y=Math.sin(n.walk*.7)*.2})}
+function updatePedestrians(dt){pedestrians.forEach(n=>{if(!n.alive)return;n.walk+=dt;const swing=n.type==='enemy'?Math.sin(n.walk*2)*.035:Math.sin(n.walk*6)*.3;if(n.limbs){n.limbs.legs[0].rotation.x=swing;n.limbs.legs[1].rotation.x=-swing;n.limbs.arms[0].rotation.x=-swing*.7;n.limbs.arms[1].rotation.x=swing*.7}if(n.type==='enemy')return;n.group.position.x+=Math.sin(n.walk*.7)*dt*.25;n.group.rotation.y=Math.sin(n.walk*.7)*.2})}
 function nearestSolidDistance(origin,direction,maxDistance){const ray=new THREE.Ray(origin,direction);let best=maxDistance;for(const s of solids){const bounds=new THREE.Box3(new THREE.Vector3(s.x-s.hx,0,s.z-s.hz),new THREE.Vector3(s.x+s.hx,26,s.z+s.hz));const point=ray.intersectBox(bounds,new THREE.Vector3());if(point){const distance=origin.distanceTo(point);if(distance<best)best=distance}}for(const car of cars){if(!car.alive)continue;const bounds=new THREE.Box3().setFromObject(car.group);const point=ray.intersectBox(bounds,new THREE.Vector3());if(point){const distance=origin.distanceTo(point);if(distance<best)best=distance}}return best}
 function createBulletLine(a,b,color){const geo=new THREE.BufferGeometry().setFromPoints([a,b]);const line=new THREE.Line(geo,new THREE.LineBasicMaterial({color,transparent:true,opacity:.9}));scene.add(line);bullets.push({mesh:line,life:.12})}
 const raycaster=new THREE.Raycaster();
@@ -339,7 +339,7 @@ function wantedLogic(dt){if(player.wanted>0&&!police){police=createCar(player.po
 function updateGame(dt,now){if(!started||paused||cinematic)return;gameTime=(gameTime+dt*.035)%24;updateAtmosphere();toastTimer-=dt;if(toastTimer<=0)$('toast').classList.remove('show');updateTraffic(dt);updatePedestrians(dt);wantedLogic(dt);
  if(player.inCar){const c=player.inCar;let throttle=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0);if(player.fuel<=0)throttle=0;const steer=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);c.speed=THREE.MathUtils.clamp((c.speed||0)+throttle*17*dt,-player.fuel*.35,player.fuel>0?(keys.shift?27:21):0);if(!throttle)c.speed*=Math.pow(.93,dt*60);const yaw=c.yaw+steer*dt*(c.speed>=0?1:-1)*Math.min(2.3,Math.abs(c.speed)/5),f=new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw));moveCar(c,f.x*c.speed*dt,f.z*c.speed*dt,yaw);player.pos.set(c.x,0,c.z);player.yaw=c.yaw;player.fuel=Math.max(0,player.fuel-Math.abs(c.speed)*dt*.012);
  }else{let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),dz=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);const len=Math.hypot(dx,dz)||1;dx/=len;dz/=len;if(dx||dz){player.yaw=Math.atan2(dx,-dz);movePlayer(dx*(keys.shift?8.2:5.1)*dt,dz*(keys.shift?8.2:5.1)*dt)}}
- playerGroup.position.set(player.pos.x,.14,player.pos.z);playerGroup.rotation.y=player.yaw;playerGroup.visible=!player.inCar;
+ playerGroup.position.set(player.pos.x,.14,player.pos.z);playerGroup.rotation.y=player.yaw;playerGroup.visible=!player.inCar;const walking=!player.inCar&&(keys.w||keys.s||keys.a||keys.d||keys.arrowup||keys.arrowdown||keys.arrowleft||keys.arrowright),gait=walking?Math.sin(now*.012)*.42:0;playerLimbs.legs[0].rotation.x=gait;playerLimbs.legs[1].rotation.x=-gait;playerLimbs.arms[0].rotation.x=-gait*.65;playerLimbs.arms[1].rotation.x=gait*.65;
  const forward=new THREE.Vector3(Math.sin(player.yaw),0,-Math.cos(player.yaw)),desired=new THREE.Vector3(player.pos.x-forward.x*13,8.2,player.pos.z-forward.z*13);camera.position.lerp(desired,.1);camera.lookAt(player.pos.x+forward.x*2,1.7,player.pos.z+forward.z*2);
  updateMarkers(now);updatePrompt();if(now%350<dt*1000)updateHUD();if(player.health<=0){player.health=35;player.money=Math.max(0,player.money-500);player.pos.set(START_POS.x,0,START_POS.z);if(player.inCar){player.inCar.player=false;player.inCar=null}toast('Ты очнулся в клинике. Списано 500 ₽');updateHUD();syncSave();save(true)}}
 function updateBullets(dt){for(let i=bullets.length-1;i>=0;i--){const b=bullets[i];b.life-=dt;if(b.life<=0){scene.remove(b.mesh);b.mesh.geometry.dispose();b.mesh.material.dispose();bullets.splice(i,1)}}}
