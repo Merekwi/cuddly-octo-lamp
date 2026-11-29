@@ -238,48 +238,45 @@ function refreshGun(){gunGroup.clear();const type=player.equipped;$('crosshair')
 refreshGun();
 function createCar(x,z,yaw,color,opts){
  opts=opts||{};const g=new THREE.Group();g.position.set(x,.13,z);g.rotation.y=yaw;scene.add(g);
- const body=new THREE.MeshStandardMaterial({color,metalness:.48,roughness:.32}),paintDark=material(0x263033,.42),glass=new THREE.MeshStandardMaterial({color:0x243b46,metalness:.28,roughness:.18}),rubber=new THREE.MeshStandardMaterial({color:0x171a1b,roughness:.94}),chrome=new THREE.MeshStandardMaterial({color:0x9da5a4,metalness:.82,roughness:.24}),lamp=new THREE.MeshStandardMaterial({color:0xf4e7bd,emissive:0xbba16d,emissiveIntensity:.22,roughness:.22}),tail=new THREE.MeshStandardMaterial({color:0x9e2724,emissive:0x4c0805,emissiveIntensity:.25});
- // Lower body, bonnet, boot and raised passenger cabin.
- box(2.12,.62,4.35,body,0,.78,0,g);
- box(2.02,.30,1.18,body,0,1.08,-1.54,g);box(1.98,.27,.92,body,0,1.04,1.55,g);
- box(1.68,.22,2.3,body,0,1.76,-.05,g);
- box(1.58,.08,2.2,paintDark,0,1.9,-.05,g);
- // Glasshouse and window frames.
- box(1.55,.68,1.94,glass,0,1.48,-.08,g);
- box(1.67,.10,2.05,body,0,1.86,-.08,g);
+ const body=new THREE.MeshStandardMaterial({color,metalness:.48,roughness:.32}),paintDark=material(0x263033,.42),glass=new THREE.MeshStandardMaterial({color:0x243b46,metalness:.28,roughness:.18}),rubber=new THREE.MeshStandardMaterial({color:0x171a1b,roughness:.94}),chrome=new THREE.MeshStandardMaterial({color:0x9da5a4,metalness:.82,roughness:.24}),lamp=new THREE.MeshStandardMaterial({color:0xf4e7bd,emissive:0xbba16d,emissiveIntensity:.22,roughness:.22}),tail=new THREE.MeshStandardMaterial({color:0x9e2724,emissive:0x4c0805,emissiveIntensity:.25}),plate=material(0xdedbd0);
+ const parts={body:[],dark:[],glass:[],chrome:[],lamp:[],tail:[],plate:[],red:[],blue:[]};
+ const add=(type,x,y,z,w,h,d,rx=0,ry=0,rz=0)=>parts[type].push({x,y,z,w,h,d,rx,ry,rz});
+ function boxBatch(type,mat){
+  const list=parts[type];if(!list.length)return;
+  const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),mat,list.length),dummy=new THREE.Object3D();
+  list.forEach((p,i)=>{dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(p.rx,p.ry,p.rz);dummy.scale.set(p.w,p.h,p.d);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix)});
+  mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;mesh.receiveShadow=true;g.add(mesh);
+ }
+ // One batch per material keeps the detailed body inexpensive to render.
+ add('body',0,.78,0,2.12,.62,4.35);
+ add('body',0,1.08,-1.54,2.02,.30,1.18);add('body',0,1.04,1.55,1.98,.27,.92);
+ add('body',0,1.76,-.05,1.68,.22,2.3);add('body',0,1.9,-.05,1.58,.08,2.2);
+ add('body',-.82,1.49,-.08,.08,.68,2.05);add('body',.82,1.49,-.08,.08,.68,2.05);
  for(const sx of [-1,1]){
-  box(.08,.68,2.05,body,sx*.82,1.49,-.08,g);
-  box(.055,.48,.78,glass,sx*.866,1.52,-.59,g);box(.055,.48,.78,glass,sx*.866,1.52,.39,g);
-  box(.07,.52,.055,body,sx*.87,1.52,-1.02,g);box(.07,.52,.055,body,sx*.87,1.52,.34,g);
-  box(.08,.23,.10,body,sx*.9,1.34,-.12,g);
-  box(.23,.12,.22,body,sx*1.02,1.48,-1.05,g);
-  box(.23,.12,.22,body,sx*1.02,1.48,1.02,g);
-  box(.52,.07,.08,chrome,sx*1.065,1.05,-.45,g);
-  box(.52,.07,.08,chrome,sx*1.065,1.05,.55,g);
-  box(.32,.09,.08,chrome,sx*1.075,1.16,-.02,g);
+  add('glass',sx*.866,1.52,-.59,.055,.48,.78);add('glass',sx*.866,1.52,.39,.055,.48,.78);
+  add('body',sx*.87,1.52,-1.02,.07,.52,.055);add('body',sx*.87,1.52,.34,.07,.52,.055);
+  add('body',sx*.9,1.34,-.12,.08,.23,.1);
+  add('body',sx*1.02,1.48,-1.05,.23,.12,.22);add('body',sx*1.02,1.48,1.02,.23,.12,.22);
+  add('chrome',sx*1.065,1.05,-.45,.52,.07,.08);add('chrome',sx*1.065,1.05,.55,.52,.07,.08);add('chrome',sx*1.075,1.16,-.02,.32,.09,.08);
  }
- const windFront=box(1.42,.56,.08,glass,0,1.54,-1.12,g);windFront.rotation.x=-.28;
- const windRear=box(1.38,.50,.08,glass,0,1.53,.94,g);windRear.rotation.x=.25;
- box(.28,.18,.12,paintDark,0,1.38,-.12,g);
- // Bumpers, grille, plates and lights.
- box(2.08,.16,.22,chrome,0,.61,-2.19,g);box(2.08,.16,.22,chrome,0,.61,2.19,g);
- box(.86,.26,.08,paintDark,0,.79,-2.205,g);
- for(let i=0;i<5;i++)box(.07,.2,.035,chrome,(i-2)*.16,.79,-2.25,g);
- for(const sx of [-1,1]){box(.48,.27,.08,lamp,sx*.69,.91,-2.22,g);box(.42,.22,.075,tail,sx*.72,.91,2.19,g);box(.22,.09,.06,material(0x262c2c),sx*.7,.63,2.2,g)}
- box(.64,.16,.055,material(0xe0ded1),0,.73,-2.27,g);box(.64,.16,.055,material(0xdedbd0),0,.73,2.27,g);
- // Four detailed wheels and alloy hubs.
- for(const sx of [-1,1])for(const sz of [-1,1]){
-  const wx=sx*1.03,wz=sz*1.39;
-  const tyre=cylinder(.43,.43,.32,rubber,wx,.47,wz,g,24);tyre.rotation.z=Math.PI/2;
-  const rim=cylinder(.235,.235,.34,chrome,sx*1.205,.47,wz,g,20);rim.rotation.z=Math.PI/2;
-  const hub=cylinder(.09,.09,.36,paintDark,sx*1.22,.47,wz,g,16);hub.rotation.z=Math.PI/2;
-  for(let spoke=0;spoke<5;spoke++){const angle=spoke*Math.PI*2/5;const spokeMesh=box(.045,.28,.035,chrome,wx+Math.cos(angle)*.13,.47+Math.sin(angle)*.13,wz,g);spokeMesh.rotation.x=angle}
+ add('glass',0,1.54,-1.12,1.42,.56,.08,-.28);add('glass',0,1.53,.94,1.38,.5,.08,.25);
+ add('dark',0,1.38,-.12,.28,.18,.12);
+ add('chrome',0,.61,-2.19,2.08,.16,.22);add('chrome',0,.61,2.19,2.08,.16,.22);
+ add('dark',0,.79,-2.205,.86,.26,.08);
+ for(let i=0;i<5;i++)add('chrome',(i-2)*.16,.79,-2.25,.07,.2,.035);
+ for(const sx of [-1,1]){
+  add('lamp',sx*.69,.91,-2.22,.48,.27,.08);add('tail',sx*.72,.91,2.19,.42,.22,.075);add('dark',sx*.7,.63,2.2,.22,.09,.06);
  }
- if(opts.police){
-  box(1.14,.15,.38,paintDark,0,2.0,-.05,g);
-  box(.42,.13,.25,new THREE.MeshStandardMaterial({color:0xd52e2e,emissive:0x9a0808,emissiveIntensity:.75}),-.28,2.13,-.05,g);
-  box(.42,.13,.25,new THREE.MeshStandardMaterial({color:0x245bdd,emissive:0x061d9a,emissiveIntensity:.75}),.28,2.13,-.05,g);
+ add('plate',0,.73,-2.27,.64,.16,.055);add('plate',0,.73,2.27,.64,.16,.055);
+ if(opts.police){add('dark',0,2,-.05,1.14,.15,.38);add('red',-.28,2.13,-.05,.42,.13,.25);add('blue',.28,2.13,-.05,.42,.13,.25)}
+ boxBatch('body',body);boxBatch('dark',paintDark);boxBatch('glass',glass);boxBatch('chrome',chrome);boxBatch('lamp',lamp);boxBatch('tail',tail);boxBatch('plate',plate);
+ if(opts.police){boxBatch('red',new THREE.MeshStandardMaterial({color:0xd52e2e,emissive:0x9a0808,emissiveIntensity:.75}));boxBatch('blue',new THREE.MeshStandardMaterial({color:0x245bdd,emissive:0x061d9a,emissiveIntensity:.75}))}
+ function wheelBatch(radius,width,mat,offset){
+  const mesh=new THREE.InstancedMesh(new THREE.CylinderGeometry(radius,radius,width,20),mat,4),dummy=new THREE.Object3D();let i=0;
+  for(const sx of [-1,1])for(const sz of [-1,1]){dummy.position.set(sx*offset,.47,sz*1.39);dummy.rotation.set(0,0,Math.PI/2);dummy.updateMatrix();mesh.setMatrixAt(i++,dummy.matrix)}
+  mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;mesh.receiveShadow=true;g.add(mesh);
  }
+ wheelBatch(.43,.32,rubber,1.03);wheelBatch(.235,.34,chrome,1.205);wheelBatch(.09,.36,paintDark,1.225);
  const car={group:g,x,z,yaw,speed:opts.speed||0,axis:opts.axis||'parked',dir:opts.dir||1,color,player:false,personal:!!opts.personal,police:!!opts.police,halfW:1.38,halfL:2.34,alive:true};cars.push(car);return car;
 }
 
