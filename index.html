@@ -326,7 +326,7 @@ function createPerson(x,z,type){
  g.children.forEach(m=>m.userData.npc=npc);pedestrians.push(npc);return npc;
 }
 function createNameTag(text,x,z,color){const cv=document.createElement('canvas');cv.width=256;cv.height=72;const c=cv.getContext('2d');c.fillStyle='rgba(10,16,16,.88)';c.fillRect(4,4,248,64);c.strokeStyle=color;c.lineWidth=4;c.strokeRect(4,4,248,64);c.fillStyle='#f4f1e8';c.font='900 34px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText(text,128,37);const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));tag.position.set(x,3.1,z);tag.scale.set(3.2,.9,1);scene.add(tag);return tag}
-const civilianSpots=[[-109,-59],[-74,-61],[-110,-10],[-50,-10],[-10,-40],[50,-40],[10,-10],[110,-40],[110,40],[50,40],[10,10],[-110,40],[-110,90],[110,90]];
+const civilianSpots=[[-109,-59],[-74,-61],[-110,-10],[-50,-10],[-10,-40],[50,-40],[10,-10],[110,-40],[50,40],[10,10],[-110,90],[110,90]];
 for(let i=0;i<civilianSpots.length;i++)createPerson(civilianSpots[i][0],civilianSpots[i][1],'civilian');
 createPerson(-86,-61,'contact');createNameTag('ЛЁХА',-86,-61,'#e2bd70');createPerson(-110,42,'contact');createNameTag('МАРИНА',-110,42,'#d6bd8a');createPerson(108,42,'contact');createNameTag('СЕДОЙ',108,42,'#b8c7b1');
 for(let i=0;i<6;i++)createPerson(42+(i%3)*2,-42+Math.floor(i/3)*3,'enemy');
@@ -613,7 +613,81 @@ function updateHUD(){$('money').textContent=Math.round(player.money).toLocaleStr
  $('weaponName').textContent=weaponInfo[player.equipped].name;$('ammoText').textContent=player.equipped==='unarmed'?'Без оружия · ∞':(player.ammo[player.equipped]||0)+' патронов';$('profileMoney').textContent=Math.round(player.money).toLocaleString('ru-RU')+' ₽';$('profileInfo').textContent=(player.done>=missions.length?'Свой человек':player.done>=2?'Знакомый':'Новичок')+' · выполнено '+player.done+' поручений';const district=player.pos.z<-45?'СЕВЕРНЫЙ ОКРУГ':player.pos.z>45?'ЮЖНЫЙ ОКРУГ':'ЦЕНТР';$('district').textContent=district+' · МОСКВА'}
 function updateMini(){const c=mctx;c.fillStyle='#aaa99e';c.fillRect(0,0,220,220);const sx=220/WORLD.w,sz=220/WORLD.d,mapX=x=>(x+WORLD.w/2)*sx,mapZ=z=>(z+WORLD.d/2)*sz;c.fillStyle='#70845f';c.fillRect(mapX(-53.5),mapZ(6.5),47*sx,37*sz);c.fillStyle='#b8b3a5';c.fillRect(mapX(-113.5),mapZ(-93.5),47*sx,37*sz);c.fillStyle='#353c3d';WORLD.gridX.forEach(x=>c.fillRect(mapX(x)-WORLD.road*sx/2,0,WORLD.road*sx,220));WORLD.gridZ.forEach(z=>c.fillRect(0,mapZ(z)-WORLD.road*sz/2,220,WORLD.road*sz));solids.forEach(b=>{c.fillStyle='#697573';c.fillRect(mapX(b.x-b.hx),mapZ(b.z-b.hz),b.hx*2*sx,b.hz*2*sz)});c.fillStyle='#d9bc79';Object.values(shopPoints).forEach(p=>{c.beginPath();c.arc(mapX(p.x),mapZ(p.z),2.6,0,Math.PI*2);c.fill()});if(player.mission!==null){const m=missions[player.mission],p=player.stage===0?m.pickup:m.drop;c.fillStyle='#ffbd59';c.beginPath();c.arc(mapX(p.x),mapZ(p.z),4,0,Math.PI*2);c.fill()}c.fillStyle='#c8f05a';c.beginPath();c.arc(mapX(player.pos.x),mapZ(player.pos.z),4,0,Math.PI*2);c.fill();c.strokeStyle='#fff';c.lineWidth=1;c.strokeRect(0,0,220,220)}
 function updateMarkers(t){markers.forEach(m=>{m.group.position.y=.2+Math.sin(t/370)*.15;m.group.rotation.y=t/2600})}
-function updatePedestrians(dt){pedestrians.forEach(n=>{if(!n.alive)return;n.walk+=dt;const swing=n.type==='enemy'?Math.sin(n.walk*2)*.035:Math.sin(n.walk*6)*.3;if(n.limbs){n.limbs.legs[0].rotation.x=swing;n.limbs.legs[1].rotation.x=-swing;n.limbs.arms[0].rotation.x=-swing*.7;n.limbs.arms[1].rotation.x=swing*.7}if(n.type==='enemy')return;n.group.position.x+=Math.sin(n.walk*.7)*dt*.25;n.group.rotation.y=Math.sin(n.walk*.7)*.2})}
+function npcPositionBlocked(x,z,npc){
+ if(Math.abs(x)>WORLD.w/2-2||Math.abs(z)>WORLD.d/2-2)return true;
+ if(!player.inCar&&Math.hypot(player.pos.x-x,player.pos.z-z)<.72)return true;
+ for(const b of solids)if(circleRectHit(x,z,.34,b))return true;
+ for(const c of cars)if(c.alive&&c!==player.inCar&&c!==police&&circleOBBHit(x,z,.48,c))return true;
+ for(const other of pedestrians)if(other!==npc&&other.alive&&Math.hypot(other.group.position.x-x,other.group.position.z-z)<.72)return true;
+ return false;
+}
+function chooseNpcTarget(npc,flee){
+ for(let i=0;i<20;i++){
+  let x,z;
+  if(flee){
+   const dx=npc.group.position.x-player.pos.x,dz=npc.group.position.z-player.pos.z;
+   const a=Math.atan2(dz,dx)+(Math.random()-.5)*.95,r=8+Math.random()*8;
+   x=npc.group.position.x+Math.cos(a)*r;z=npc.group.position.z+Math.sin(a)*r;
+  }else{
+   const r=npc.type==='enemy'?5.5:8.5;
+   x=npc.homeX+(Math.random()-.5)*r*2;z=npc.homeZ+(Math.random()-.5)*r*2;
+  }
+  if(!npcPositionBlocked(x,z,npc)){npc.targetX=x;npc.targetZ=z;npc.think=2.8+Math.random()*4.5;return true}
+ }
+ npc.think=.75;return false;
+}
+function moveNpcAgent(npc,tx,tz,speed,dt){
+ const px=npc.group.position.x,pz=npc.group.position.z,dx=tx-px,dz=tz-pz,dist=Math.hypot(dx,dz);
+ if(dist<.28)return false;
+ const desired=Math.atan2(-dx,-dz),offsets=[0,.32,-.32,.68,-.68,1.12,-1.12,1.75,-1.75,Math.PI];
+ let best=null,bestScore=-Infinity;
+ for(const off of offsets){
+  const a=desired+off,vx=-Math.sin(a),vz=-Math.cos(a),step=Math.min(dist,speed*dt),nx=px+vx*step,nz=pz+vz*step;
+  if(npcPositionBlocked(nx,nz,npc))continue;
+  const remaining=Math.hypot(tx-nx,tz-nz),score=(dist-remaining)-Math.abs(off)*.018;
+  if(score>bestScore){bestScore=score;best={x:nx,z:nz,yaw:a}}
+ }
+ if(!best)return false;
+ npc.group.position.x=best.x;npc.group.position.z=best.z;npc.group.rotation.y=best.yaw;
+ return true;
+}
+function updatePedestrians(dt){
+ for(const n of pedestrians){
+  if(!n.alive||n.type==='police')continue;
+  n.walk+=dt;n.think-=dt;n.wait=Math.max(0,n.wait-dt);
+  const dx=n.group.position.x-player.pos.x,dz=n.group.position.z-player.pos.z,dist=Math.hypot(dx,dz);
+  const armed=!player.inCar&&player.equipped!=='unarmed',threat=player.wanted>0||(armed&&dist<8)||(player.inCar&&dist<5);
+  let moving=false;
+  if(n.type==='civilian'){
+   if(threat&&dist<14){
+    if(n.state!=='flee'){n.state='flee';n.think=0}
+    if(n.think<=0||Math.hypot(n.targetX-n.group.position.x,n.targetZ-n.group.position.z)<1.2)chooseNpcTarget(n,true);
+    n.walkSpeed=3.1;
+   }else{
+    if(n.state==='flee'&&dist>17){n.state='wander';n.think=0;n.walkSpeed=.82}
+    if(n.state==='wander'&&(n.wait<=0)&&(n.think<=0||Math.hypot(n.targetX-n.group.position.x,n.targetZ-n.group.position.z)<.55)){
+     n.wait=1.1+Math.random()*2.2;chooseNpcTarget(n,false);
+    }
+   }
+   if(n.state==='wander'||n.state==='flee')moving=moveNpcAgent(n,n.targetX,n.targetZ,n.walkSpeed||.82,dt);
+  }else if(n.type==='enemy'){
+   if(dist<15){
+    n.state='chase';moving=moveNpcAgent(n,player.pos.x,player.pos.z,2.05,dt);
+    if(!player.inCar&&dist<1.65&&performance.now()-n.lastAttack>1350){
+     n.lastAttack=performance.now();player.health=Math.max(0,player.health-5);toast('Охранник ударил тебя · −5 HP');updateHUD();
+    }
+   }else{
+    if(n.state==='chase'){n.state='guard';n.think=0}
+    if(n.state==='guard'&&(n.think<=0||Math.hypot(n.targetX-n.group.position.x,n.targetZ-n.group.position.z)<.55)){
+     n.wait=.6+Math.random()*1.4;chooseNpcTarget(n,false);
+    }
+    if(n.wait<=0)moving=moveNpcAgent(n,n.targetX,n.targetZ,.72,dt);
+   }
+  }
+  const swing=Math.sin(n.walk*(moving?7.2:2.2))*(moving?.28:.025);
+  if(n.limbs){n.limbs.legs[0].rotation.x=swing;n.limbs.legs[1].rotation.x=-swing;n.limbs.arms[0].rotation.x=-swing*.78;n.limbs.arms[1].rotation.x=swing*.78}
+ }
+}
 function nearestSolidDistance(origin,direction,maxDistance,ignoreCar=null){const ray=new THREE.Ray(origin,direction);let best=maxDistance;for(const s of solids){const point=ray.intersectBox(s.bounds,new THREE.Vector3());if(point){const distance=origin.distanceTo(point);if(distance<best)best=distance}}for(const car of cars){if(!car.alive||car===ignoreCar)continue;const bounds=new THREE.Box3().setFromObject(car.group);const point=ray.intersectBox(bounds,new THREE.Vector3());if(point){const distance=origin.distanceTo(point);if(distance<best)best=distance}}return best}
 function createBulletLine(a,b,color){const geo=new THREE.BufferGeometry().setFromPoints([a,b]);const line=new THREE.Line(geo,new THREE.LineBasicMaterial({color,transparent:true,opacity:.9}));scene.add(line);bullets.push({mesh:line,life:.12})}
 const raycaster=new THREE.Raycaster();
