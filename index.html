@@ -691,7 +691,7 @@ function makeDetailedCityCell(cx,cz,bw,bd,ix,iz){
   if((ix+iz)%2===0)createTree(cx-19,cz+14,.62);
   return;
  }
- const buildingCount=theme==='outer'?4:theme==='park'?2:6;
+ const buildingCount=theme==='outer'?3:theme==='park'?2:theme==='green'?3:theme==='historic'?4:8;
  for(let j=0;j<buildingCount;j++){
   const angle=(j*2.399963+seed*6.28),radius=.25+(j%2)*.16;
   const x=cx+Math.cos(angle)*usableW*radius,z=cz+Math.sin(angle)*usableD*radius;
