@@ -355,7 +355,6 @@ function makeMoscowLandmark(kind,cx,cz){
    const dome=new THREE.Mesh(new THREE.SphereGeometry(1.55,16,12,0,Math.PI*2,0,Math.PI/1.5),color);dome.position.set(basilX+ox,8.15,basilZ+oz);dome.scale.y=1.18;scene.add(dome);
    cylinder(.075,.075,1.45,goldDome,basilX+ox,10,basilZ+oz,scene,8);
    const cross=box(.16,1.0,.14,goldDome,basilX+ox,10.8,basilZ+oz,scene);box(.72,.12,.14,goldDome,basilX+ox,10.95,basilZ+oz,scene);
-   for(let k=0;k<4;k++){const stripe=box(2.18,.13,.1,k%2?pattern:color,basilX+ox,basilZ+oz,0,scene);stripe.visible=false}
   }
   box(18,.12,25,material(0x9d9387),cx-15,.19,cz+2,scene);
   for(let i=0;i<17;i++){const x=cx-20+(i%6)*7.5,z=cz-12+Math.floor(i/6)*10;createTree(x,z,.52+(i%3)*.08)}
