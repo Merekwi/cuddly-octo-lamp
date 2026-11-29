@@ -652,7 +652,7 @@ function updateMissionObjectives(dt){
   if(!police&&player.wanted===0)player.stageTime=step.duration;
   else{
    const distance=police?Math.hypot(player.pos.x-police.x,player.pos.z-police.z):0;
-   if(player.inCar&&distance>31)player.stageTime=Math.min(step.duration,player.stageTime+dt);
+   if(player.inCar&&police.chaseEngaged&&distance>55)player.stageTime=Math.min(step.duration,player.stageTime+dt);
    else player.stageTime=Math.max(0,player.stageTime-dt*.8);
   }
   if(player.stageTime>=step.duration){player.wanted=0;clearPoliceUnit();resolveMissionStep()}
@@ -857,7 +857,7 @@ function spawnPoliceUnit(){
  const start=options[0]||{x:nearestGridValue(player.pos.x,WORLD.gridX),z:nearestGridValue(player.pos.z,WORLD.gridZ)};
  const route=buildPoliceRoute(start,target),next=route[1]||target,yaw=Math.atan2(-(next.x-start.x),-(next.z-start.z));
  police=createCar(start.x,start.z,yaw,0xe9e8dd,{police:true});
- police.police=true;police.state='approach';police.route=route.slice(1);police.routeIndex=0;police.routeTarget={x:player.pos.x,z:player.pos.z};police.blockedTime=0;police.exitTimer=0;police.approach=target;
+ police.police=true;police.chaseEngaged=false;police.state='approach';police.route=route.slice(1);police.routeIndex=0;police.routeTarget={x:player.pos.x,z:player.pos.z};police.blockedTime=0;police.exitTimer=0;police.approach=target;
  toast('Патруль ДПС получил ориентировку и направляется к тебе');
 }
 function updatePoliceOfficer(dt){
@@ -880,6 +880,7 @@ function wantedLogic(dt){
  if(player.wanted<=0){if(police&&!policeDialogOpen)clearPoliceUnit();return}
  if(!police){spawnPoliceUnit();return}
  if(police.state==='approach'){
+  const currentDistance=Math.hypot(player.pos.x-police.x,player.pos.z-police.z);if(currentDistance<27)police.chaseEngaged=true;
   const target=findPoliceRoadPoint(player.pos);
   if(!police.approach||Math.hypot(target.x-police.approach.x,target.z-police.approach.z)>10||Math.hypot(player.pos.x-police.routeTarget.x,player.pos.z-police.routeTarget.z)>18){
    police.approach=target;police.route=buildPoliceRoute(police,target).slice(1);police.routeIndex=0;police.routeTarget={x:player.pos.x,z:player.pos.z};police.blockedTime=0;
@@ -921,11 +922,11 @@ function openPoliceDialogue(){
 function closePoliceDialogue(){policeDialogOpen=false;$('policeDialog').style.display='none';updateHUD()}
 function resumePolicePursuit(){
  removePoliceOfficer();if(!police)return;
- police.state='approach';police.approach=findPoliceRoadPoint(player.pos);police.route=buildPoliceRoute(police,police.approach).slice(1);police.routeIndex=0;police.routeTarget={x:player.pos.x,z:player.pos.z};police.blockedTime=0;police.exitTimer=0;setDoorOpen(police,-1,0);
+ police.state='approach';police.approach=findPoliceRoadPoint(player.pos);police.route=buildPoliceRoute(police,police.approach).slice(1);police.routeIndex=0;police.routeTarget={x:player.pos.x,z:player.pos.z};police.blockedTime=0;police.exitTimer=0;setDoorOpen(police,police.exitSide||-1,0);
 }
 function resolvePoliceDialogue(choice){
  if(!policeDialogOpen)return;const level=Math.max(1,player.wanted),fine=300+level*250,bribe=1200+level*450;
- if(choice==='bribe'&&player.money<bribe){$('policeDialogCopy').textContent='Инспектор качает головой: «За такие деньги даже разговаривать не о чем. Будете оформляться официально». У вас не хватает средств.';player.wanted=Math.min(5,player.wanted+1);updateHUD();syncSave();save(true);return}
+ if(choice==='bribe'&&player.money<bribe){player.wanted=Math.min(5,player.wanted+1);const nextLevel=player.wanted,nextFine=300+nextLevel*250,nextBribe=1200+nextLevel*450;$('policeDialogCopy').textContent='Инспектор качает головой: «За такие деньги даже разговаривать не о чем. Будете оформляться официально». Ориентировка усилена.';$('policeFineText').textContent='Оплатить штраф '+nextFine.toLocaleString('ru-RU')+' ₽ и закрыть ориентировку.';$('policeBribeText').textContent='Предложить '+nextBribe.toLocaleString('ru-RU')+' ₽.';updateHUD();syncSave();save(true);return}
  closePoliceDialogue();
  if(choice==='comply'||choice==='bribe'){
   const cost=choice==='comply'?fine:bribe;player.money=Math.max(0,player.money-cost);player.wanted=0;clearPoliceUnit();updateHUD();syncSave();save(true);
