@@ -860,8 +860,6 @@ function closestInteraction(){
  if(policeOfficer&&police&&police.state==='talk'&&Math.hypot(player.pos.x-policeOfficer.group.position.x,player.pos.z-policeOfficer.group.position.z)<4.5)return{label:'Поговорить с инспектором ДПС',pos:policeOfficer.group.position,distance:0,action:'police'};
  const options=[
   {label:'Открыть оружейный магазин',pos:shopPoints.weapon,action:'weapon'},
-  {label:'Заправить автомобиль',pos:shopPoints.gas,action:'gas'},
-  {label:'Открыть автосервис',pos:shopPoints.garage,action:'garage'},
   {label:'Обратиться в клинику',pos:shopPoints.clinic,action:'clinic'}
  ];
  if(player.mission===null&&player.done<missions.length)options.push({label:player.done===0?'Поговорить с Лёхой':'Обсудить новую работу с Лёхой',pos:shopPoints.mission,action:'mission'});
