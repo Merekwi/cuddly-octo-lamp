@@ -1834,28 +1834,62 @@ function nearestRoadProjection(pos){
 function cityNodeFor(point){
  return{x:point.axis==='vertical'?point.x:nearestGridValue(point.x,WORLD.gridX),z:point.axis==='horizontal'?point.z:nearestGridValue(point.z,WORLD.gridZ)};
 }
+function heapPush(heap,item){
+ let i=heap.length;heap.push(item);
+ while(i>0){const parent=(i-1)>>1;if(heap[parent].f<=item.f)break;heap[i]=heap[parent];i=parent}
+ heap[i]=item;
+}
+function heapPop(heap){
+ if(!heap.length)return null;
+ const first=heap[0],last=heap.pop();
+ if(heap.length){
+  let i=0;heap[0]=last;
+  while(true){
+   let child=i*2+1;if(child>=heap.length)break;
+   if(child+1<heap.length&&heap[child+1].f<heap[child].f)child++;
+   if(heap[i].f<=heap[child].f)break;
+   const tmp=heap[i];heap[i]=heap[child];heap[child]=tmp;i=child;
+  }
+ }
+ return first;
+}
+function roadSegmentCrossesWater(a,b){
+ const distance=Math.hypot(b.x-a.x,b.z-a.z),steps=Math.max(2,Math.ceil(distance/12));
+ for(let i=0;i<=steps;i++){const t=i/steps;if(riverBlocks(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t))return true}
+ return false;
+}
 function buildCityRoute(start,target){
  const a=nearestRoadProjection(start),b=nearestRoadProjection(target),startNode=cityNodeFor(a),endNode=cityNodeFor(b);
  const id=(x,z)=>x+','+z,source=id(startNode.x,startNode.z),destination=id(endNode.x,endNode.z);
- const distances=new Map(),previous=new Map(),unvisited=new Set();
- for(const x of WORLD.gridX)for(const z of WORLD.gridZ){const key=id(x,z);distances.set(key,Infinity);unvisited.add(key)}
- distances.set(source,0);
- while(unvisited.size){
-  let current=null,best=Infinity;
-  for(const key of unvisited){const d=distances.get(key);if(d<best){best=d;current=key}}
-  if(current===null||best===Infinity||current===destination)break;
-  unvisited.delete(current);
-  const [x,z]=current.split(',').map(Number),neighbors=[];
-  const ix=WORLD.gridX.indexOf(x),iz=WORLD.gridZ.indexOf(z);
-  if(ix>0)neighbors.push({x:WORLD.gridX[ix-1],z});
-  if(ix<WORLD.gridX.length-1)neighbors.push({x:WORLD.gridX[ix+1],z});
-  if(iz>0)neighbors.push({x,z:WORLD.gridZ[iz-1]});
-  if(iz<WORLD.gridZ.length-1)neighbors.push({x,z:WORLD.gridZ[iz+1]});
-  for(const n of neighbors){const key=id(n.x,n.z);if(!unvisited.has(key))continue;const cost=Math.hypot(n.x-x,n.z-z),alt=best+cost;if(alt<distances.get(key)){distances.set(key,alt);previous.set(key,current)}}
+ const gx=WORLD.gridX.indexOf(endNode.x),gz=WORLD.gridZ.indexOf(endNode.z),sx=WORLD.gridX.indexOf(startNode.x),sz=WORLD.gridZ.indexOf(startNode.z);
+ if(sx<0||sz<0||gx<0||gz<0)return[];
+ const open=[],scores=new Map([[source,0]]),previous=new Map(),heuristic=(x,z)=>Math.abs(endNode.x-x)+Math.abs(endNode.z-z);
+ heapPush(open,{key:source,x:startNode.x,z:startNode.z,ix:sx,iz:sz,g:0,f:heuristic(startNode.x,startNode.z)});
+ while(open.length){
+  const current=heapPop(open),known=scores.get(current.key);
+  if(known===undefined||current.g>known+.001)continue;
+  if(current.key===destination)break;
+  const neighbors=[];
+  if(current.ix>0)neighbors.push({x:WORLD.gridX[current.ix-1],z:current.z,ix:current.ix-1,iz:current.iz});
+  if(current.ix<WORLD.gridX.length-1)neighbors.push({x:WORLD.gridX[current.ix+1],z:current.z,ix:current.ix+1,iz:current.iz});
+  if(current.iz>0)neighbors.push({x:current.x,z:WORLD.gridZ[current.iz-1],ix:current.ix,iz:current.iz-1});
+  if(current.iz<WORLD.gridZ.length-1)neighbors.push({x:current.x,z:WORLD.gridZ[current.iz+1],ix:current.ix,iz:current.iz+1});
+  for(const n of neighbors){
+   if(roadSegmentCrossesWater(current,n))continue;
+   const key=id(n.x,n.z),cost=Math.hypot(n.x-current.x,n.z-current.z),nextG=current.g+cost;
+   if(nextG>=(scores.get(key)??Infinity))continue;
+   scores.set(key,nextG);previous.set(key,current.key);
+   heapPush(open,{key,x:n.x,z:n.z,ix:n.ix,iz:n.iz,g:nextG,f:nextG+heuristic(n.x,n.z)});
+  }
  }
+ if(!scores.has(destination))return[];
  const nodes=[];let cursor=destination;
- if(source!==destination&&!previous.has(destination))return[];
- while(cursor){const [x,z]=cursor.split(',').map(Number);nodes.unshift({x,z});if(cursor===source)break;cursor=previous.get(cursor)}
+ while(cursor){
+  const [x,z]=cursor.split(',').map(Number);nodes.unshift({x,z});
+  if(cursor===source)break;
+  cursor=previous.get(cursor);
+ }
+ if(!nodes.length||nodes[0].x!==startNode.x||nodes[0].z!==startNode.z)return[];
  const route=[{x:start.x,z:start.z},{x:a.x,z:a.z},...nodes,{x:b.x,z:b.z},{x:target.x,z:target.z}],clean=[];
  for(const p of route){const last=clean[clean.length-1];if(!last||Math.hypot(last.x-p.x,last.z-p.z)>.9)clean.push(p)}
  return clean;
