@@ -568,7 +568,10 @@ function pathDistanceToPoint(points,x,z){
  return best;
 }
 function riverBlocks(x,z){
- const main=pathDistanceToPoint(MOSCOW_RIVER_PATH,x,z)<25.5,yauza=pathDistanceToPoint(MOSCOW_YAUZA_PATH,x,z)<14.5;
+ const mainPossible=x>=-25230&&x<=25230&&z>=150&&z<=2150;
+ const yauzaPossible=x>=650&&x<=17550&&z>=-25230&&z<=275;
+ const main=mainPossible&&pathDistanceToPoint(MOSCOW_RIVER_PATH,x,z)<25.5;
+ const yauza=yauzaPossible&&pathDistanceToPoint(MOSCOW_YAUZA_PATH,x,z)<14.5;
  if(!main&&!yauza)return false;
  const bridge=main&&MOSCOW_BRIDGE_XS.some(bx=>Math.abs(x-bx)<10&&Math.abs(z-riverZAt(bx))<35);
  const yauzaBridge=yauza&&MOSCOW_YAUZA_BRIDGES.some(p=>Math.hypot(x-p.x,z-p.z)<42);
@@ -1849,9 +1852,10 @@ function nearestRoadProjection(pos){
 function cityNodeFor(point){
  return{x:point.axis==='vertical'?point.x:nearestGridValue(point.x,WORLD.gridX),z:point.axis==='horizontal'?point.z:nearestGridValue(point.z,WORLD.gridZ)};
 }
+function heapBefore(a,b){return a.f<b.f||(a.f===b.f&&(a.h||0)<(b.h||0))}
 function heapPush(heap,item){
  let i=heap.length;heap.push(item);
- while(i>0){const parent=(i-1)>>1;if(heap[parent].f<=item.f)break;heap[i]=heap[parent];i=parent}
+ while(i>0){const parent=(i-1)>>1;if(!heapBefore(item,heap[parent]))break;heap[i]=heap[parent];i=parent}
  heap[i]=item;
 }
 function heapPop(heap){
@@ -1861,16 +1865,23 @@ function heapPop(heap){
   let i=0;heap[0]=last;
   while(true){
    let child=i*2+1;if(child>=heap.length)break;
-   if(child+1<heap.length&&heap[child+1].f<heap[child].f)child++;
-   if(heap[i].f<=heap[child].f)break;
+   if(child+1<heap.length&&heapBefore(heap[child+1],heap[child]))child++;
+   if(!heapBefore(heap[child],heap[i]))break;
    const tmp=heap[i];heap[i]=heap[child];heap[child]=tmp;i=child;
   }
  }
  return first;
 }
 function roadSegmentCrossesWater(a,b){
- const distance=Math.hypot(b.x-a.x,b.z-a.z),steps=Math.max(2,Math.ceil(distance/12));
- for(let i=0;i<=steps;i++){const t=i/steps;if(riverBlocks(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t))return true}
+ const minX=Math.min(a.x,b.x),maxX=Math.max(a.x,b.x),minZ=Math.min(a.z,b.z),maxZ=Math.max(a.z,b.z);
+ const canHitMain=maxX>=-25230&&minX<=25230&&maxZ>=150&&minZ<=2150;
+ const canHitYauza=maxX>=650&&minX<=17550&&maxZ>=-25230&&minZ<=275;
+ if(!canHitMain&&!canHitYauza)return false;
+ const distance=Math.hypot(b.x-a.x,b.z-a.z),steps=Math.max(2,Math.ceil(distance/18));
+ for(let i=0;i<=steps;i++){
+  const t=i/steps,x=a.x+(b.x-a.x)*t,z=a.z+(b.z-a.z)*t;
+  if(riverBlocks(x,z))return true;
+ }
  return false;
 }
 function buildCityRoute(start,target){
@@ -1878,8 +1889,8 @@ function buildCityRoute(start,target){
  const id=(x,z)=>x+','+z,source=id(startNode.x,startNode.z),destination=id(endNode.x,endNode.z);
  const gx=WORLD.gridX.indexOf(endNode.x),gz=WORLD.gridZ.indexOf(endNode.z),sx=WORLD.gridX.indexOf(startNode.x),sz=WORLD.gridZ.indexOf(startNode.z);
  if(sx<0||sz<0||gx<0||gz<0)return[];
- const open=[],scores=new Map([[source,0]]),previous=new Map(),heuristic=(x,z)=>Math.abs(endNode.x-x)+Math.abs(endNode.z-z);
- heapPush(open,{key:source,x:startNode.x,z:startNode.z,ix:sx,iz:sz,g:0,f:heuristic(startNode.x,startNode.z)});
+ const open=[],scores=new Map([[source,0]]),previous=new Map(),heuristic=(x,z)=>Math.abs(endNode.x-x)+Math.abs(endNode.z-z),startH=heuristic(startNode.x,startNode.z);
+ heapPush(open,{key:source,x:startNode.x,z:startNode.z,ix:sx,iz:sz,g:0,h:startH,f:startH});
  while(open.length){
   const current=heapPop(open),known=scores.get(current.key);
   if(known===undefined||current.g>known+.001)continue;
@@ -1894,7 +1905,7 @@ function buildCityRoute(start,target){
    const key=id(n.x,n.z),cost=Math.hypot(n.x-current.x,n.z-current.z),nextG=current.g+cost;
    if(nextG>=(scores.get(key)??Infinity))continue;
    scores.set(key,nextG);previous.set(key,current.key);
-   heapPush(open,{key,x:n.x,z:n.z,ix:n.ix,iz:n.iz,g:nextG,f:nextG+heuristic(n.x,n.z)});
+   const h=heuristic(n.x,n.z);heapPush(open,{key,x:n.x,z:n.z,ix:n.ix,iz:n.iz,g:nextG,h,f:nextG+h});
   }
  }
  if(!scores.has(destination))return[];
@@ -1915,14 +1926,37 @@ function activeNavigationTarget(){
  if(step?.pos)return{x:step.pos.x,z:step.pos.z,label:step.title||'Цель задания',manual:false};
  return null;
 }
+function advanceNavigationRoute(){
+ const route=navigation.route;if(route.length<2)return Infinity;
+ let bestDistance=Infinity,bestSegment=0;
+ for(let i=0;i<route.length-1;i++){
+  const a=route[i],b=route[i+1],dx=b.x-a.x,dz=b.z-a.z,len2=dx*dx+dz*dz;
+  const t=len2>1e-6?THREE.MathUtils.clamp(((player.pos.x-a.x)*dx+(player.pos.z-a.z)*dz)/len2,0,1):0;
+  const px=a.x+dx*t,pz=a.z+dz*t,d=Math.hypot(player.pos.x-px,player.pos.z-pz);
+  if(d<bestDistance){bestDistance=d;bestSegment=i}
+ }
+ if(bestDistance<=48){
+  const next=[{x:player.pos.x,z:player.pos.z}];
+  for(let i=bestSegment+1;i<route.length;i++){
+   const p=route[i],last=next[next.length-1];if(Math.hypot(p.x-last.x,p.z-last.z)>1)next.push(p);
+  }
+  navigation.route=next;navigation.distance=0;
+  for(let i=1;i<next.length;i++)navigation.distance+=Math.hypot(next[i].x-next[i-1].x,next[i].z-next[i-1].z);
+ }
+ return bestDistance;
+}
 function refreshNavigation(force=false){
  const target=activeNavigationTarget();
- if(!target){navigation.route=[];navigation.distance=0;navigation.label='';navigation.key='';return}
- const key=[target.x.toFixed(1),target.z.toFixed(1),target.label].join('|'),moved=!navigation.lastStart||Math.hypot(player.pos.x-navigation.lastStart.x,player.pos.z-navigation.lastStart.z)>4;
- if(force||key!==navigation.key||moved||performance.now()-navigation.lastRepath>9000){
+ if(!target){navigation.route=[];navigation.distance=0;navigation.label='';navigation.key='';navigation.lastStart=null;return}
+ const now=performance.now(),key=[target.x.toFixed(1),target.z.toFixed(1),target.label].join('|'),targetChanged=key!==navigation.key;
+ const routeError=targetChanged?Infinity:advanceNavigationRoute();
+ const moved=!navigation.lastStart||Math.hypot(player.pos.x-navigation.lastStart.x,player.pos.z-navigation.lastStart.z)>40;
+ const offRoute=routeError>48;
+ const timed=moved&&now-navigation.lastRepath>24000;
+ if(force||targetChanged||navigation.route.length<2||(offRoute&&moved)||timed){
   navigation.route=buildCityRoute(player.pos,target);navigation.distance=0;
   for(let i=1;i<navigation.route.length;i++)navigation.distance+=Math.hypot(navigation.route[i].x-navigation.route[i-1].x,navigation.route[i].z-navigation.route[i-1].z);
-  navigation.key=key;navigation.lastStart={x:player.pos.x,z:player.pos.z};navigation.lastRepath=performance.now();navigation.label=target.label;
+  navigation.key=key;navigation.lastStart={x:player.pos.x,z:player.pos.z};navigation.lastRepath=now;navigation.label=target.label;
  }
 }
 function setNavigationDestination(x,z,label){
