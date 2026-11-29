@@ -138,6 +138,7 @@ import * as THREE from 'three';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {BokehPass} from 'three/addons/postprocessing/BokehPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 const $=id=>document.getElementById(id);
 const canvas=$('game3d'),mini=$('minimap'),mctx=mini.getContext('2d');
 let renderer,scene,camera,clock,composer=null,bokehPass=null;
@@ -150,9 +151,9 @@ try{
 }catch(e){$('startScreen').innerHTML='<div class="start-card"><h2>Нужен браузер с поддержкой WebGL</h2><p class="start-copy">Открой игру в актуальном Chrome или Firefox и включи аппаратное ускорение.</p></div>';throw e}
 scene=new THREE.Scene();scene.background=new THREE.Color(0x9aaeb5);scene.fog=new THREE.Fog(0x9aaeb5,180,1850);
 camera=new THREE.PerspectiveCamera(66,innerWidth/innerHeight,.1,6500);camera.position.set(0,18,28);
-if(!lowPowerDevice){try{composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));bokehPass=new BokehPass(scene,camera,{focus:13,aperture:0.000045,maxblur:0.004,width:innerWidth,height:innerHeight});composer.addPass(bokehPass);composer.setSize(innerWidth,innerHeight)}catch(e){composer=null;bokehPass=null}}
+if(!lowPowerDevice){try{composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));bokehPass=new BokehPass(scene,camera,{focus:7.5,aperture:0.018,maxblur:0.006,width:innerWidth,height:innerHeight});composer.addPass(bokehPass);composer.addPass(new OutputPass());composer.setSize(innerWidth,innerHeight)}catch(e){composer=null;bokehPass=null}}
 const hemi=new THREE.HemisphereLight(0xdfe8ee,0x394237,1.75);scene.add(hemi);
-const sun=new THREE.DirectionalLight(0xffe5c2,2.25);sun.position.set(-65,95,50);sun.castShadow=true;sun.shadow.mapSize.set(matchMedia('(pointer:coarse)').matches?768:1024,matchMedia('(pointer:coarse)').matches?768:1024);sun.shadow.camera.left=-145;sun.shadow.camera.right=145;sun.shadow.camera.top=130;sun.shadow.camera.bottom=-130;sun.shadow.camera.near=1;sun.shadow.camera.far=260;sun.shadow.bias=-.00018;sun.shadow.normalBias=.035;sun.shadow.radius=4;scene.add(sun);
+const sun=new THREE.DirectionalLight(0xffe5c2,2.25);sun.position.set(-65,95,50);sun.target.position.set(0,0,0);scene.add(sun.target);sun.castShadow=true;sun.shadow.mapSize.set(matchMedia('(pointer:coarse)').matches?768:1024,matchMedia('(pointer:coarse)').matches?768:1024);sun.shadow.camera.left=-145;sun.shadow.camera.right=145;sun.shadow.camera.top=130;sun.shadow.camera.bottom=-130;sun.shadow.camera.near=1;sun.shadow.camera.far=260;sun.shadow.bias=-.00018;sun.shadow.normalBias=.035;sun.shadow.radius=4;scene.add(sun);
 function makeSkyDome(){
  const cv=document.createElement('canvas');cv.width=1024;cv.height=512;const c=cv.getContext('2d');
  const grad=c.createLinearGradient(0,0,0,512);grad.addColorStop(0,'#526b85');grad.addColorStop(.42,'#8fa7b2');grad.addColorStop(.78,'#c4c4b7');grad.addColorStop(1,'#e1c5a1');c.fillStyle=grad;c.fillRect(0,0,1024,512);
@@ -165,7 +166,8 @@ const skyDome=makeSkyDome();
 const dayFogColor=new THREE.Color(0x9aaeb5),nightFogColor=new THREE.Color(0x18202b);
 function updateAtmosphere(){
  const angle=((gameTime-6)/12)*Math.PI,daylight=Math.max(.08,Math.sin(angle));
- sun.position.set(Math.cos(angle)*92,Math.max(8,Math.sin(angle)*112),42);
+ const anchorX=player&&player.pos?player.pos.x:0,anchorZ=player&&player.pos?player.pos.z:0;
+ sun.position.set(anchorX+Math.cos(angle)*92,Math.max(8,Math.sin(angle)*112),anchorZ+42);sun.target.position.set(anchorX,0,anchorZ);
  sun.intensity=.12+daylight*2.25;hemi.intensity=.42+daylight*1.28;
  const night=1-daylight;skyDome.material.color.setRGB(1-night*.72,1-night*.68,1-night*.48);
  scene.fog.color.lerpColors(dayFogColor,nightFogColor,night*.82);scene.background.copy(scene.fog.color);
