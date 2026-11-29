@@ -1511,6 +1511,105 @@ function findPoliceRoadPoint(pos){
  }
  if(Math.abs(unit.angularVelocity||0)>.001){unit.yaw+=unit.angularVelocity*dt;unit.angularVelocity*=Math.exp(-dt*3);unit.group.rotation.y=unit.yaw}
 }
+function setDialogueReadSpeed(speed){
+ dialogueReadSpeed=THREE.MathUtils.clamp(Number(speed)||1,.65,1.9);
+ try{localStorage.setItem('gtaDialogueReadSpeed',String(dialogueReadSpeed))}catch(e){}
+ if(cinematic)cinematic.lastUpdate=performance.now();
+ document.querySelectorAll('[data-read-speed]').forEach(button=>button.classList.toggle('active',Number(button.getAttribute('data-read-speed'))===dialogueReadSpeed));
+}
+function policeForceExitVehicle(){
+ if(!player.inCar)return;
+ const car=player.inCar,exits=[-1,1].map(side=>({side,pos:getDoorWorldPosition(car,side,2.65)})).filter(o=>!playerBlocked(o.pos.x,o.pos.z));
+ exits.sort((a,b)=>Math.hypot(a.pos.x-player.pos.x,a.pos.z-player.pos.z)-Math.hypot(b.pos.x-player.pos.x,b.pos.z-player.pos.z));
+ const chosen=exits[0]||{side:1,pos:getDoorWorldPosition(car,1,2.8)};
+ car.speed=0;car.player=false;player.inCar=null;player.pos.set(chosen.pos.x,0,chosen.pos.z);player.yaw=car.yaw;cameraYaw=-car.yaw;setDoorOpen(car,chosen.side,0);
+}
+function firePoliceTaser(officer){
+ if(!officer||!officer.alive)return false;
+ const from=officer.group.position.clone().add(new THREE.Vector3(0,1.48,0));
+ const target=player.pos.clone().add(new THREE.Vector3(0,1.05,0)),delta=target.clone().sub(from),distance=delta.length();
+ if(distance>16.5||distance<.5)return false;
+ const direction=delta.clone().normalize(),clearance=nearestSolidDistance(from,direction,distance,player.inCar);
+ if(clearance<distance-.55)return false;
+ createBulletLine(from,target,0x5bd8ff);
+ const flash=new THREE.Mesh(new THREE.SphereGeometry(.22,8,8),new THREE.MeshBasicMaterial({color:0x6adfff,transparent:true,opacity:.95}));
+ flash.position.copy(target);scene.add(flash);bullets.push({mesh:flash,life:.24});
+ policeForceExitVehicle();playerVelocity.set(0,0,0);playerStunStartedAt=performance.now();playerStunnedUntil=playerStunStartedAt+3200;
+ Object.keys(keys).forEach(k=>keys[k]=false);
+ officer.state='close_arrest';officer.patience=0;
+ toast('ПОПАДАНИЕ ТАЙЗЕРОМ · ты обездвижен');return true;
+}
+function firePoliceShot(officer){
+ if(!officer||!officer.alive)return false;
+ const from=officer.group.position.clone().add(new THREE.Vector3(0,1.48,0));
+ const target=player.pos.clone().add(new THREE.Vector3(0,1.05,0)),delta=target.clone().sub(from),distance=delta.length();
+ if(distance>24||distance<.5)return false;
+ const direction=delta.clone().normalize(),clearance=nearestSolidDistance(from,direction,distance,player.inCar);
+ if(clearance<distance-.55)return false;
+ createBulletLine(from,target,0xffb05b);
+ const damage=7+Math.floor(Math.random()*5);player.health=Math.max(0,player.health-damage);player.lastDamage=performance.now();
+ toast('ПОЛИЦИЯ ОТКРЫЛА ОГОНЬ · −'+damage+' HP');updateHUD();return true;
+}
+function updateStruggleUI(){
+ if(!arrestStruggle)return;const st=arrestStruggle;
+ $('struggleRound').textContent='ПОПЫТКА '+Math.min(st.round+1,st.total)+' / '+st.total;
+ $('strugglePrompt').textContent=st.key==='SPACE'?'SPACE':st.key;
+ $('struggleHint').textContent=st.key==='SPACE'?'Нажми ПРОБЕЛ или кнопку':'Нажми '+st.key+' или кнопку';
+ $('struggleProgress').style.width=(st.successes/st.total*100)+'%';
+ $('struggleCopy').textContent=st.successes>=2?'Полицейский теряет хватку. Ещё немного!':'Удерживайся на ногах и вырывайся из захвата!';
+}
+function startArrestStruggle(){
+ if(arrestStruggle||policeArresting||!policeOfficer)return;
+ if(player.inCar)policeForceExitVehicle();
+ playerStunnedUntil=0;playerVelocity.set(0,0,0);Object.keys(keys).forEach(k=>keys[k]=false);
+ arrestStruggle={round:0,total:4,successes:0,timeLeft:1.28,key:['A','D','SPACE'][Math.floor(Math.random()*3)],anim:0};
+ policeOfficer.state='struggle';police.state='struggle';
+ $('strugglePanel').style.display='flex';updateStruggleUI();
+ if(document.pointerLockElement===canvas)document.exitPointerLock();
+}
+function handleStruggleInput(value){
+ if(!arrestStruggle)return;const st=arrestStruggle;
+ const key=value==='button'?st.key:(value===' '||value==='space'?'SPACE':String(value).toUpperCase());
+ if(key===st.key)st.successes++;else st.successes=Math.max(0,st.successes-1);
+ st.round++;st.timeLeft=1.28;st.key=['A','D','SPACE'][(st.round*2+Math.floor(Math.random()*3))%3];
+ if(st.round>=st.total){
+  const success=st.successes>=3;$('strugglePanel').style.display='none';arrestStruggle=null;
+  if(success){
+   const awayX=player.pos.x-policeOfficer.group.position.x,awayZ=player.pos.z-policeOfficer.group.position.z,len=Math.max(.01,Math.hypot(awayX,awayZ));
+   playerVelocity.set(awayX/len*4.2,0,awayZ/len*4.2);player.pos.x+=awayX/len*1.6;player.pos.z+=awayZ/len*1.6;
+   policeOfficer.state='staggered';policeOfficer.staggerTimer=2.2;if(policeOfficer.weaponMesh)policeOfficer.weaponMesh.visible=false;police.state='officer_approach';
+   player.wanted=Math.max(1,player.wanted);toast('Ты вырвался из захвата! Полицейский потерял равновесие.');
+   updateHUD();syncSave();save(true);
+  }else arrestPlayerByPolice();
+  return;
+ }
+ updateStruggleUI();
+}
+function updateArrestStruggle(dt){
+ if(!arrestStruggle)return;const st=arrestStruggle;st.timeLeft-=dt;st.anim+=dt;
+ if(policeOfficer&&policeOfficer.limbs){
+  const struggle=Math.sin(st.anim*15)*.55;
+  policeOfficer.limbs.arms[0].rotation.x=-.8+struggle;policeOfficer.limbs.arms[1].rotation.x=-.9-struggle;
+  policeOfficer.limbs.legs[0].rotation.x=-.22+struggle*.35;policeOfficer.limbs.legs[1].rotation.x=.22-struggle*.35;
+ }
+ if(st.timeLeft<=0){
+  st.round++;st.timeLeft=1.28;st.key=['A','D','SPACE'][(st.round*2+Math.floor(Math.random()*3))%3];
+  if(st.round>=st.total){$('strugglePanel').style.display='none';arrestStruggle=null;arrestPlayerByPolice();return}
+  updateStruggleUI();
+ }
+}
+function arrestPlayerByPolice(){
+ if(policeArresting)return;
+ policeArresting=true;const level=Math.max(1,player.wanted);
+ policeForceExitVehicle();playerStunnedUntil=0;playerStunStartedAt=0;playerVelocity.set(0,0,0);
+ if(arrestStruggle){arrestStruggle=null;$('strugglePanel').style.display='none'}
+ player.wanted=0;player.health=Math.max(40,player.health);player.money=Math.max(0,player.money-(220+level*90));
+ clearPoliceUnit();updateHUD();syncSave();save(true);
+ playCutscene('ЗАДЕРЖАНИЕ ПОЛИЦИЕЙ',[
+  {speaker:'СОТРУДНИК ДПС',text:'Задержанный, руки за спину. Не сопротивляться. Оружие и документы будут оформлены отдельно.'},
+  {speaker:'РАССКАЗЧИК',text:'Тебя доставили в отделение, проверили по ориентировкам и оформили задержание. После нескольких часов тебя отпустили. Часть денег списана на штраф и административные расходы.'}
+ ],()=>{policeArresting=false;toast('Задержание завершено · розыск снят')});
+}
 function updatePoliceOfficer(dt){
  if(!policeOfficer||!police)return;
  if(policeOfficer.state==='staggered'){
