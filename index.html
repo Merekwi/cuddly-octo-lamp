@@ -237,7 +237,11 @@ const brandedStores=[
  {id:'ozon',brand:'OZON',x:40,z:82,kind:'parcel',bg:'#0757df',accent:'#83b4ff',offers:[{name:'Аптечка из заказа',description:'Компактный медицинский набор',price:330,health:42},{name:'Патроны ПМ',description:'24 патрона для пистолета',price:210,ammo:'pistol',amount:24}]},
  {id:'rigla',brand:'РИГЛА',x:80,z:68,kind:'pharmacy',bg:'#087e76',accent:'#b5e0c6',offers:[{name:'Бинты и антисептик',description:'Небольшая помощь при ранениях',price:170,health:20},{name:'Полная аптечка',description:'Расширенный набор первой помощи',price:420,health:55}]},
  {id:'mvideo',brand:'М.ВИДЕО',x:-40,z:68,kind:'electronics',bg:'#e53232',accent:'#f1bd56',offers:[{name:'Автомобильный набор',description:'Канистра и расходники для поездки',price:260,fuel:22},{name:'Пауэрбанк',description:'Компактный источник питания',price:160,health:8}]},
- {id:'sber',brand:'СБЕР',x:80,z:-82,kind:'bank',bg:'#159447',accent:'#d2f0d9',offers:[]}
+ {id:'sber',brand:'СБЕР',x:80,z:-82,kind:'bank',bg:'#159447',accent:'#d2f0d9',offers:[]},
+ {id:'arms',brand:'ОРУЖЕЙНЫЙ',x:40,z:32,kind:'arms',bg:'#2c3437',accent:'#d7b66e',offers:[]},
+ {id:'lukoil',brand:'ЛУКОЙЛ',x:100,z:18,kind:'gas',bg:'#d92f37',accent:'#f4f1eb',offers:[{name:'Канистра бензина',description:'Дополнительный запас топлива',price:220,fuel:20}]},
+ {id:'fitservice',brand:'FIT SERVICE',x:-80,z:32,kind:'garage',bg:'#24292c',accent:'#f28a34',offers:[]},
+ {id:'medsi',brand:'МЕДСИ',x:-80,z:-18,kind:'clinic',bg:'#147b79',accent:'#c5eee5',offers:[]}
 ];
 function makeCity(){
  groundPlane(WORLD.w,WORLD.d,mats.side,0,0);const xs=WORLD.gridX,zs=WORLD.gridZ;
@@ -260,8 +264,20 @@ function makeCity(){
 makeCity();
 const kioskCenters={weapon:{x:51,z:18,label:'ОРУЖЕЙНЫЙ'},gas:{x:109,z:10,label:'АЗС'},garage:{x:-70,z:10,label:'АВТОСЕРВИС'},clinic:{x:-72,z:-39,label:'КЛИНИКА'}};
 const shopPoints={weapon:{x:51,z:18,label:'ОРУЖЕЙНЫЙ'},gas:{x:109,z:10,label:'АЗС'},garage:{x:-70,z:10,label:'АВТОСЕРВИС'},clinic:{x:-72,z:-39,label:'КЛИНИКА'},mission:{x:-86,z:-61,label:'ЛЁХА'}};
-const cityMapPlaces=[{id:'weapon',name:'ОРУЖЕЙНЫЙ',x:shopPoints.weapon.x,z:shopPoints.weapon.z,color:'#d2a550',kind:'service'},{id:'gas',name:'ЛУКОЙЛ · АЗС',x:shopPoints.gas.x,z:shopPoints.gas.z,color:'#df3c43',kind:'service'},{id:'garage',name:'FIT SERVICE',x:shopPoints.garage.x,z:shopPoints.garage.z,color:'#e34c42',kind:'service'},{id:'clinic',name:'КЛИНИКА',x:shopPoints.clinic.x,z:shopPoints.clinic.z,color:'#46aaa4',kind:'service'},{id:'mission',name:'ЛЁХА',x:shopPoints.mission.x,z:shopPoints.mission.z,color:'#d8b05d',kind:'mission'},...brandedStores.map(store=>({id:store.id,name:store.brand,x:store.x,z:store.z+8.4,color:store.bg,kind:'retail',store}))];
-const cityMapPlaces=[{id:'weapon',name:'ОРУЖЕЙНЫЙ',x:shopPoints.weapon.x,z:shopPoints.weapon.z,color:'#d2a550',kind:'service'},{id:'gas',name:'ЛУКОЙЛ · АЗС',x:shopPoints.gas.x,z:shopPoints.gas.z,color:'#df3c43',kind:'service'},{id:'garage',name:'FIT SERVICE',x:shopPoints.garage.x,z:shopPoints.garage.z,color:'#e34c42',kind:'service'},{id:'clinic',name:'КЛИНИКА',x:shopPoints.clinic.x,z:shopPoints.clinic.z,color:'#46aaa4',kind:'service'},{id:'mission',name:'ЛЁХА',x:shopPoints.mission.x,z:shopPoints.mission.z,color:'#d8b05d',kind:'mission'},...brandedStores.map(store=>({id:store.id,name:store.brand,x:store.x,z:store.z+8.4,color:store.bg,kind:'retail',store}))];
+const serviceStores={weapon:brandedStores.find(x=>x.id==='arms'),gas:brandedStores.find(x=>x.id==='lukoil'),garage:brandedStores.find(x=>x.id==='fitservice'),clinic:brandedStores.find(x=>x.id==='medsi')};
+shopPoints.weapon={...serviceStores.weapon.counter,label:'ОРУЖЕЙНЫЙ'};
+shopPoints.gas={...serviceStores.gas.entry,label:'ЛУКОЙЛ · АЗС'};
+shopPoints.garage={...serviceStores.garage.entry,label:'FIT SERVICE'};
+shopPoints.clinic={...serviceStores.clinic.counter,label:'МЕДСИ'};
+const cityMapPlaces=[
+ {id:'weapon',name:'ОРУЖЕЙНЫЙ',x:shopPoints.weapon.x,z:shopPoints.weapon.z,color:'#d2a550',kind:'service'},
+ {id:'gas',name:'ЛУКОЙЛ · АЗС',x:shopPoints.gas.x,z:shopPoints.gas.z,color:'#df3c43',kind:'service'},
+ {id:'garage',name:'FIT SERVICE',x:shopPoints.garage.x,z:shopPoints.garage.z,color:'#e34c42',kind:'service'},
+ {id:'clinic',name:'МЕДСИ',x:shopPoints.clinic.x,z:shopPoints.clinic.z,color:'#46aaa4',kind:'service'},
+ {id:'mission',name:'ЛЁХА',x:shopPoints.mission.x,z:shopPoints.mission.z,color:'#d8b05d',kind:'mission'},
+ ...brandedStores.filter(store=>!['arms','lukoil','fitservice','medsi'].includes(store.id)).map(store=>({id:store.id,name:store.brand,x:store.x,z:store.z+8.4,color:store.bg,kind:'retail',store}))
+];
+
 function makeKiosk(kind,p,color){const g=new THREE.Group();g.position.set(p.x,0,p.z);scene.add(g);box(5.2,2.7,4.4,material(color),0,1.35,0,g);box(5.55,.2,4.7,material(0x293333),0,2.75,0,g);box(5.25,.17,.42,material(0xe0bd72),0,2.15,2.24,g);for(const sx of [-1,1]){box(1.35,1.3,.12,mats.darkWindow,sx*1.55,1.3,2.23,g);box(.1,1.5,.16,material(0xc5c0ae),sx*2.3,1.22,2.25,g)}box(.9,1.65,.14,material(0x283334),0,1.14,2.26,g);createSign(p.label,p.x,p.z+2.55,'#ffcb71');addSolid(p.x,p.z,5.8,5.0,3.2);return g}
 function createRetailInterior(store){
  const g=new THREE.Group();g.position.set(store.x,0,store.z);scene.add(g);
@@ -308,6 +324,23 @@ function createRetailInterior(store){
  }else if(store.kind==='electronics'){
   for(const x of [-4.4,0,4.4]){box(2.35,.85,1.5,material(0x303c40),x,.68,-2.9,g);box(2.1,1.4,.1,material(0x161f23),x,1.95,-3.15,g);box(1.9,1.05,.05,material(0x3c89a3),x,1.98,-3.08,g)}
   for(const x of [-4,0,4])box(1.9,.12,1.2,material(0xd7d3c5),x,1.15,1.25,g);
+ }else if(store.kind==='arms'){
+  box(8.4,1.0,1.25,material(0x343b3d),0,.78,4.15,g);box(8.2,.12,1.3,material(0xb09b71),0,1.35,4.12,g);
+  for(const x of [-3,0,3]){box(1.35,.18,.88,material(0x1f2b30),x,1.52,4.1,g);box(1.08,.52,.1,glass,x,1.88,4.08,g)}
+  for(const x of [-4.3,0,4.3]){box(1.35,1.8,.6,material(0x3d4748),x,1.15,-5.8,g);box(1.1,.12,.1,material(0xb59a66),x,1.78,-5.45,g)}
+ }else if(store.kind==='gas'){
+  for(const x of [-4.1,0,4.1]){box(2.15,2.2,.9,material(0x343e3e),x,1.25,-5.7,g);box(1.9,1.4,.08,glass,x,1.5,-5.18,g)}
+  box(4.2,.95,1.1,material(0x4a5854),-4.2,.66,3.9,g);box(4.2,.1,1.1,material(0xd9d4c5),-4.2,1.18,3.9,g);
+  for(const x of [-3.2,0,3.2])box(1.35,.1,1,material(0xbfc4b6),x,1.12,1.8,g);
+ }else if(store.kind==='garage'){
+  for(const x of [-4.2,4.2]){box(.25,1.25,7.5,material(0x454c4d),x,.78,-.1,g);box(2.65,.14,4.9,material(0x7b8581),x,.2,-.1,g)}
+  box(3.4,1.0,1.3,material(0xe17835),0,.72,4.1,g);box(3.5,.12,1.35,material(0x303a3a),0,1.28,4.1,g);
+  for(const x of [-5.7,5.7])for(const y of [.65,1.25,1.85])cylinder(.36,.36,.32,material(0x252a2b),x,y,-4.8,g,18);
+  for(const x of [-2.5,0,2.5])box(.24,2.3,.24,material(0x6c7974),x,1.25,-4.5,g);
+ }else if(store.kind==='clinic'){
+  box(7.8,1.05,1.1,material(0xdce5df),0,.72,4.1,g);box(7.9,.12,1.12,material(0x398f8c),0,1.3,4.1,g);
+  for(const x of [-3.9,0,3.9]){box(1.55,.78,1.15,material(0x9caea8),x,.48,-3.4,g);box(1.2,.08,.8,material(0xe5e9df),x,.92,-3.4,g)}
+  for(const x of [-4,4]){box(2.0,.16,1.1,material(0x8bc7bd),x,1.12,.6,g);box(1.6,.12,.7,material(0xf1f0e8),x,1.26,.6,g)}
  }else if(store.kind==='bank'){
   for(const x of [-3.9,0,3.9]){box(1.75,2.25,.65,material(0x273c38),x,1.25,-5.8,g);box(1.18,.78,.12,material(0x3cae79),x,1.75,-5.42,g);box(.7,.08,.12,material(0x151f20),x,1.05,-5.4,g)}
   box(8.5,.95,.95,material(0x40604f),0,.7,3.9,g);
@@ -835,7 +868,11 @@ function closestInteraction(){
  const step=getActiveMissionStep();
  if(step&&step.pos&&['pickup','deliver','talk'].includes(step.kind))options.push({label:step.actionLabel||step.title,pos:step.pos,action:'target'});
  cars.forEach(c=>{if(!c.player&&!c.police&&c.alive&&!c.aiStolen&&(c.axis==='parked'||Math.abs(c.speed||0)<13.5))options.push({label:c.personal?'Сесть за руль':c.driver?'Вытащить водителя и угнать автомобиль':'Угнать автомобиль',pos:c,action:'car'})});
- brandedStores.forEach(store=>options.push({label:'Купить в '+store.brand,pos:store.counter,action:'retail',store}));
+ brandedStores.forEach(store=>{
+  const action=store.kind==='arms'?'weapon':store.kind==='clinic'?'clinic':store.kind==='garage'?'garage':'retail';
+  const pos=store.kind==='gas'||store.kind==='garage'?store.entry:store.counter;
+  options.push({label:store.kind==='arms'?'Открыть оружейный магазин':store.kind==='clinic'?'Обратиться в клинику':store.kind==='garage'?'Войти в автосервис':'Купить в '+store.brand,pos,action,store});
+ });
  let best=null;
  for(const o of options){const d=Math.hypot(player.pos.x-o.pos.x,player.pos.z-o.pos.z);if(d<(o.action==='car'?4.5:5.7)&&(!best||d<best.distance))best={...o,distance:d}}
  return best;
