@@ -284,6 +284,8 @@ const MOSCOW_YAUZA_PATH=[
  {x:3200,z:-5000},{x:2850,z:-4200},{x:2500,z:-3400},{x:2100,z:-2700},{x:1750,z:-2050},
  {x:1400,z:-1400},{x:1100,z:-800},{x:850,z:-250},{x:700,z:250}
 ];
+const MOSCOW_BRIDGE_XS=WORLD.gridX.filter(x=>Math.abs(x)<=1000||Math.abs(x)%1000<1);
+const MOSCOW_YAUZA_BRIDGES=[{x:1500,z:-1680},{x:1000,z:-580},{x:800,z:-360}];
 const MOSCOW_LANDMARK_CELLS={};
 const MOSCOW_CELL_FEATURES=[
  {kind:'moscowCity',x:-1250,z:-300,name:'МОСКВА-СИТИ'},
@@ -516,15 +518,15 @@ function createMoscowRiver(){
  createRiverRibbon(MOSCOW_RIVER_PATH,24,0x315b70);
  createRiverRibbon(MOSCOW_YAUZA_PATH,13,0x396b80);
  // Bridges are placed only on major streets to keep the river network readable.
- const bridgeXs=WORLD.gridX.filter(x=>Math.abs(x)%1000<1||Math.abs(x)<1000);
- for(const x of bridgeXs){
+ for(const x of MOSCOW_BRIDGE_XS){
   const z=riverZAt(x),angle=Math.atan2(riverTangent(x).z,riverTangent(x).x);
-  const deck=box(19,.55,62,material(0x8b8e87),x,.45,z,null);deck.rotation.y=-angle;
+  const deck=box(19,.55,62,material(0x8b8e87),x,.45,z,null);deck.rotation.y=angle;
   for(const side of [-1,1]){const rail=box(19,.65,.3,material(0x454f4e),x,.9,z+side*28,null);rail.rotation.y=-angle}
  }
- for(const p of [{x:1700,z:-900},{x:1200,z:-350},{x:900,z:100}]){
-  const deck=box(46,.5,18,material(0x8b8e87),p.x,.45,p.z,null);
-  for(const side of [-1,1])box(46,.55,.28,material(0x454f4e),p.x,.82,p.z+side*8.6,null);
+ for(const p of MOSCOW_YAUZA_BRIDGES){
+  const tangent=nearestPathTangent(MOSCOW_YAUZA_PATH,p.x,p.z),angle=Math.atan2(tangent.z,tangent.x);
+  const deck=box(46,.5,18,material(0x8b8e87),p.x,.45,p.z,null);deck.rotation.y=angle;
+  for(const side of [-1,1]){const rail=box(46,.55,.28,material(0x454f4e),p.x,.82,p.z+side*8.6,null);rail.rotation.y=angle}
  }
 }
 function riverZAt(x){
@@ -533,6 +535,11 @@ function riverZAt(x){
 }
 function riverTangent(x){
  const pts=MOSCOW_RIVER_PATH;let i=0;while(i<pts.length-2&&x>pts[i+1].x)i++;const a=pts[i],b=pts[i+1];return{x:b.x-a.x,z:b.z-a.z};
+}
+function nearestPathTangent(points,x,z){
+ let best=Infinity,result={x:1,z:0};
+ for(let i=0;i<points.length-1;i++){const a=points[i],b=points[i+1],dx=b.x-a.x,dz=b.z-a.z,l2=dx*dx+dz*dz,t=THREE.MathUtils.clamp(((x-a.x)*dx+(z-a.z)*dz)/l2,0,1),px=a.x+t*dx,pz=a.z+t*dz,d=Math.hypot(x-px,z-pz);if(d<best){best=d;result={x:dx,z:dz}}}
+ return result;
 }
 function pathDistanceToPoint(points,x,z){
  let best=Infinity;for(let i=0;i<points.length-1;i++){
@@ -544,8 +551,8 @@ function pathDistanceToPoint(points,x,z){
 function riverBlocks(x,z){
  const main=pathDistanceToPoint(MOSCOW_RIVER_PATH,x,z)<25.5,yauza=pathDistanceToPoint(MOSCOW_YAUZA_PATH,x,z)<14.5;
  if(!main&&!yauza)return false;
- const bridge=main&&WORLD.gridX.some(bx=>Math.abs(x-bx)<9&&Math.abs(z-riverZAt(bx))<34);
- const yauzaBridge=yauza&&[{x:1700,z:-900},{x:1200,z:-350},{x:900,z:100}].some(p=>Math.abs(x-p.x)<25&&Math.abs(z-p.z)<23);
+ const bridge=main&&MOSCOW_BRIDGE_XS.some(bx=>Math.abs(x-bx)<10&&Math.abs(z-riverZAt(bx))<35);
+ const yauzaBridge=yauza&&MOSCOW_YAUZA_BRIDGES.some(p=>Math.hypot(x-p.x,z-p.z)<42);
  return !(bridge||yauzaBridge);
 }
 const storeDoorAnimations=[];
