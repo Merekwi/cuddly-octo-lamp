@@ -149,8 +149,8 @@ try{
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.sortObjects=true;
 }catch(e){$('startScreen').innerHTML='<div class="start-card"><h2>Нужен браузер с поддержкой WebGL</h2><p class="start-copy">Открой игру в актуальном Chrome или Firefox и включи аппаратное ускорение.</p></div>';throw e}
-scene=new THREE.Scene();scene.background=new THREE.Color(0x9aaeb5);scene.fog=new THREE.Fog(0x9aaeb5,260,3600);
-camera=new THREE.PerspectiveCamera(66,innerWidth/innerHeight,.1,12500);camera.position.set(0,18,28);
+scene=new THREE.Scene();scene.background=new THREE.Color(0x9aaeb5);scene.fog=new THREE.Fog(0x9aaeb5,300,4200);
+camera=new THREE.PerspectiveCamera(66,innerWidth/innerHeight,.1,32000);camera.position.set(0,18,28);
 if(!lowPowerDevice){try{composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));bokehPass=new BokehPass(scene,camera,{focus:7.5,aperture:0.018,maxblur:0.006,width:innerWidth,height:innerHeight});composer.addPass(bokehPass);composer.addPass(new OutputPass());composer.setSize(innerWidth,innerHeight)}catch(e){composer=null;bokehPass=null}}
 const hemi=new THREE.HemisphereLight(0xdfe8ee,0x394237,1.75);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xffe5c2,2.25);sun.position.set(-65,95,50);sun.target.position.set(0,0,0);scene.add(sun.target);sun.castShadow=true;sun.shadow.mapSize.set(matchMedia('(pointer:coarse)').matches?768:1024,matchMedia('(pointer:coarse)').matches?768:1024);sun.shadow.camera.left=-145;sun.shadow.camera.right=145;sun.shadow.camera.top=130;sun.shadow.camera.bottom=-130;sun.shadow.camera.near=1;sun.shadow.camera.far=260;sun.shadow.bias=-.00018;sun.shadow.normalBias=.035;sun.shadow.radius=4;scene.add(sun);
@@ -159,7 +159,7 @@ function makeSkyDome(){
  const grad=c.createLinearGradient(0,0,0,512);grad.addColorStop(0,'#526b85');grad.addColorStop(.42,'#8fa7b2');grad.addColorStop(.78,'#c4c4b7');grad.addColorStop(1,'#e1c5a1');c.fillStyle=grad;c.fillRect(0,0,1024,512);
  c.save();c.filter='blur(20px)';for(let i=0;i<18;i++){const x=(i*173+80)%1024,y=90+(i%5)*34;c.fillStyle='rgba(245,246,235,'+(0.08+(i%3)*.025)+')';c.beginPath();c.ellipse(x,y,85+(i%4)*24,13+(i%3)*8,-.08,0,Math.PI*2);c.fill()}c.restore();
  const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;
- const dome=new THREE.Mesh(new THREE.SphereGeometry(12500,48,24),new THREE.MeshBasicMaterial({map:tex,side:THREE.BackSide,depthWrite:false,fog:false}));
+ const dome=new THREE.Mesh(new THREE.SphereGeometry(32000,48,24),new THREE.MeshBasicMaterial({map:tex,side:THREE.BackSide,depthWrite:false,fog:false}));
  dome.renderOrder=-10;dome.frustumCulled=false;scene.add(dome);return dome;
 }
 const skyDome=makeSkyDome();
@@ -191,10 +191,10 @@ function cityBump(kind,rx,ry){
 const roadBump=cityBump('asphalt',2,8),pavingBump=cityBump('paving',2,2),facadeBump=cityBump('facade',2,3);
 const mats={grass:new THREE.MeshStandardMaterial({map:cityTexture('grass',3,3),roughness:1}),grass2:new THREE.MeshStandardMaterial({color:0x9eac87,map:cityTexture('grass',2,2),roughness:1}),road:new THREE.MeshStandardMaterial({map:cityTexture('asphalt',2,8),bumpMap:roadBump,bumpScale:.075,color:0xffffff,roughness:.96}),side:new THREE.MeshStandardMaterial({color:0xc0bdb1,roughness:.92}),paving:new THREE.MeshStandardMaterial({map:cityTexture('paving',2,2),bumpMap:pavingBump,bumpScale:.12,color:0xffffff,roughness:.94}),curb:new THREE.MeshStandardMaterial({color:0x777c78,roughness:.95}),line:new THREE.MeshStandardMaterial({color:0xe2deca,roughness:.8}),window:new THREE.MeshStandardMaterial({color:0x6f8990,metalness:.22,roughness:.28}),darkWindow:new THREE.MeshStandardMaterial({color:0x1d3035,metalness:.25,roughness:.3}),white:new THREE.MeshStandardMaterial({color:0xe9e5d7,roughness:.7}),lime:new THREE.MeshStandardMaterial({color:0xc8f05a,emissive:0x243b06,roughness:.5}),orange:new THREE.MeshStandardMaterial({color:0xffbd59,emissive:0x402006}),red:new THREE.MeshStandardMaterial({color:0xbb473b})};
 ;
-const MOSCOW_OUTER_GRID=[];for(let v=-10000;v<=10000;v+=500)if(Math.abs(v)>1000)MOSCOW_OUTER_GRID.push(v);
+const MOSCOW_OUTER_GRID=[];for(let v=-25000;v<=25000;v+=500)if(Math.abs(v)>1000)MOSCOW_OUTER_GRID.push(v);
 const MOSCOW_CORE_GRID=[-1000,-800,-600,-400,-200,-180,-120,-60,0,60,120,180,200,400,600,800,1000];
 const MOSCOW_GRID=[...new Set([...MOSCOW_OUTER_GRID,...MOSCOW_CORE_GRID])].sort((a,b)=>a-b);
-const WORLD={w:20400,d:20400,gridX:MOSCOW_GRID,gridZ:MOSCOW_GRID,road:16};
+const WORLD={w:50400,d:50400,gridX:MOSCOW_GRID,gridZ:MOSCOW_GRID,road:16};
 const MOSCOW_CORE_START=WORLD.gridX.indexOf(-180);
 const solids=[],cars=[],pedestrians=[],markers=[],bullets=[];
 const keys={};const policeBackupUnits=[],policeHelicopters=[],policeRoadblocks=[];let nextRoadblockAt=0;let started=false,paused=false,gameTime=8.5,lastFrame=0,toastTimer=0,cinematic=null,shopOpen=false,phoneOpen=false,mapOpen=false,police=null,policeOfficer=null,policeIntel=null,policeDialogOpen=false,missionGuardsSpawned=false,policePursuitTime=0,policeBackupTravel=0,policeNextBackupAt=0,policeLastPlayerPos=null,policeBroadcastTimer=0,playerStunnedUntil=0,playerStunStartedAt=0,policeArresting=false,arrestStruggle=null,dialogueReadSpeed=Number(localStorage.getItem('gtaDialogueReadSpeed')||1.35);
@@ -277,18 +277,23 @@ function createBuilding(x,z,w,d,h,mi,label){
 function createTree(x,z,scale){const s=scale||1,wood=material(0x5d4937),leafA=material(0x456947),leafB=material(0x658455);cylinder(.22*s,.32*s,2.5*s,wood,x,1.2*s,z,scene,10);sphere(1.45*s,leafA,x,2.9*s,z);sphere(1.05*s,leafB,x-.62*s,3.35*s,z+.18*s);sphere(1*s,leafA,x+.64*s,3.25*s,z-.12*s);sphere(.78*s,leafB,x+.05*s,4*s,z+.1*s);addSolid(x,z,.95*s,.95*s,4.8*s)}
 
 const MOSCOW_RIVER_PATH=[
- {x:-10200,z:1120},{x:-9000,z:920},{x:-7800,z:760},{x:-6500,z:700},{x:-5200,z:650},
- {x:-4400,z:500},{x:-3600,z:400},{x:-2800,z:500},{x:-2100,z:620},{x:-1450,z:450},
- {x:-850,z:270},{x:-300,z:210},{x:300,z:220},{x:950,z:330},{x:1650,z:470},{x:2500,z:430},
- {x:3400,z:280},{x:4300,z:180},{x:5200,z:320},{x:6500,z:250},{x:7800,z:220},{x:9000,z:280},{x:10200,z:450}
+ {x:-25200,z:2100},{x:-23000,z:1850},{x:-21000,z:1600},{x:-19000,z:1350},{x:-17000,z:1120},
+ {x:-14500,z:980},{x:-12000,z:840},{x:-10200,z:1120},{x:-9000,z:920},{x:-7800,z:760},
+ {x:-6500,z:700},{x:-5200,z:650},{x:-4400,z:500},{x:-3600,z:400},{x:-2800,z:500},
+ {x:-2100,z:620},{x:-1450,z:450},{x:-850,z:270},{x:-300,z:210},{x:300,z:220},
+ {x:950,z:330},{x:1650,z:470},{x:2500,z:430},{x:3400,z:280},{x:4300,z:180},
+ {x:5200,z:320},{x:6500,z:250},{x:7800,z:220},{x:9000,z:280},{x:10200,z:450},
+ {x:12500,z:570},{x:15000,z:760},{x:17500,z:950},{x:20000,z:1180},{x:22500,z:1400},{x:25200,z:1650}
 ];
 const MOSCOW_YAUZA_PATH=[
- {x:7300,z:-10200},{x:6500,z:-8800},{x:5200,z:-7200},{x:4000,z:-6000},
- {x:3200,z:-5000},{x:2850,z:-4200},{x:2500,z:-3400},{x:2100,z:-2700},{x:1750,z:-2050},
- {x:1400,z:-1400},{x:1100,z:-800},{x:850,z:-250},{x:700,z:250}
+ {x:17500,z:-25200},{x:15300,z:-22500},{x:13200,z:-20000},{x:11000,z:-17500},
+ {x:9200,z:-15000},{x:7300,z:-10200},{x:6500,z:-8800},{x:5200,z:-7200},
+ {x:4000,z:-6000},{x:3200,z:-5000},{x:2850,z:-4200},{x:2500,z:-3400},
+ {x:2100,z:-2700},{x:1750,z:-2050},{x:1400,z:-1400},{x:1100,z:-800},
+ {x:850,z:-250},{x:700,z:250}
 ];
-const MOSCOW_BRIDGE_XS=WORLD.gridX.filter(x=>x>=-10200&&x<=10200&&(Math.abs(x)<=1000||Math.abs(x)%2000<1));
-const MOSCOW_YAUZA_BRIDGES=[{x:2500,z:-3400},{x:1500,z:-1680},{x:1000,z:-580},{x:800,z:-360}];
+const MOSCOW_BRIDGE_XS=WORLD.gridX.filter(x=>x>=-25200&&x<=25200&&(Math.abs(x)<=1000||Math.abs(x)%2000<1));
+const MOSCOW_YAUZA_BRIDGES=[{x:9200,z:-15000},{x:5200,z:-7200},{x:2500,z:-3400},{x:1500,z:-1680},{x:1000,z:-580},{x:800,z:-360}];
 const MOSCOW_LANDMARK_CELLS={};
 const MOSCOW_CELL_FEATURES=[
  {kind:'moscowCity',x:-1250,z:-300,name:'МОСКВА-СИТИ'},
@@ -326,7 +331,14 @@ const MOSCOW_AREAS=[
  {name:'ЗЕЛЕНОГРАД',x:-8500,z:-7500},{name:'КУРКИНО',x:-6500,z:-4500},
  {name:'МОСКОВСКИЙ',x:-7500,z:3500},{name:'ЩЕРБИНКА',x:-2500,z:7500},
  {name:'КОСИНО-УХТОМСКИЙ',x:7500,z:2500},{name:'НОВОКОСИНО',x:7500,z:500},
- {name:'КРАСНАЯ ПАХРА',x:6500,z:8500},{name:'ТРОИЦК',x:-7500,z:8500}
+ {name:'КРАСНАЯ ПАХРА',x:6500,z:8500},{name:'ТРОИЦК',x:-7500,z:8500},
+ {name:'ЗЕЛЕНОГРАД · КРЮКОВО',x:-21500,z:-16500},{name:'ХИМКИ',x:-6000,z:-18500},
+ {name:'МЫТИЩИ',x:6500,z:-18500},{name:'БАЛАШИХА',x:14500,z:-4500},
+ {name:'РЕУТОВ',x:7500,z:-1500},{name:'ЛЮБЕРЦЫ',x:11500,z:3000},
+ {name:'ВИДНОЕ',x:6500,z:11000},{name:'ПОДОЛЬСК',x:5000,z:18000},
+ {name:'КОММУНАРКА',x:-5500,z:10500},{name:'НОВАЯ МОСКВА',x:-9000,z:14000},
+ {name:'СЕВЕРНЫЙ',x:2500,z:-20500},{name:'НЕКРАСОВКА',x:16000,z:6000},
+ {name:'ВНУКОВО',x:-14000,z:6000},{name:'КРАСНОГОРСК',x:-15000,z:-7500}
 ];
 const POLICE_DISTRICTS=[
  {id:'Пресненский',label:'ПРЕСНЕНСКИЙ ОВД',x:-900,z:-300},
@@ -608,7 +620,7 @@ function makeCity(){
  createSign('ПЛОЩАДЬ ТРЁХ ВОКЗАЛОВ',-90,-68,'#e5bc73');
 }
 function createMoscowRingRoads(){
- const rings=[{r:285,w:13,label:'БУЛЬВАРНОЕ КОЛЬЦО'},{r:620,w:17,label:'САДОВОЕ КОЛЬЦО'},{r:2350,w:23,label:'ТРЕТЬЕ ТРАНСПОРТНОЕ КОЛЬЦО'},{r:8500,w:34,label:'МКАД'}];
+ const rings=[{r:285,w:13,label:'БУЛЬВАРНОЕ КОЛЬЦО'},{r:620,w:17,label:'САДОВОЕ КОЛЬЦО'},{r:2350,w:23,label:'ТРЕТЬЕ ТРАНСПОРТНОЕ КОЛЬЦО'},{r:21000,w:34,label:'МКАД'}];
  for(const item of rings){
   const road=new THREE.Mesh(new THREE.RingGeometry(item.r-item.w/2,item.r+item.w/2,192),mats.road);road.rotation.x=-Math.PI/2;road.position.y=.095;road.receiveShadow=true;scene.add(road);
   const marking=new THREE.Mesh(new THREE.RingGeometry(item.r-.32,item.r+.32,192),mats.line);marking.rotation.x=-Math.PI/2;marking.position.y=.16;scene.add(marking);
@@ -762,7 +774,7 @@ function updateCityStreaming(force=false){
  for(let ix=0;ix<WORLD.gridX.length-1;ix++)for(let iz=0;iz<WORLD.gridZ.length-1;iz++){
   const c=cityCellCenter(ix,iz),dx=c.x-player.pos.x,dz=c.z-player.pos.z,dist=Math.hypot(dx,dz),dot=dist<1?1:(dx*fx+dz*fz)/dist;
   const behind=dot<-.45&&dist>260;
-  let level=null;if(dist<350&&!behind)level='near';else if(dist<2850&&!behind&&dot>-.72)level='far';
+  let level=null;if(dist<350&&!behind)level='near';else if(dist<3300&&!behind&&dot>-.72)level='far';
   const key=cityCellKey(ix,iz),sector=citySectorCache.get(key);
   if(level)wanted.set(key,level);
   if(sector&&(!level||sector.level!==level)){
@@ -1945,7 +1957,7 @@ function drawMap(ctx,width,height,local=false){
  }
  // Boulevard, Garden and Third Transport Rings.
  ctx.strokeStyle='#9c8b69';ctx.lineWidth=Math.max(1.3,width*18/viewW);ctx.setLineDash(local?[3,3]:[8,7]);
- for(const radius of [285,620,2350,8500]){ctx.beginPath();ctx.arc(mapX(0),mapZ(0),radius*sx,0,Math.PI*2);ctx.stroke()}ctx.setLineDash([]);
+ for(const radius of [285,620,2350,21000]){ctx.beginPath();ctx.arc(mapX(0),mapZ(0),radius*sx,0,Math.PI*2);ctx.stroke()}ctx.setLineDash([]);
  MOSCOW_BRIDGE_XS.forEach(x=>{ctx.fillStyle='#8d918a';ctx.fillRect(mapX(x)-7*sx,mapZ(riverZAt(x))-13*sz,14*sx,26*sz)});
  // Major roads, local street grid and the Moscow urban edge.
  ctx.fillStyle='#454c4b';WORLD.gridX.forEach(x=>ctx.fillRect(mapX(x)-WORLD.road*sx/2,0,WORLD.road*sx,height));
@@ -1959,7 +1971,7 @@ function drawMap(ctx,width,height,local=false){
  if(!local){
   ctx.textBaseline='middle';ctx.font='900 '+Math.max(8,width/60)+'px Arial';ctx.fillStyle='#315c40';
   ctx.fillText('МОСКВА-СИТИ',mapX(-1250),mapZ(-300)-12);ctx.fillText('КРЕМЛЬ',mapX(30),mapZ(30)-15);ctx.fillText('ЗАРЯДЬЕ',mapX(300),mapZ(30)-12);
-  ctx.fillText('ВДНХ',mapX(1250),mapZ(-1250)-12);ctx.fillText('ЛУЖНИКИ',mapX(-500),mapZ(900)-12);
+  ctx.fillText('ВДНХ',mapX(1250),mapZ(-1250)-12);ctx.fillText('ЛУЖНИКИ',mapX(-500),mapZ(900)-12);ctx.fillText('МКАД',mapX(21000),mapZ(0));
   MOSCOW_AREAS.forEach(area=>{ctx.fillStyle='#3f5047';ctx.font='800 '+Math.max(7,width/105)+'px Arial';ctx.fillText(area.name,mapX(area.x),mapZ(area.z))});
  }
  // Markers, current route and active police hardware.
