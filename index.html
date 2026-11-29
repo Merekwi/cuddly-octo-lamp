@@ -158,7 +158,7 @@ const mats={grass:new THREE.MeshStandardMaterial({map:cityTexture('grass',3,3),r
 ;
 const WORLD={w:260,d:220,gridX:[-120,-60,0,60,120],gridZ:[-100,-50,0,50,100],road:13};
 const solids=[],cars=[],pedestrians=[],markers=[],bullets=[];
-const keys={};const policeBackupUnits=[];let started=false,paused=false,gameTime=8.5,lastFrame=0,toastTimer=0,cinematic=null,shopOpen=false,phoneOpen=false,mapOpen=false,police=null,policeOfficer=null,policeDialogOpen=false,missionGuardsSpawned=false,policePursuitTime=0,policeBackupTravel=0,policeNextBackupAt=0,policeLastPlayerPos=null,policeBroadcastTimer=0;
+const keys={};const policeBackupUnits=[];let started=false,paused=false,gameTime=8.5,lastFrame=0,toastTimer=0,cinematic=null,shopOpen=false,phoneOpen=false,mapOpen=false,police=null,policeOfficer=null,policeDialogOpen=false,missionGuardsSpawned=false,policePursuitTime=0,policeBackupTravel=0,policeNextBackupAt=0,policeLastPlayerPos=null,policeBroadcastTimer=0,playerStunnedUntil=0,playerStunStartedAt=0,policeArresting=false;
 const saveKey='gtaMoscowStory3D_v1';
 const navigation={manualTarget:null,route:[],distance:0,label:'',key:'',lastStart:null,lastRepath:0};
 const weaponInfo={
@@ -404,8 +404,8 @@ function createPerson(x,z,type){
  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.31,.62,4,9),jacket);torso.position.set(0,1.35,0);torso.castShadow=true;g.add(torso);
  cylinder(.11,.12,.2,skin,0,1.84,0,g,10);sphere(.245,skin,0,2.08,0,g);sphere(.245,hair,0,2.24,.035,g);addFaceFeatures(g,2.08,skin);
  for(const side of [-1,1]){const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.135,.48,4,8),pants);leg.position.set(side*.17,.58,0);leg.castShadow=true;g.add(leg);limbs.legs.push(leg);box(.28,.14,.42,shoe,side*.17,.12,-.045,g);const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.48,4,8),jacket);arm.position.set(side*.39,1.38,0);arm.rotation.z=side*-.13;arm.castShadow=true;g.add(arm);limbs.arms.push(arm);sphere(.105,skin,side*.4,1.08,0,g)}
- if(type==='contact')box(.7,.075,.42,material(0xceb978),0,1.86,0,g);if(type==='police'){box(.26,.16,.08,material(0xd9c67a),0,1.62,-.33,g);box(.16,.16,.08,material(0x263c52),-.2,1.45,-.34,g)}
- const npc={group:g,x,z,type,hp:type==='enemy'?65:100,alive:true,body:torso,walk:Math.random()*6,limbs,homeX:x,homeZ:z,targetX:x,targetZ:z,state:type==='civilian'?'wander':type==='enemy'?'guard':'idle',think:1+Math.random()*3,wait:Math.random()*2,walkSpeed:type==='enemy'?1.45:.8,lastAttack:0,missionGuard:false};
+ if(type==='contact')box(.7,.075,.42,material(0xceb978),0,1.86,0,g);let weaponMesh=null;if(type==='police'){box(.26,.16,.08,material(0xd9c67a),0,1.62,-.33,g);box(.16,.16,.08,material(0x263c52),-.2,1.45,-.34,g);weaponMesh=new THREE.Group();box(.12,.13,.52,material(0x202829),0,0,-.18,weaponMesh);box(.1,.28,.13,material(0x242b2b),0,-.13,.04,weaponMesh);sphere(.055,material(0x5ec9f4),0,.03,-.43,weaponMesh);weaponMesh.position.set(.5,1.42,-.25);weaponMesh.visible=false;g.add(weaponMesh)}
+ const npc={group:g,x,z,type,hp:type==='enemy'?65:100,alive:true,body:torso,walk:Math.random()*6,limbs,weaponMesh,patience:type==='police'?8.5:undefined,homeX:x,homeZ:z,targetX:x,targetZ:z,state:type==='civilian'?'wander':type==='enemy'?'guard':'idle',think:1+Math.random()*3,wait:Math.random()*2,walkSpeed:type==='enemy'?1.45:.8,lastAttack:0,missionGuard:false};
  g.children.forEach(m=>m.userData.npc=npc);pedestrians.push(npc);return npc;
 }
 function createNameTag(text,x,z,color){const cv=document.createElement('canvas');cv.width=256;cv.height=72;const c=cv.getContext('2d');c.fillStyle='rgba(10,16,16,.88)';c.fillRect(4,4,248,64);c.strokeStyle=color;c.lineWidth=4;c.strokeRect(4,4,248,64);c.fillStyle='#f4f1e8';c.font='900 34px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText(text,128,37);const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));tag.position.set(x,3.1,z);tag.scale.set(3.2,.9,1);scene.add(tag);return tag}
@@ -700,7 +700,7 @@ function trafficPoseClear(car,x,z,yaw,ignoreA=null,ignoreB=null){
   if(!other.alive||other===car||other===ignoreA||other===ignoreB)continue;
   if(obbHit(test,carRect(other)))return false;
  }
- for(const npc of pedestrians)if(npc.alive&&circleOBBHit(npc.group.position.x,npc.group.position.z,.48,test))return false;
+ for(const npc of pedestrians)if(npc.alive&&!npc.inVehicle&&circleOBBHit(npc.group.position.x,npc.group.position.z,.48,test))return false;
  return true;
 }
 function separateTrafficPair(car,other,attemptX,attemptZ,attemptYaw){
@@ -1154,7 +1154,7 @@ function npcPositionBlocked(x,z,npc){
  if(!player.inCar&&Math.hypot(player.pos.x-x,player.pos.z-z)<.72)return true;
  for(const b of solids)if(circleRectHit(x,z,.34,b))return true;
  for(const c of cars)if(c.alive&&c!==player.inCar&&c!==police&&circleOBBHit(x,z,.48,c))return true;
- for(const other of pedestrians)if(other!==npc&&other.alive&&Math.hypot(other.group.position.x-x,other.group.position.z-z)<.72)return true;
+ for(const other of pedestrians)if(other!==npc&&other.alive&&!other.inVehicle&&Math.hypot(other.group.position.x-x,other.group.position.z-z)<.72)return true;
  return false;
 }
 function chooseNpcTarget(npc,flee){
@@ -1243,7 +1243,7 @@ function updatePedestrians(dt){
 function nearestSolidDistance(origin,direction,maxDistance,ignoreCar=null){const ray=new THREE.Ray(origin,direction);let best=maxDistance;for(const s of solids){const point=ray.intersectBox(s.bounds,new THREE.Vector3());if(point){const distance=origin.distanceTo(point);if(distance<best)best=distance}}for(const car of cars){if(!car.alive||car===ignoreCar)continue;const bounds=new THREE.Box3().setFromObject(car.group);const point=ray.intersectBox(bounds,new THREE.Vector3());if(point){const distance=origin.distanceTo(point);if(distance<best)best=distance}}return best}
 function createBulletLine(a,b,color){const geo=new THREE.BufferGeometry().setFromPoints([a,b]);const line=new THREE.Line(geo,new THREE.LineBasicMaterial({color,transparent:true,opacity:.9}));scene.add(line);bullets.push({mesh:line,life:.12})}
 const raycaster=new THREE.Raycaster();
-function fireWeapon(){if(!started||paused||cinematic||shopOpen||phoneOpen||mapOpen||policeDialogOpen)return;if(player.inCar){toast('Выйди из машины, чтобы стрелять');return}const type=player.equipped;if(type==='unarmed'){toast('В магазине можно купить оружие');return}const w=weaponInfo[type],now=performance.now();if(now-player.lastShot<w.rate*1000)return;player.lastShot=now;if((player.ammo[type]||0)<=0){toast('Патроны закончились. Загляни в оружейный магазин.');return}player.ammo[type]--;let hitAny=false;const shots=type==='shotgun'?5:1;for(let i=0;i<shots;i++){const direction=new THREE.Vector3();camera.getWorldDirection(direction);if(shots>1){direction.x+=(Math.random()-.5)*.11;direction.y+=(Math.random()-.5)*.08;direction.z+=(Math.random()-.5)*.11;direction.normalize()}raycaster.set(camera.position.clone(),direction);raycaster.far=w.range;const targets=pedestrians.filter(n=>n.alive).flatMap(n=>n.group.children);const hits=raycaster.intersectObjects(targets,false);const end=camera.position.clone().add(direction.clone().multiplyScalar(w.range));const wallDistance=nearestSolidDistance(camera.position,direction,w.range);if(hits.length&&hits[0].distance<wallDistance){const h=hits[0],npc=h.object.userData.npc;if(npc&&npc.alive){npc.hp-=w.damage;if(npc.hp<=0)killPedestrian(npc,'weapon');hitAny=true;end.copy(h.point)}}createBulletLine(camera.position.clone(),end,0xffd18a)}if(!hitAny&&type==='pistol')toast('Выстрел');updateHUD();syncSave();save(true)}
+function fireWeapon(){if(!started||paused||cinematic||shopOpen||phoneOpen||mapOpen||policeDialogOpen)return;if(player.inCar){toast('Выйди из машины, чтобы стрелять');return}const type=player.equipped;if(type==='unarmed'){toast('В магазине можно купить оружие');return}const w=weaponInfo[type],now=performance.now();if(now-player.lastShot<w.rate*1000)return;player.lastShot=now;if((player.ammo[type]||0)<=0){toast('Патроны закончились. Загляни в оружейный магазин.');return}player.ammo[type]--;let hitAny=false;const shots=type==='shotgun'?5:1;for(let i=0;i<shots;i++){const direction=new THREE.Vector3();camera.getWorldDirection(direction);if(shots>1){direction.x+=(Math.random()-.5)*.11;direction.y+=(Math.random()-.5)*.08;direction.z+=(Math.random()-.5)*.11;direction.normalize()}raycaster.set(camera.position.clone(),direction);raycaster.far=w.range;const targets=pedestrians.filter(n=>n.alive).flatMap(n=>n.group.children);const hits=raycaster.intersectObjects(targets,false);const end=camera.position.clone().add(direction.clone().multiplyScalar(w.range));const wallDistance=nearestSolidDistance(camera.position,direction,w.range);if(hits.length&&hits[0].distance<wallDistance){const h=hits[0],npc=h.object.userData.npc;if(npc&&npc.alive){if(npc.type==='police'){npc.underFireUntil=performance.now()+14000;npc.patience=0;player.wanted=Math.max(3,player.wanted);toast('Сотрудник полиции вызвал вооружённое подкрепление!')}npc.hp-=w.damage;if(npc.hp<=0)killPedestrian(npc,'weapon');hitAny=true;end.copy(h.point)}}createBulletLine(camera.position.clone(),end,0xffd18a)}if(!hitAny&&type==='pistol')toast('Выстрел');updateHUD();syncSave();save(true)}
 canvas.addEventListener('pointerdown',e=>{if(e.button===0&&pointerLocked)fireWeapon()});$('touchFire').addEventListener('pointerdown',e=>{e.preventDefault();if(player.inCar)serviceVehicle();else fireWeapon()});
 function beginTrafficLaneChange(car){
  if(!isTrafficVehicle(car)||(car.aiAvoidTimer||0)>0||(car.aiRecoveryCooldown||0)>0)return false;
@@ -1411,22 +1411,94 @@ function findPoliceRoadPoint(pos){
   if(!moveCar(unit,forward.x*unit.speed*dt,forward.z*unit.speed*dt,yaw))unit.blockedTime+=dt;
   else unit.blockedTime=Math.max(0,unit.blockedTime-dt*.7);
   if(Math.abs(unit.angularVelocity||0)>.001){unit.yaw+=unit.angularVelocity*dt;unit.angularVelocity*=Math.exp(-dt*2.8);unit.group.rotation.y=unit.yaw}
- }function updatePoliceOfficer(dt){
-  if(!policeOfficer||!police)return;
-  if(!policeOfficer.alive){removePoliceOfficer();police.state='approach';police.approach=null;return}
-  const p=policeOfficer.group.position,target=player.inCar?getDoorWorldPosition(player.inCar,-1,3.1):player.pos,d=Math.hypot(target.x-p.x,target.z-p.z);
-  if(d>18){
-   removePoliceOfficer();police.state='approach';police.approach=null;police.routeTarget=null;police.blockedTime=0;return;
-  }
-  if(d>2.55){
-   police.state='officer_approach';const moved=moveNpcAgent(policeOfficer,target.x,target.z,3.05,dt);
-   policeOfficer.walk+=dt;const swing=Math.sin(policeOfficer.walk*8)*(moved?.29:.02);
-   if(policeOfficer.limbs){policeOfficer.limbs.legs[0].rotation.x=swing;policeOfficer.limbs.legs[1].rotation.x=-swing;policeOfficer.limbs.arms[0].rotation.x=-swing*.75;policeOfficer.limbs.arms[1].rotation.x=swing*.75}
-   return;
-  }
-  police.state='talk';
+ }function policeForceExitVehicle(){
+ if(!player.inCar)return;
+ const car=player.inCar;
+ const exits=[-1,1].map(side=>({side,pos:getDoorWorldPosition(car,side,2.65)})).filter(o=>!playerBlocked(o.pos.x,o.pos.z));
+ exits.sort((a,b)=>Math.hypot(a.pos.x-player.pos.x,a.pos.z-player.pos.z)-Math.hypot(b.pos.x-player.pos.x,b.pos.z-player.pos.z));
+ const chosen=exits[0]||{side:1,pos:getDoorWorldPosition(car,1,2.8)};
+ car.speed=0;car.player=false;player.inCar=null;player.pos.set(chosen.pos.x,0,chosen.pos.z);player.yaw=car.yaw;cameraYaw=-car.yaw;setDoorOpen(car,chosen.side,0);
+}
+function firePoliceTaser(officer){
+ if(!officer||!officer.alive)return false;
+ const from=officer.group.position.clone().add(new THREE.Vector3(0,1.48,0));
+ const target=player.pos.clone().add(new THREE.Vector3(0,1.05,0)),delta=target.clone().sub(from),distance=delta.length();
+ if(distance>11.5||distance<.5)return false;
+ const direction=delta.clone().normalize(),clearance=nearestSolidDistance(from,direction,distance,player.inCar);
+ if(clearance<distance-.55)return false;
+ createBulletLine(from,target,0x5bd8ff);
+ const flash=new THREE.Mesh(new THREE.SphereGeometry(.22,8,8),new THREE.MeshBasicMaterial({color:0x6adfff,transparent:true,opacity:.95}));
+ flash.position.copy(target);scene.add(flash);bullets.push({mesh:flash,life:.24});
+ policeForceExitVehicle();playerVelocity.set(0,0,0);playerStunStartedAt=performance.now();playerStunnedUntil=playerStunStartedAt+3200;
+ Object.keys(keys).forEach(k=>keys[k]=false);
+ officer.state='close_arrest';officer.patience=0;
+ toast('ПОПАДАНИЕ ТАЙЗЕРОМ · ты обездвижен');
+ return true;
+}
+function firePoliceShot(officer){
+ if(!officer||!officer.alive)return false;
+ const from=officer.group.position.clone().add(new THREE.Vector3(0,1.48,0));
+ const target=player.pos.clone().add(new THREE.Vector3(0,1.05,0)),delta=target.clone().sub(from),distance=delta.length();
+ if(distance>24||distance<.5)return false;
+ const direction=delta.clone().normalize(),clearance=nearestSolidDistance(from,direction,distance,player.inCar);
+ if(clearance<distance-.55)return false;
+ createBulletLine(from,target,0xffb05b);
+ const damage=7+Math.floor(Math.random()*5);player.health=Math.max(0,player.health-damage);player.lastDamage=performance.now();
+ toast('ПОЛИЦИЯ ОТКРЫЛА ОГОНЬ · −'+damage+' HP');updateHUD();return true;
+}
+function arrestPlayerByPolice(){
+ if(policeArresting)return;
+ policeArresting=true;const level=Math.max(1,player.wanted);
+ policeForceExitVehicle();playerStunnedUntil=0;playerStunStartedAt=0;playerVelocity.set(0,0,0);
+ player.wanted=0;player.health=Math.max(40,player.health);player.money=Math.max(0,player.money-(220+level*90));
+ clearPoliceUnit();updateHUD();syncSave();save(true);
+ playCutscene('ЗАДЕРЖАНИЕ ПОЛИЦИЕЙ',[
+  {speaker:'СОТРУДНИК ДПС',text:'Задержанный, руки за спину. Не сопротивляться. Оружие и документы будут оформлены отдельно.'},
+  {speaker:'РАССКАЗЧИК',text:'Тебя доставили в отделение, проверили по ориентировкам и оформили задержание. После нескольких часов тебя отпустили. Часть денег списана на штраф и административные расходы.'}
+ ],()=>{policeArresting=false;toast('Задержание завершено · розыск снят')});
+}
+function updatePoliceOfficer(dt){
+ if(!policeOfficer||!police)return;
+ if(!policeOfficer.alive){removePoliceOfficer();police.state='approach';police.approach=null;return}
+ const p=policeOfficer.group.position,target=player.inCar?getDoorWorldPosition(player.inCar,-1,3.1):player.pos,d=Math.hypot(target.x-p.x,target.z-p.z),now=performance.now();
+ if(policeOfficer.state==='close_arrest'){
+  if(d>3.15){const moved=moveNpcAgent(policeOfficer,player.pos.x,player.pos.z,3.4,dt);policeOfficer.walk+=dt;const swing=Math.sin(policeOfficer.walk*8)*(moved?.28:.02);if(policeOfficer.limbs){policeOfficer.limbs.legs[0].rotation.x=swing;policeOfficer.limbs.legs[1].rotation.x=-swing}return}
+  arrestPlayerByPolice();return;
  }
- function wantedLogic(dt){
+ if(d>18){
+  removePoliceOfficer();police.state='approach';police.approach=null;police.routeTarget=null;police.blockedTime=0;return;
+ }
+ if(d>2.55){
+  police.state='officer_approach';const moved=moveNpcAgent(policeOfficer,target.x,target.z,3.25,dt);
+  policeOfficer.walk+=dt;const swing=Math.sin(policeOfficer.walk*8)*(moved?.29:.02);
+  if(policeOfficer.limbs){policeOfficer.limbs.legs[0].rotation.x=swing;policeOfficer.limbs.legs[1].rotation.x=-swing;policeOfficer.limbs.arms[0].rotation.x=-swing*.75;policeOfficer.limbs.arms[1].rotation.x=swing*.75}
+  return;
+ }
+ police.state='talk';
+ if(playerStunnedUntil>now){if(d<3.25)arrestPlayerByPolice();return}
+ policeOfficer.patience=Math.max(0,(policeOfficer.patience??8.5)-dt);
+ if(policeOfficer.patience>0){
+  if(!policeOfficer.warnedOnce&&policeOfficer.patience<4.6){policeOfficer.warnedOnce=true;toast('ПОЛИЦИЯ: Последнее предупреждение! На землю, руки за голову!')}
+  if(policeOfficer.limbs){policeOfficer.limbs.arms[0].rotation.x=-.08;policeOfficer.limbs.arms[1].rotation.x=-.08}
+  return;
+ }
+ if(!policeOfficer.weaponMode){
+  policeOfficer.weaponMode=(player.wanted>=4||now<(policeOfficer.underFireUntil||0))?'firearm':'taser';
+  policeOfficer.aimTime=0;policeOfficer.shotCooldown=0;policeOfficer.weaponMesh.visible=true;
+  toast(policeOfficer.weaponMode==='taser'?'ПОЛИЦИЯ: Не двигаетесь? Применяю электрошокер!':'ПОЛИЦИЯ: Вооружённое сопротивление! Оружие на землю!');
+ }
+ policeOfficer.aimTime+=dt;policeOfficer.shotCooldown=Math.max(0,(policeOfficer.shotCooldown||0)-dt);
+ if(policeOfficer.limbs){policeOfficer.limbs.arms[0].rotation.x=-1.15;policeOfficer.limbs.arms[1].rotation.x=-1.28}
+ if(policeOfficer.aimTime<.85)return;
+ if(policeOfficer.weaponMode==='taser'){
+  if(firePoliceTaser(policeOfficer)){policeOfficer.weaponMesh.visible=false;return}
+  policeOfficer.patience=1.4;policeOfficer.weaponMode=null;policeOfficer.weaponMesh.visible=false;toast('Офицер меняет позицию, пытаясь найти линию для тайзера');return;
+ }
+ if(policeOfficer.shotCooldown<=0){
+  firePoliceShot(policeOfficer);policeOfficer.shotCooldown=1.12;policeOfficer.aimTime=.85;
+ }
+}
+function wantedLogic(dt){
   if(player.wanted<=0){
    if((police||policeBackupUnits.length)&&!policeDialogOpen)clearPoliceUnit();
    return;
@@ -1457,7 +1529,7 @@ function findPoliceRoadPoint(pos){
     const sides=[-1,1].map(side=>({side,pos:getDoorWorldPosition(police,side,2.7)})).filter(o=>!npcPositionBlocked(o.pos.x,o.pos.z,null));
     sides.sort((a,b)=>Math.hypot(a.pos.x-player.pos.x,a.pos.z-player.pos.z)-Math.hypot(b.pos.x-player.pos.x,b.pos.z-player.pos.z));
     const side=sides[0]?.side||-1,pos=sides[0]?.pos||getDoorWorldPosition(police,side,2.7);
-    police.exitSide=side;policeOfficer=createPerson(pos.x,pos.z,'police');policeOfficer.group.rotation.y=police.yaw;policeOfficer.walkSpeed=3.05;
+    police.exitSide=side;policeOfficer=createPerson(pos.x,pos.z,'police');policeOfficer.group.rotation.y=police.yaw;policeOfficer.walkSpeed=3.25;policeOfficer.patience=8.5;policeOfficer.warnedOnce=false;policeOfficer.weaponMode=null;
     police.state='officer_approach';police.exitTimer=0;setDoorOpen(police,side,1);
     toast('ПОЛИЦИЯ: На землю! Руки за голову! Выполняйте приказ!');
    }
@@ -1484,21 +1556,16 @@ function findPoliceRoadPoint(pos){
   policeNextBackupAt=Math.min(policeNextBackupAt,policePursuitTime+4);
  }
  function resolvePoliceDialogue(choice){
-  if(!policeDialogOpen)return;
-  const level=Math.max(1,player.wanted);closePoliceDialogue();
-  if(choice==='comply'){
-   player.wanted=0;clearPoliceUnit();player.health=Math.max(45,player.health-8);
-   if(player.inCar){player.inCar.player=false;player.inCar.speed=0;player.inCar=null}
-   playerVelocity.set(0,0,0);updateHUD();syncSave();save(true);
-   const lines=[{speaker:'СОТРУДНИК ДПС',text:'Лицом к машине. Руки на виду. Не делайте резких движений.'},{speaker:'РАССКАЗЧИК',text:'Ты выполнил требование и был задержан. После проверки и оформления тебя отпустили. Ориентировка снята, патрули вернулись к обычной службе.'}];
-   playCutscene('ЗАДЕРЖАНИЕ',lines,()=>toast('Задержание завершено. Розыск снят.'));
-  }else{
-   player.wanted=Math.min(5,player.wanted+1);resumePolicePursuit();
-   toast('Ты проигнорировал требование полиции. Диспетчер вызывает подкрепление!');
-   updateHUD();syncSave();save(true);
-  }
+ if(!policeDialogOpen)return;
+ closePoliceDialogue();
+ if(choice==='comply'){arrestPlayerByPolice()}
+ else{
+  player.wanted=Math.min(5,player.wanted+1);resumePolicePursuit();
+  toast('Ты проигнорировал требование полиции. Диспетчер вызывает подкрепление!');
+  updateHUD();syncSave();save(true);
  }
- $('policeComply').addEventListener('click',()=>resolvePoliceDialogue('comply'));
+}
+$('policeComply').addEventListener('click',()=>resolvePoliceDialogue('comply'));
  $('policeRun').addEventListener('click',()=>resolvePoliceDialogue('run'));
  function readMovementInput(){
  const forward=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-mobileMove.y;
@@ -1512,6 +1579,7 @@ function approachVector(current,target,maxDelta){
  current.x+=dx/dist*maxDelta;current.z+=dz/dist*maxDelta;
 }
 function updateOnFootMovement(dt){
+ if(performance.now()<playerStunnedUntil){playerVelocity.set(0,0,0);return{speed:0,sprint:false,strafe:0,forward:0,moving:false}}
  const input=readMovementInput();
  const forward=new THREE.Vector3(Math.sin(cameraYaw),0,-Math.cos(cameraYaw));
  const right=new THREE.Vector3(Math.cos(cameraYaw),0,Math.sin(cameraYaw));
@@ -1579,9 +1647,10 @@ function updateGame(dt,now){
  if(!started||paused||cinematic||policeDialogOpen||mapOpen||shopOpen)return;
  gameTime=(gameTime+dt*.035)%24;updateAtmosphere();toastTimer-=dt;if(toastTimer<=0)$('toast').classList.remove('show');
  updateTraffic(dt);updatePedestrians(dt);wantedLogic(dt);updateMissionObjectives(dt);refreshNavigation();
- const carAction=updateCarActions(dt);
+ const carAction=updateCarActions(dt),stunned=now<playerStunnedUntil;
  let locomotion={speed:0,sprint:false,strafe:0,forward:0,moving:false};
- if(!carAction&&player.inCar)updateVehicleMovement(dt);
+ if(stunned)playerVelocity.set(0,0,0);
+ else if(!carAction&&player.inCar)updateVehicleMovement(dt);
  else if(!carAction&&!player.inCar)locomotion=updateOnFootMovement(dt);
  const walking=!player.inCar&&(locomotion.moving||carjackState);
  const gaitSpeed=carjackState?2.8:locomotion.speed;
@@ -1589,8 +1658,8 @@ function updateGame(dt,now){
  moveBlend+=(blendTarget-moveBlend)*(1-Math.exp(-dt*(walking?10:13)));
  if(walking&&gaitSpeed>.12)walkPhase+=dt*(4.4+Math.min(2.8,gaitSpeed*.62));
  const gait=Math.sin(walkPhase)*moveBlend*(locomotion.sprint?.92:.66);
- playerGroup.position.set(player.pos.x,.14+Math.abs(Math.sin(walkPhase*2))*.045*moveBlend,player.pos.z);
- playerGroup.rotation.y=player.yaw;playerGroup.visible=!player.inCar;
+ playerGroup.position.set(player.pos.x,stunned?.08:.14+Math.abs(Math.sin(walkPhase*2))*.045*moveBlend,player.pos.z);
+ playerGroup.rotation.y=player.yaw;playerGroup.rotation.z=stunned?Math.min(.9,Math.max(0,(now-playerStunStartedAt)/260)*.9):0;playerGroup.visible=!player.inCar;
  playerLimbs.legs[0].rotation.x=gait;playerLimbs.legs[1].rotation.x=-gait;
  playerLimbs.arms[0].rotation.x=-gait*.72;playerLimbs.arms[1].rotation.x=gait*.72;
  torso.rotation.x=-.035*moveBlend-(locomotion.sprint?.025:0);
