@@ -149,7 +149,7 @@ const mats={grass:new THREE.MeshStandardMaterial({map:cityTexture('grass',3,3),r
 ;
 const WORLD={w:260,d:220,gridX:[-120,-60,0,60,120],gridZ:[-100,-50,0,50,100],road:13};
 const solids=[],cars=[],pedestrians=[],markers=[],bullets=[];
-const keys={};let started=false,paused=false,gameTime=8.5,lastFrame=0,toastTimer=0,cinematic=null,shopOpen=false,phoneOpen=false,police=null;
+const keys={};let started=false,paused=false,gameTime=8.5,lastFrame=0,toastTimer=0,cinematic=null,shopOpen=false,phoneOpen=false,police=null,policeOfficer=null,policeDialogOpen=false,missionGuardsSpawned=false;
 const saveKey='gtaMoscowStory3D_v1';
 const weaponInfo={
  unarmed:{name:'Кулаки',price:0,damage:5,rate:.5,mag:Infinity,range:3},
@@ -158,14 +158,14 @@ const weaponInfo={
  smg:{name:'Пистолет-пулемёт',price:4200,damage:18,rate:.095,mag:30,range:48}
 };
 const START_POS={x:-91,z:-62,yaw:-Math.PI/2};
-const baseState={x:START_POS.x,z:START_POS.z,yaw:START_POS.yaw,money:2500,done:0,mission:null,stage:0,health:100,fuel:100,wanted:0,ownedCar:false,weapons:['unarmed'],equipped:'unarmed',ammo:{pistol:36,shotgun:12,smg:90},lastShot:0,lastDamage:0,mapVersion:2,prologueSeen:false,orientationVersion:1,time:8.5};
+const baseState={x:START_POS.x,z:START_POS.z,yaw:START_POS.yaw,money:2500,done:0,mission:null,stage:0,stageTime:0,health:100,fuel:100,wanted:0,ownedCar:false,weapons:['unarmed'],equipped:'unarmed',ammo:{pistol:36,shotgun:12,smg:90},lastShot:0,lastDamage:0,mapVersion:2,prologueSeen:false,orientationVersion:1,time:8.5};
 let saved={...baseState,ammo:{...baseState.ammo}};
 let hasExistingSave=false;
 function loadSave(){try{const raw=localStorage.getItem(saveKey),s=JSON.parse(raw||'null');if(s&&typeof s==='object'){hasExistingSave=true;saved={...baseState,...s,ammo:{...baseState.ammo,...(s.ammo||{})},weapons:Array.isArray(s.weapons)?s.weapons:['unarmed']};saved.prologueSeen=s.prologueSeen===true||s.prologueSeen===undefined;if((s.orientationVersion||0)<1){saved.yaw=-saved.yaw;saved.orientationVersion=1;}if(!s.mapVersion||s.mapVersion<2||!Number.isFinite(saved.x)||!Number.isFinite(saved.z)){saved.x=START_POS.x;saved.z=START_POS.z;saved.yaw=START_POS.yaw;saved.mapVersion=2;}}}catch(e){saved={...baseState,ammo:{...baseState.ammo}}}}
 function save(silent){try{localStorage.setItem(saveKey,JSON.stringify(saved));if(!silent)toast('Игра сохранена')}catch(e){if(!silent)toast('Не удалось сохранить игру')}}
 loadSave();
 gameTime=Number.isFinite(saved.time)?THREE.MathUtils.clamp(saved.time,0,23.999):8.5;
-const player={pos:new THREE.Vector3(saved.x,0,saved.z),yaw:saved.yaw,health:saved.health,fuel:saved.fuel,money:saved.money,done:saved.done,mission:saved.mission,stage:saved.stage,wanted:saved.wanted,ownedCar:saved.ownedCar,weapons:saved.weapons,equipped:saved.equipped,ammo:saved.ammo,inCar:null};
+const player={pos:new THREE.Vector3(saved.x,0,saved.z),yaw:saved.yaw,health:saved.health,fuel:saved.fuel,money:saved.money,done:saved.done,mission:saved.mission,stage:saved.stage,stageTime:saved.stageTime||0,wanted:saved.wanted,ownedCar:saved.ownedCar,weapons:saved.weapons,equipped:saved.equipped,ammo:saved.ammo,inCar:null};
 function syncSave(){
  let saveX=player.pos.x,saveZ=player.pos.z,saveYaw=player.yaw;
  if(player.inCar){
@@ -175,7 +175,7 @@ function syncSave(){
   if(exits.length){saveX=exits[0].x;saveZ=exits[0].z;saveYaw=car.yaw}
   else{saveX=START_POS.x;saveZ=START_POS.z;saveYaw=START_POS.yaw}
  }
- saved={...saved,x:saveX,z:saveZ,yaw:saveYaw,money:player.money,health:player.health,fuel:player.fuel,done:player.done,mission:player.mission,stage:player.stage,wanted:player.wanted,ownedCar:player.ownedCar,weapons:player.weapons,equipped:player.equipped,ammo:player.ammo,prologueSeen:saved.prologueSeen===true,orientationVersion:1,time:gameTime}
+ saved={...saved,x:saveX,z:saveZ,yaw:saveYaw,money:player.money,health:player.health,fuel:player.fuel,done:player.done,mission:player.mission,stage:player.stage,stageTime:player.stageTime,wanted:player.wanted,ownedCar:player.ownedCar,weapons:player.weapons,equipped:player.equipped,ammo:player.ammo,prologueSeen:saved.prologueSeen===true,orientationVersion:1,time:gameTime}
 }
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');toastTimer=2.2}
 function material(color,roughness){return new THREE.MeshStandardMaterial({color,roughness:roughness===undefined?.85:roughness})}
@@ -243,29 +243,66 @@ const shopPoints={weapon:{x:51,z:18,label:'ОРУЖЕЙНЫЙ'},gas:{x:109,z:10,
 function makeKiosk(kind,p,color){const g=new THREE.Group();g.position.set(p.x,0,p.z);scene.add(g);box(5.2,2.7,4.4,material(color),0,1.35,0,g);box(5.55,.2,4.7,material(0x293333),0,2.75,0,g);box(5.25,.17,.42,material(0xe0bd72),0,2.15,2.24,g);for(const sx of [-1,1]){box(1.35,1.3,.12,mats.darkWindow,sx*1.55,1.3,2.23,g);box(.1,1.5,.16,material(0xc5c0ae),sx*2.3,1.22,2.25,g)}box(.9,1.65,.14,material(0x283334),0,1.14,2.26,g);createSign(p.label,p.x,p.z+2.55,'#ffcb71');addSolid(p.x,p.z,5.8,5.0,3.2);return g}
 function markerFor(type,pos){const g=new THREE.Group();g.position.set(pos.x,.3,pos.z);scene.add(g);const ring=new THREE.Mesh(new THREE.TorusGeometry(1.55,.12,8,36),type==='mission'?mats.lime:type==='pickup'?mats.orange:material(0x78c6e8));ring.rotation.x=Math.PI/2;g.add(ring);cylinder(.09,.09,2.7,new THREE.MeshBasicMaterial({color:type==='mission'?0xc8f05a:type==='pickup'?0xffbd59:0x78c6e8,transparent:true,opacity:.32}),0,1.4,0,g);sphere(.28,new THREE.MeshBasicMaterial({color:type==='mission'?0xc8f05a:type==='pickup'?0xffbd59:0x78c6e8}),0,2.8,0,g);markers.push({group:g,type,pos});return g}
 const missions=[
- {name:'Первый заработок',contact:'Лёха',intro:'На старой стоянке у депо оставили сумку с инструментами для мастерской Седого. Забери её и отвези в мастерскую. Он обещал заплатить сразу.',pickupTask:'Забрать сумку с инструментами на старой стоянке.',deliveryTask:'Доставить сумку в мастерскую Седого.',pickup:{x:48,z:-40},drop:{x:108,z:42},reward:1800},
- {name:'Ключи от комнаты',contact:'Марина',intro:'Лёха рассказал, что ты ищешь жильё. Хозяйка согласилась сдать комнату на неделю, но ключи нужно забрать сегодня. У меня есть конверт для тебя. Привези его, и я объясню, куда идти.',pickupTask:'Забрать конверт с ключами в жилом квартале.',deliveryTask:'Отвезти ключи Марине на вокзальную улицу.',pickup:{x:-110,z:42},drop:{x:53,z:88},reward:2400},
- {name:'Чужой конверт',contact:'Лёха',intro:'Есть ещё одна просьба. Забери запечатанный конверт на юге и отвези по адресу на северной стороне. Отправитель не оставил имени. Мне это не нравится, но за работу обещали хорошие деньги.',pickupTask:'Забрать запечатанный конверт на юге города.',deliveryTask:'Доставить конверт по указанному адресу на севере.',pickup:{x:8,z:-88},drop:{x:-110,z:-41},reward:3200},
- {name:'Счёт Седого',contact:'Седой',intro:'С инструментами ты выручил. Теперь нужна коробка с запчастями со склада. Забери её и привези в мастерскую. В последнее время возле склада крутятся незнакомцы, поэтому не задерживайся.',pickupTask:'Забрать коробку с запчастями на складе.',deliveryTask:'Доставить запчасти в мастерскую Седого.',pickup:{x:108,z:-40},drop:{x:-48,z:88},reward:3800},
- {name:'Поздний звонок',contact:'Марина',intro:'Мне звонили ночью и спрашивали про тот конверт. Я ничего не рассказала. Забери пакет у южной развязки и отвези его на север. Подробности объясню при встрече.',pickupTask:'Забрать пакет у южной развязки.',deliveryTask:'Отвезти пакет на север, не вскрывая его.',pickup:{x:-48,z:38},drop:{x:108,z:-88},reward:4600},
- {name:'Папка со склада',contact:'Лёха',intro:'Кажется, нас втянули в чужую историю. На старой базе осталась папка с документами. Седой думает, что именно из-за неё начались проблемы. Забери бумаги и привези их на базу. Потом поговорим начистоту.',pickupTask:'Найти папку с документами на старой базе.',deliveryTask:'Доставить документы на базу и поговорить с Лёхой.',pickup:{x:50,z:42},drop:{x:8,z:-88},reward:6500}
+ {name:'Плата за тишину',contact:'Лёха',reward:1800,
+  introLines:[{speaker:'ЛЁХА',text:'Ты говорил, что тебе нужна работа. Есть одна, без лишних вопросов. Только сразу предупреждаю: в этом городе люди редко теряют вещи случайно.'},{speaker:'ЛЁХА',text:'У старого депо лежит ящик с инструментами. Он принадлежит Седому, хозяину мастерской. Кто-то забрал его после смены и бросил на стоянке.'},{speaker:'ТЫ',text:'Почему сам не заберёшь?'},{speaker:'ЛЁХА',text:'Потому что меня там знают. А тебя пока нет. Забери ящик и поговори с Седым.'}],
+  outroLines:[{speaker:'СЕДОЙ',text:'Инструмент целый. Вчера за ним приходили двое, представились снабженцами, но накладной не показали. Я отказал, и через час ящик исчез.'},{speaker:'ТЫ',text:'Похоже, я вернул не просто коробку с инструментами.'}],
+  steps:[
+   {kind:'pickup',title:'Старая стоянка',description:'Найди ящик с инструментами у старого депо. Осмотрись: рядом могли остаться следы.',actionLabel:'Осмотреть стоянку и забрать ящик',pos:{x:48,z:-40},after:[{speaker:'ТЫ',text:'Ящик тяжёлый. На земле свежие следы шин, а на крышке сорвана пломба.'},{speaker:'ЛЁХА · ПО ТЕЛЕФОНУ',text:'Не стой там. Отвези его Седому. Он объяснит, почему за этим ящиком столько шума.'}]},
+   {kind:'talk',title:'Мастерская Седого',description:'Отвези ящик в мастерскую и поговори с Седым.',actionLabel:'Передать ящик Седому',pos:{x:108,z:42},after:[{speaker:'СЕДОЙ',text:'Ставь ящик у ворот. И послушай: если снова увидишь чёрную «девятку» возле депо, не подходи к ней один.'},{speaker:'ТЫ',text:'Похоже, это была не обычная доставка.'}]}
+  ]},
+ {name:'Комната без адреса',contact:'Марина',reward:2400,
+  introLines:[{speaker:'ЛЁХА',text:'С жильём помогу. Познакомлю с Мариной. Она сдаёт комнаты и знает половину района.'},{speaker:'ЛЁХА',text:'Только не верь первому адресу, который услышишь. Вчера хозяйка съехала, а её ключи почему-то оказались у человека с рынка.'},{speaker:'ТЫ',text:'Мне нужна одна комната. Не хочу начинать жизнь в Москве с чужих долгов.'}],
+  outroLines:[{speaker:'МАРИНА',text:'Комната свободна. Оплата раз в неделю, соседей не трогай, после десяти не шуми.'},{speaker:'МАРИНА',text:'И ещё одно: вчера у вокзала спрашивали, когда ты приехал. У человека был такой же значок, как на ящике Седого.'}],
+  steps:[
+   {kind:'talk',title:'Разговор с Мариной',description:'Найди Марину в жилом квартале и выясни, где можно остановиться.',actionLabel:'Поговорить с Мариной',pos:{x:-110,z:42},after:[{speaker:'МАРИНА',text:'Лёха сказал, что ты приехал без знакомых и без адреса. Комната есть, но ключи я отдала не тому человеку.'},{speaker:'ТЫ',text:'Кому именно?'},{speaker:'МАРИНА',text:'Парню по прозвищу Рыжий. Забери конверт во дворе на востоке. И не оставляй ему деньги вперёд.'}]},
+   {kind:'pickup',title:'Конверт с ключами',description:'Найди конверт во дворе и проверь, что ключи внутри.',actionLabel:'Забрать конверт с ключами',pos:{x:53,z:88},after:[{speaker:'ТЫ',text:'Ключи на месте. В конверте ещё записка с номером квартиры и суммой за неделю.'},{speaker:'МАРИНА · СООБЩЕНИЕ',text:'Привези конверт обратно. Я покажу комнату и расскажу, кто интересовался новым жильцом.'}]},
+   {kind:'talk',title:'Вернуться к Марине',description:'Вернись к Марине и получи адрес комнаты.',actionLabel:'Отдать конверт Марине',pos:{x:-110,z:42},after:[{speaker:'МАРИНА',text:'Вот теперь всё честно. Ключ от подъезда с синей биркой, от комнаты с белой.'},{speaker:'МАРИНА',text:'У подъезда дважды спрашивали о тебе. Они явно связаны с людьми, которые забрали ящик Седого.'}]}
+  ]},
+ {name:'Долгая пауза',contact:'Лёха',reward:3200,
+  introLines:[{speaker:'ЛЁХА',text:'Один из тех людей сегодня появится у старой развязки. Нужно понять, кому он передаёт документы.'},{speaker:'ТЫ',text:'Ты предлагаешь следить за человеком?'},{speaker:'ЛЁХА',text:'Предлагаю не подходить близко и не геройствовать. Найди укрытие у остановки, дождись, пока он уйдёт, и забери конверт из тайника.'}],
+  outroLines:[{speaker:'ТЫ',text:'В конверте копия договора и несколько номеров машин. Один номер повторяется дважды.'},{speaker:'ЛЁХА',text:'Я знаю этот номер. Его видели возле склада на прошлой неделе. Теперь понятно, почему Седой нервничает.'}],
+  steps:[
+   {kind:'observe',title:'Наблюдение у развязки',description:'Займи позицию у старой развязки и наблюдай за воротами, не приближаясь к ним.',pos:{x:8,z:-88},duration:9,after:[{speaker:'РАССКАЗЧИК',text:'Проходит несколько минут. Серый фургон подъезжает к воротам. Водитель не выходит: из будки появляется человек и оставляет папку возле бетонной опоры.'},{speaker:'ТЫ',text:'Вот и тайник. Теперь можно забрать конверт, пока никто не вернулся.'}]},
+   {kind:'pickup',title:'Забрать конверт',description:'Подойди к бетонной опоре и забери оставленный конверт.',actionLabel:'Забрать конверт из тайника',pos:{x:108,z:-88},after:[{speaker:'ТЫ',text:'Внутри копии накладных и список автомобильных номеров. Это уже не похоже на обычную кражу.'},{speaker:'ЛЁХА · ПО ТЕЛЕФОНУ',text:'Отвези бумаги Марине. Она работала с бухгалтерией и поймёт, что здесь подделано.'}]},
+   {kind:'talk',title:'Показать документы Марине',description:'Отнеси бумаги Марине и выясни, что связывает склад с Седым.',actionLabel:'Передать документы Марине',pos:{x:-110,z:42},after:[{speaker:'МАРИНА',text:'Это не накладные. Здесь два получателя, но один склад. Кто-то проводит товар через фиктивную фирму.'},{speaker:'МАРИНА',text:'Если бумаги настоящие, Седой может быть следующим. Никому не говори, что была у меня.'}]}
+  ]},
+ {name:'Склад № 7',contact:'Седой',reward:3800,
+  introLines:[{speaker:'СЕДОЙ',text:'Люди из фургона используют склад номер семь. Там держат запчасти, которые пропали у меня месяц назад.'},{speaker:'СЕДОЙ',text:'На территории четыре охранника. Если войдёшь через ворота, тебя заметят. Мне нужны детали, но не ценой твоей жизни.'},{speaker:'ТЫ',text:'Узнаю, где они стоят, и заберу коробку. Если станет опасно, уйду.'}],
+  outroLines:[{speaker:'СЕДОЙ',text:'Это те самые детали. И вот что странно: на коробке маркировка городского автопарка.'},{speaker:'ТЫ',text:'То есть кто-то вывозит имущество через частный склад?'},{speaker:'СЕДОЙ',text:'Теперь у нас есть документы и вещь с маркировкой. Осталось выяснить, кто ставит подписи.'}],
+  steps:[
+   {kind:'combat',title:'Охрана склада',description:'Устрани четырёх охранников у склада № 7. Они будут замечать тебя и преследовать.',pos:{x:42,z:-42},guardCount:4,after:[{speaker:'ТЫ',text:'Во дворе тихо. Надо проверить помещение, пока никто не вернулся.'}]},
+   {kind:'pickup',title:'Коробка с запчастями',description:'Найди коробку с маркировкой городского автопарка.',actionLabel:'Осмотреть склад и забрать коробку',pos:{x:108,z:-40},after:[{speaker:'ТЫ',text:'На коробке печать муниципального склада. Номера совпадают с накладной Марины.'},{speaker:'СЕДОЙ · ПО ТЕЛЕФОНУ',text:'Вези коробку ко мне. Я сверю номера.'}]},
+   {kind:'deliver',title:'Вернуть детали',description:'Доставь коробку Седому в мастерскую.',actionLabel:'Передать коробку Седому',pos:{x:-48,z:88},after:[{speaker:'СЕДОЙ',text:'Совпало. Теперь это уже не кража со двора, а целая схема. Я отдам копии знакомому юристу.'}]}
+  ]},
+ {name:'Десять минут форы',contact:'Марина',reward:4600,
+  introLines:[{speaker:'МАРИНА',text:'Сегодня утром за мной следили. Я заметила ту самую машину у подъезда. Они ищут конверт и понимают, что он у нас.'},{speaker:'МАРИНА',text:'Я спрятала пакет на южной развязке. Забери его, но после этого не возвращайся сюда. Они уже знают твой автомобиль.'},{speaker:'ТЫ',text:'И что мне делать с пакетом?'},{speaker:'МАРИНА',text:'Сначала оторваться от патруля. Потом отвезёшь его по адресу, который я пришлю.'}],
+  outroLines:[{speaker:'МАРИНА',text:'В пакете копии заявлений о пропаже деталей. Их не принимали в полиции, потому что документы якобы уже закрыты.'},{speaker:'ТЫ',text:'Значит, кто-то внутри прикрывает эту историю.'},{speaker:'МАРИНА',text:'Именно. Поэтому теперь нельзя доверять первому человеку в форме.'}],
+  steps:[
+   {kind:'pickup',title:'Забрать пакет',description:'Забери пакет на южной развязке. После этого экипаж ДПС начнёт преследование.',actionLabel:'Забрать пакет',pos:{x:-48,z:38},after:[{speaker:'ТЫ',text:'Пакет у меня. И, конечно, в этот момент за углом включилась сирена.'},{speaker:'ДИСПЕТЧЕР ДПС',text:'Экипажам: подозреваемый движется на юг. Перекрыть ближайшие улицы.'}]},
+   {kind:'escape',title:'Оторваться от патруля',description:'Сядь в автомобиль и оторвись от полицейского экипажа. Удерживай дистанцию, пока погоня не закончится.',duration:10,after:[{speaker:'РАССКАЗЧИК',text:'Сирена постепенно стихает. Ты уходишь с главной улицы и теряешь патруль среди дворов.'},{speaker:'ТЫ',text:'Теперь понятно, почему Марина боялась. Это дело касается не только пропавших запчастей.'}]},
+   {kind:'deliver',title:'Передать пакет',description:'Отвези пакет по адресу Марины на северной стороне.',actionLabel:'Передать пакет по адресу',pos:{x:108,z:-88},after:[{speaker:'МАРИНА · СООБЩЕНИЕ',text:'Получила. Не приезжай ко мне сегодня. Завтра я всё объясню лично.'}]}
+  ]},
+ {name:'Последняя папка',contact:'Лёха',reward:6500,
+  introLines:[{speaker:'ЛЁХА',text:'Седой подтвердил номера, Марина нашла поддельные накладные. Но не хватает главного: кто передавал документы и кому.'},{speaker:'ЛЁХА',text:'На базе осталась папка с журналом выдачи. Если её не забрали, там должны быть фамилии и подписи.'},{speaker:'ТЫ',text:'После этой папки мы закончим?'},{speaker:'ЛЁХА',text:'Сначала узнаем, кто за этим стоит. А потом решим, что делать с правдой.'}],
+  outroLines:[{speaker:'ЛЁХА',text:'Вот и фамилии. Один подписант работает в городском автопарке, второй — в отделе снабжения.'},{speaker:'ТЫ',text:'Мы собрали достаточно, чтобы передать это юристу.'},{speaker:'РАССКАЗЧИК',text:'Первая глава заканчивается не ответом, а новым вопросом. Москва постепенно становится домом, но спокойнее от этого не становится.'}],
+  steps:[
+   {kind:'pickup',title:'Найти папку',description:'Осмотри старую базу и найди журнал выдачи со списком подписей.',actionLabel:'Осмотреть базу и забрать папку',pos:{x:50,z:42},after:[{speaker:'ТЫ',text:'Нашёл. В папке журнал выдачи и несколько копий пропусков. На одной странице стоит подпись Седого.'}]},
+   {kind:'talk',title:'Сверить подписи',description:'Отнеси журнал Седому и выясни, кто мог подделать его подпись.',actionLabel:'Поговорить с Седым',pos:{x:108,z:42},after:[{speaker:'СЕДОЙ',text:'Это не моя подпись. Кто-то использовал старый образец из договора аренды.'},{speaker:'СЕДОЙ',text:'Отнеси папку Лёхе. Пусть он решит, кому можно доверить копии.'}]},
+   {kind:'talk',title:'Закончить разговор',description:'Вернись к Лёхе на привокзальную площадь и реши, что делать дальше.',actionLabel:'Передать папку Лёхе',pos:{x:-86,z:-61},after:[{speaker:'ЛЁХА',text:'Ты думал, что приехал просто заработать на комнату. А теперь у тебя в руках журнал, который может испортить кому-то влиятельную жизнь.'},{speaker:'ТЫ',text:'Я всё ещё хочу просто нормально жить.'},{speaker:'ЛЁХА',text:'Тогда придётся сначала закончить то, что мы начали.'}]}
+  ]}
 ];
 function normalizePlayerProgress(){
- player.done=THREE.MathUtils.clamp(Math.floor(Number(player.done)||0),0,missions.length);
- player.money=Math.max(0,Number.isFinite(player.money)?player.money:2500);
- player.health=THREE.MathUtils.clamp(Number.isFinite(Number(player.health))?Number(player.health):100,0,100);
- player.fuel=THREE.MathUtils.clamp(Number.isFinite(Number(player.fuel))?Number(player.fuel):100,0,100);
+ player.done=THREE.MathUtils.clamp(Math.floor(Number(player.done)||0),0,missions.length);player.money=Math.max(0,Number.isFinite(player.money)?player.money:2500);
+ player.health=THREE.MathUtils.clamp(Number.isFinite(Number(player.health))?Number(player.health):100,0,100);player.fuel=THREE.MathUtils.clamp(Number.isFinite(Number(player.fuel))?Number(player.fuel):100,0,100);
  player.wanted=THREE.MathUtils.clamp(Math.floor(Number(player.wanted)||0),0,5);
  if(!Number.isInteger(player.mission)||player.mission<0||player.mission>=missions.length||player.mission!==player.done)player.mission=null;
- player.stage=player.mission===null?0:(player.stage===1?1:0);
+ player.stage=player.mission===null?0:THREE.MathUtils.clamp(Math.floor(Number(player.stage)||0),0,missions[player.mission].steps.length-1);player.stageTime=Math.max(0,Number(player.stageTime)||0);
  const valid=['unarmed','pistol','shotgun','smg'];player.weapons=[...new Set(['unarmed',...(Array.isArray(player.weapons)?player.weapons.filter(x=>valid.includes(x)):[])])];
- if(!valid.includes(player.equipped)||!player.weapons.includes(player.equipped))player.equipped='unarmed';
- for(const type of ['pistol','shotgun','smg'])player.ammo[type]=Math.max(0,Math.floor(Number(player.ammo[type])||0));
+ if(!valid.includes(player.equipped)||!player.weapons.includes(player.equipped))player.equipped='unarmed';for(const type of ['pistol','shotgun','smg'])player.ammo[type]=Math.max(0,Math.floor(Number(player.ammo[type])||0));
 }
-normalizePlayerProgress();
-if(!Number.isFinite(player.yaw))player.yaw=START_POS.yaw;
+normalizePlayerProgress();if(!Number.isFinite(player.yaw))player.yaw=START_POS.yaw;
 const missionMarker=markerFor('mission',shopPoints.mission);let targetMarker=null;
-function setTargetMarker(){if(targetMarker){scene.remove(targetMarker);const i=markers.findIndex(m=>m.group===targetMarker);if(i>=0)markers.splice(i,1);targetMarker=null}if(player.mission!==null){const m=missions[player.mission];targetMarker=markerFor(player.stage===0?'pickup':'drop',player.stage===0?m.pickup:m.drop)}}
+function setTargetMarker(){if(targetMarker){scene.remove(targetMarker);const i=markers.findIndex(m=>m.group===targetMarker);if(i>=0)markers.splice(i,1);targetMarker=null}if(player.mission!==null){const step=missions[player.mission].steps[player.stage];if(step&&step.pos&&step.kind!=='escape')targetMarker=markerFor('pickup',step.pos)}}
 function addFaceFeatures(parent,headY,skin){
  const eyeWhite=material(0xf2eee4),iris=material(0x5d4938),pupil=material(0x171b1c),brow=material(0x302722),lip=material(0x8b5550);
  for(const side of [-1,1]){
@@ -280,25 +317,18 @@ function addFaceFeatures(parent,headY,skin){
 }
 function createPerson(x,z,type){
  const g=new THREE.Group();g.position.set(x,.14,z);scene.add(g);
- const jacket=material(type==='enemy'?0x743c36:type==='police'?0x243f61:type==='contact'?0x9a7142:([0x4e6d72,0x8a745c,0x687a56,0x7f6a82][Math.floor(Math.random()*4)]));
- const skin=material(0xd3a27e),pants=material(0x343d3e),shoe=material(0x242b2b),hair=material(0x292a29),limbs={legs:[],arms:[]};
+ const jacket=material(type==='enemy'?0x743c36:type==='police'?0x243f61:type==='contact'?0x9a7142:([0x4e6d72,0x8a745c,0x687a56,0x7f6a82][Math.floor(Math.random()*4)])),skin=material(0xd3a27e),pants=material(0x343d3e),shoe=material(0x242b2b),hair=material(0x292a29),limbs={legs:[],arms:[]};
  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.31,.62,4,9),jacket);torso.position.set(0,1.35,0);torso.castShadow=true;g.add(torso);
- const neck=cylinder(.11,.12,.2,skin,0,1.84,0,g,10);
- sphere(.245,skin,0,2.08,0,g);sphere(.245,hair,0,2.24,.035,g);addFaceFeatures(g,2.08,skin);
- for(const side of [-1,1]){
-  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.135,.48,4,8),pants);leg.position.set(side*.17,.58,0);leg.castShadow=true;g.add(leg);limbs.legs.push(leg);
-  box(.28,.14,.42,shoe,side*.17,.12,-.045,g);
-  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.48,4,8),jacket);arm.position.set(side*.39,1.38,0);arm.rotation.z=side*-.13;arm.castShadow=true;g.add(arm);limbs.arms.push(arm);
-  sphere(.105,skin,side*.4,1.08,0,g);
- }
- if(type==='contact')box(.7,.075,.42,material(0xceb978),0,1.86,0,g);
- const npc={group:g,x,z,type,hp:type==='enemy'?65:100,alive:true,body:torso,walk:Math.random()*6,limbs};
+ cylinder(.11,.12,.2,skin,0,1.84,0,g,10);sphere(.245,skin,0,2.08,0,g);sphere(.245,hair,0,2.24,.035,g);addFaceFeatures(g,2.08,skin);
+ for(const side of [-1,1]){const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.135,.48,4,8),pants);leg.position.set(side*.17,.58,0);leg.castShadow=true;g.add(leg);limbs.legs.push(leg);box(.28,.14,.42,shoe,side*.17,.12,-.045,g);const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.48,4,8),jacket);arm.position.set(side*.39,1.38,0);arm.rotation.z=side*-.13;arm.castShadow=true;g.add(arm);limbs.arms.push(arm);sphere(.105,skin,side*.4,1.08,0,g)}
+ if(type==='contact')box(.7,.075,.42,material(0xceb978),0,1.86,0,g);if(type==='police'){box(.26,.16,.08,material(0xd9c67a),0,1.62,-.33,g);box(.16,.16,.08,material(0x263c52),-.2,1.45,-.34,g)}
+ const npc={group:g,x,z,type,hp:type==='enemy'?65:100,alive:true,body:torso,walk:Math.random()*6,limbs,homeX:x,homeZ:z,targetX:x,targetZ:z,state:type==='civilian'?'wander':type==='enemy'?'guard':'idle',think:1+Math.random()*3,wait:Math.random()*2,walkSpeed:type==='enemy'?1.45:.8,lastAttack:0,missionGuard:false};
  g.children.forEach(m=>m.userData.npc=npc);pedestrians.push(npc);return npc;
 }
 function createNameTag(text,x,z,color){const cv=document.createElement('canvas');cv.width=256;cv.height=72;const c=cv.getContext('2d');c.fillStyle='rgba(10,16,16,.88)';c.fillRect(4,4,248,64);c.strokeStyle=color;c.lineWidth=4;c.strokeRect(4,4,248,64);c.fillStyle='#f4f1e8';c.font='900 34px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText(text,128,37);const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));tag.position.set(x,3.1,z);tag.scale.set(3.2,.9,1);scene.add(tag);return tag}
 const civilianSpots=[[-109,-59],[-74,-61],[-110,-10],[-50,-10],[-10,-40],[50,-40],[10,-10],[110,-40],[110,40],[50,40],[10,10],[-110,40],[-110,90],[110,90]];
 for(let i=0;i<civilianSpots.length;i++)createPerson(civilianSpots[i][0],civilianSpots[i][1],'civilian');
-createPerson(-86,-61,'contact');createNameTag('ЛЁХА',-86,-61,'#e2bd70');
+createPerson(-86,-61,'contact');createNameTag('ЛЁХА',-86,-61,'#e2bd70');createPerson(-110,42,'contact');createNameTag('МАРИНА',-110,42,'#d6bd8a');createPerson(108,42,'contact');createNameTag('СЕДОЙ',108,42,'#b8c7b1');
 for(let i=0;i<6;i++)createPerson(42+(i%3)*2,-42+Math.floor(i/3)*3,'enemy');
 const playerGroup=new THREE.Group();scene.add(playerGroup);const playerLimbs={legs:[],arms:[]};const playerMat=material(0x304c47),skinMat=material(0xd7aa83),pantsMat=material(0x26323b),shoeMat=material(0xddd8c9);
 const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.34,.68,5,10),playerMat);torso.position.set(0,1.43,0);torso.castShadow=true;playerGroup.add(torso);
@@ -520,35 +550,22 @@ function updatePrompt(){
  const serviceButton=$('touchFire');serviceButton.textContent=player.inCar?'СЕРВИС':'ОГОНЬ';serviceButton.classList.toggle('service-mode',!!player.inCar);
 }
 function playCutscene(title,lines,done){
- const now=performance.now(),target=player.pos.clone(),direction=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw)),side=new THREE.Vector3(direction.z,0,-direction.x);
- const normalized=lines.map(line=>typeof line==='string'?{speaker:'РАССКАЗЧИК',text:line}:{speaker:line.speaker||'РАССКАЗЧИК',text:line.text||''});
- const lineDuration=3400,totalDuration=Math.max(6800,normalized.length*lineDuration);
- const p1=target.clone().add(new THREE.Vector3(15,9,19));
- const p2=target.clone().add(direction.clone().multiplyScalar(-8)).add(side.clone().multiplyScalar(3.5)).add(new THREE.Vector3(0,4.3,0));
- const p3=target.clone().add(side.clone().multiplyScalar(8)).add(direction.clone().multiplyScalar(5)).add(new THREE.Vector3(0,3.2,0));
- const look1=new THREE.Vector3(target.x,1.2,target.z),look2=new THREE.Vector3(target.x,1.65,target.z),look3=new THREE.Vector3(target.x,1.45,target.z);
- const d1=totalDuration*.31,d2=totalDuration*.34,d3=totalDuration-d1-d2;
- cinematic={start:now,duration:totalDuration,lines:normalized,lineDuration,title,done,previousFov:camera.fov,
-  paths:[{pos:p1,look:look1,duration:d1,fov:61},{pos:p2,look:look2,duration:d2,fov:56},{pos:p3,look:look3,duration:d3,fov:53}]};
- $('cinematic').classList.add('active');$('cutTitle').textContent=title;$('crosshair').style.display='none';
- $('cutSpeaker').textContent=normalized[0].speaker;$('cutText').textContent=normalized[0].text;$('cutLineNumber').textContent='01 / '+String(normalized.length).padStart(2,'0');
- $('cutProgress').textContent='СЦЕНА 01 / 03';$('cutProgressBar').style.transform='scaleX(0)';
- $('cutText').classList.remove('caption-enter');void $('cutText').offsetWidth;$('cutText').classList.add('caption-enter');
+ const now=performance.now(),target=player.pos.clone(),direction=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw)),side=new THREE.Vector3(direction.z,0,-direction.x),normalized=lines.map(line=>typeof line==='string'?{speaker:'РАССКАЗЧИК',text:line}:{speaker:line.speaker||'РАССКАЗЧИК',text:line.text||''});
+ const lineDurations=normalized.map(line=>{const words=(line.text.trim().match(/\S+/g)||[]).length;return THREE.MathUtils.clamp(2300+words/2.35*1000,5600,15500)}),lineStarts=[];let totalDuration=0;for(const d of lineDurations){lineStarts.push(totalDuration);totalDuration+=d}
+ const p1=target.clone().add(new THREE.Vector3(15,9,19)),p2=target.clone().add(direction.clone().multiplyScalar(-8)).add(side.clone().multiplyScalar(3.5)).add(new THREE.Vector3(0,4.3,0)),p3=target.clone().add(side.clone().multiplyScalar(8)).add(direction.clone().multiplyScalar(5)).add(new THREE.Vector3(0,3.2,0));
+ const look1=new THREE.Vector3(target.x,1.2,target.z),look2=new THREE.Vector3(target.x,1.65,target.z),look3=new THREE.Vector3(target.x,1.45,target.z),d1=totalDuration*.32,d2=totalDuration*.35,d3=totalDuration-d1-d2;
+ cinematic={start:now,duration:totalDuration,lines:normalized,lineDurations,lineStarts,title,done,previousFov:camera.fov,paths:[{pos:p1,look:look1,duration:d1,fov:61},{pos:p2,look:look2,duration:d2,fov:56},{pos:p3,look:look3,duration:d3,fov:53}]};
+ $('cinematic').classList.add('active');$('cutTitle').textContent=title;$('crosshair').style.display='none';$('cutSpeaker').textContent=normalized[0].speaker;$('cutText').textContent=normalized[0].text;$('cutLineNumber').textContent='01 / '+String(normalized.length).padStart(2,'0');$('cutProgress').textContent='СЦЕНА 01 / 03';$('cutProgressBar').style.transform='scaleX(0)';$('cutText').classList.remove('caption-enter');void $('cutText').offsetWidth;$('cutText').classList.add('caption-enter');
 }
 function finishCutscene(){if(!cinematic)return;const active=cinematic,fn=active.done;cinematic=null;$('cinematic').classList.remove('active');camera.fov=active.previousFov||66;camera.updateProjectionMatrix();if(fn)fn();if(started&&!paused){cameraYaw=-player.yaw;updateThirdPersonCamera(.25)}}
 $('skipCut').addEventListener('click',finishCutscene);
 function updateCutscene(now){
- if(!cinematic)return;
- const elapsed=Math.max(0,now-cinematic.start),progress=THREE.MathUtils.clamp(elapsed/cinematic.duration,0,1);
- let time=elapsed,idx=0;while(idx<cinematic.paths.length-1&&time>cinematic.paths[idx].duration){time-=cinematic.paths[idx].duration;idx++}
- const path=cinematic.paths[idx],prev=idx===0?{pos:camera.position.clone(),look:player.pos.clone(),fov:cinematic.previousFov}:cinematic.paths[idx-1];
- const t=THREE.MathUtils.clamp(time/path.duration,0,1),smooth=t*t*(3-2*t);
- camera.position.lerpVectors(prev.pos,path.pos,smooth);camera.fov=THREE.MathUtils.lerp(prev.fov||cinematic.previousFov,path.fov,smooth);camera.updateProjectionMatrix();
- const look=new THREE.Vector3().lerpVectors(prev.look||player.pos,path.look,smooth);camera.lookAt(look);
- const lineIndex=Math.min(cinematic.lines.length-1,Math.floor(elapsed/cinematic.lineDuration)),line=cinematic.lines[lineIndex];
- if(cinematic.activeLine!==lineIndex){cinematic.activeLine=lineIndex;$('cutSpeaker').textContent=line.speaker;$('cutText').textContent=line.text;$('cutLineNumber').textContent=String(lineIndex+1).padStart(2,'0')+' / '+String(cinematic.lines.length).padStart(2,'0');$('cutText').classList.remove('caption-enter');void $('cutText').offsetWidth;$('cutText').classList.add('caption-enter')}
- $('cutProgress').textContent='СЦЕНА '+String(idx+1).padStart(2,'0')+' / 03';$('cutProgressBar').style.transform='scaleX('+progress+')';
- if(elapsed>=cinematic.duration)finishCutscene();
+ if(!cinematic)return;const elapsed=Math.max(0,now-cinematic.start),progress=THREE.MathUtils.clamp(elapsed/cinematic.duration,0,1);let time=elapsed,idx=0;while(idx<cinematic.paths.length-1&&time>cinematic.paths[idx].duration){time-=cinematic.paths[idx].duration;idx++}
+ const path=cinematic.paths[idx],prev=idx===0?{pos:camera.position.clone(),look:player.pos.clone(),fov:cinematic.previousFov}:cinematic.paths[idx-1],t=THREE.MathUtils.clamp(time/path.duration,0,1),smooth=t*t*(3-2*t);
+ camera.position.lerpVectors(prev.pos,path.pos,smooth);camera.fov=THREE.MathUtils.lerp(prev.fov||cinematic.previousFov,path.fov,smooth);camera.updateProjectionMatrix();camera.lookAt(new THREE.Vector3().lerpVectors(prev.look||player.pos,path.look,smooth));
+ let li=cinematic.lineStarts.length-1;for(let i=0;i<cinematic.lineStarts.length;i++)if(elapsed<cinematic.lineStarts[i]+cinematic.lineDurations[i]){li=i;break}
+ const line=cinematic.lines[li];if(cinematic.activeLine!==li){cinematic.activeLine=li;$('cutSpeaker').textContent=line.speaker;$('cutText').textContent=line.text;$('cutLineNumber').textContent=String(li+1).padStart(2,'0')+' / '+String(cinematic.lines.length).padStart(2,'0');$('cutText').classList.remove('caption-enter');void $('cutText').offsetWidth;$('cutText').classList.add('caption-enter')}
+ $('cutProgress').textContent='СЦЕНА '+String(idx+1).padStart(2,'0')+' / 03';$('cutProgressBar').style.transform='scaleX('+progress+')';if(elapsed>=cinematic.duration)finishCutscene();
 }
 function updateMissionMarker(){setTargetMarker()}
 function serviceVehicle(){
