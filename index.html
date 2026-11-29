@@ -523,14 +523,14 @@ function createMoscowRiver(){
  createRiverRibbon(MOSCOW_YAUZA_PATH,13,0x396b80);
  // Bridges are placed only on major streets to keep the river network readable.
  for(const x of MOSCOW_BRIDGE_XS){
-  const z=riverZAt(x),angle=Math.atan2(riverTangent(x).z,riverTangent(x).x);
-  const deck=box(19,.55,62,material(0x8b8e87),x,.45,z,null);deck.rotation.y=angle;
-  for(const side of [-1,1]){const rail=box(19,.65,.3,material(0x454f4e),x,.9,z+side*28,null);rail.rotation.y=-angle}
+  const z=riverZAt(x),t=riverTangent(x),angle=Math.atan2(t.z,t.x),nx=Math.cos(angle),nz=Math.sin(angle);
+  const deck=box(19,.55,62,material(0x8b8e87),x,.45,z,null);deck.rotation.y=-angle;
+  for(const side of [-1,1]){const rail=box(.3,.65,62,material(0x454f4e),x+nx*9.4*side,.9,z+nz*9.4*side,null);rail.rotation.y=-angle}
  }
  for(const p of MOSCOW_YAUZA_BRIDGES){
-  const tangent=nearestPathTangent(MOSCOW_YAUZA_PATH,p.x,p.z),angle=Math.atan2(tangent.z,tangent.x);
-  const deck=box(46,.5,18,material(0x8b8e87),p.x,.45,p.z,null);deck.rotation.y=angle;
-  for(const side of [-1,1]){const rail=box(46,.55,.28,material(0x454f4e),p.x,.82,p.z+side*8.6,null);rail.rotation.y=angle}
+  const tangent=nearestPathTangent(MOSCOW_YAUZA_PATH,p.x,p.z),angle=Math.atan2(tangent.z,tangent.x),nx=Math.cos(angle),nz=Math.sin(angle);
+  const deck=box(18,.5,46,material(0x8b8e87),p.x,.45,p.z,null);deck.rotation.y=-angle;
+  for(const side of [-1,1]){const rail=box(.28,.55,46,material(0x454f4e),p.x+nx*8.9*side,.82,p.z+nz*8.9*side,null);rail.rotation.y=-angle}
  }
 }
 function riverZAt(x){
