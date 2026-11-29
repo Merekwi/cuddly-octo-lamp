@@ -484,7 +484,7 @@ function createCar(x,z,yaw,color,opts){
   return door;
  }
  const doors=[makeDoor(-1),makeDoor(1)];
- const car={group:g,x,z,yaw,speed:opts.speed||0,axis:opts.axis||'parked',dir:opts.dir||1,color,player:false,personal:!!opts.personal,police:!!opts.police,halfW:1.38,halfL:2.34,health:opts.personal?(Number.isFinite(Number(saved.carHealth))?THREE.MathUtils.clamp(Number(saved.carHealth),0,100):100):100,alive:true,doors,sirenMaterials,sirenPhase:Math.random()*Math.PI*2,cruiseSpeed:opts.speed||0,laneX:x,laneZ:z,steer:0,aiBlockedFor:0,impactCooldown:0,impactFlash:0,angularVelocity:0};cars.push(car);return car;
+ const car={group:g,x,z,yaw,speed:opts.speed||0,axis:opts.axis||'parked',dir:opts.dir||1,trafficId:cars.length,color,player:false,personal:!!opts.personal,police:!!opts.police,halfW:1.38,halfL:2.34,health:opts.personal?(Number.isFinite(Number(saved.carHealth))?THREE.MathUtils.clamp(Number(saved.carHealth),0,100):100):100,alive:true,doors,sirenMaterials,sirenPhase:Math.random()*Math.PI*2,cruiseSpeed:opts.speed||0,laneX:x,laneZ:z,steer:0,aiBlockedFor:0,impactCooldown:0,impactFlash:0,angularVelocity:0};cars.push(car);return car;
 }
 
 for(let i=0;i<5;i++){createCar(-100+i*45,-100,Math.PI/2,['#b7bcb8','#8e4038','#354a5c','#b9a15f','#526b5a'][i],{axis:'x',speed:5+Math.random()*3,dir:1});createCar(-100+i*45,0,-Math.PI/2,['#c3c4bd','#455d68','#a04a3f','#8c958d','#d0b779'][i],{axis:'x',speed:4+Math.random()*4,dir:-1})}
@@ -574,10 +574,91 @@ function damageVehicleInternals(car,amount){
  car.health=Math.max(0,car.health-amount);
  car.engineWear=(car.engineWear||0)+amount;
 }
+function killPedestrian(npc,cause='vehicle',sourceCar=null){
+ if(!npc||!npc.alive)return false;
+ npc.alive=false;npc.hp=0;npc.state='dead';npc.deathTime=0;
+ const hitX=sourceCar?npc.group.position.x-sourceCar.x:Math.random()-.5;
+ const hitZ=sourceCar?npc.group.position.z-sourceCar.z:Math.random()-.5;
+ npc.deathSide=(hitX*Math.cos(npc.group.rotation.y)-hitZ*Math.sin(npc.group.rotation.y))>=0?1:-1;
+ const playerCaused=cause==='weapon'||!!sourceCar?.player;
+ if(playerCaused){
+  if(npc.type==='enemy')player.money+=180;
+  else if(npc.type==='police')player.wanted=5;
+  else player.wanted=Math.min(5,player.wanted+2);
+ }
+ const label=npc.type==='enemy'?'Охранник устранён':npc.type==='police'?'Сбит сотрудник ДПС':'Пешеход погиб';
+ if(playerCaused&&npc.type!=='enemy')toast(label+' · уровень розыска повышен');
+ else if(cause==='vehicle')toast(npc.type==='enemy'?'Охранника сбила машина':'Пешеход сбит автомобилем');
+ else toast(label);
+ updateHUD();return true;
+}
+function vehicleOverlapVector(a,b){
+ const axes=[[Math.cos(a.yaw),-Math.sin(a.yaw)],[Math.sin(a.yaw),Math.cos(a.yaw)],[Math.cos(b.yaw),-Math.sin(b.yaw)],[Math.sin(b.yaw),Math.cos(b.yaw)]];
+ const dx=a.x-b.x,dz=a.z-b.z;let best=null;
+ for(const axis of axes){
+  const projection=dx*axis[0]+dz*axis[1];
+  const overlap=projRadius(a.halfW,a.halfL,a.yaw,axis[0],axis[1])+projRadius(b.halfW,b.halfL,b.yaw,axis[0],axis[1])-Math.abs(projection);
+  if(overlap<=.015)return null;
+  if(!best||overlap<best.depth)best={x:axis[0]*(projection>=0?1:-1),z:axis[1]*(projection>=0?1:-1),depth:overlap};
+ }
+ return best;
+}
+function isTrafficVehicle(car){return !!car&&car.alive&&!car.player&&!car.police&&(car.axis==='x'||car.axis==='z')}
+function trafficPoseClear(car,x,z,yaw,ignoreA=null,ignoreB=null){
+ if(Math.abs(x)>WORLD.w/2-3||Math.abs(z)>WORLD.d/2-3)return false;
+ const test={x,z,yaw,halfW:car.halfW,halfL:car.halfL};
+ for(const solid of solids)if(obbHit(test,{...solid,halfW:solid.hx,halfL:solid.hz}))return false;
+ for(const other of cars){
+  if(!other.alive||other===car||other===ignoreA||other===ignoreB)continue;
+  if(obbHit(test,carRect(other)))return false;
+ }
+ return true;
+}
+function separateTrafficPair(car,other,attemptX,attemptZ,attemptYaw){
+ if(!isTrafficVehicle(car)||!isTrafficVehicle(other)||other.axis==='parked')return false;
+ const test={x:attemptX,z:attemptZ,yaw:attemptYaw,halfW:car.halfW,halfL:car.halfL};
+ const mtv=vehicleOverlapVector(test,carRect(other));if(!mtv)return false;
+ const push=mtv.depth+.3,perpX=-mtv.z,perpZ=mtv.x;
+ const candidates=[
+  {x:other.x-mtv.x*push,z:other.z-mtv.z*push},
+  {x:other.x+perpX*(push+1.1),z:other.z+perpZ*(push+1.1)},
+  {x:other.x-perpX*(push+1.1),z:other.z-perpZ*(push+1.1)}
+ ];
+ for(const point of candidates){
+  if(!trafficPoseClear(other,point.x,point.z,other.yaw,car,other))continue;
+  other.x=point.x;other.z=point.z;other.group.position.set(other.x,.13,other.z);
+  other.speed=Math.max(0,(other.speed||0)*.38);
+  other.aiBlockedFor=Math.max(other.aiBlockedFor||0,1.25);
+  other.aiRecoveryCooldown=0;
+  car.aiBlockedFor=Math.max(car.aiBlockedFor||0,.85);
+  return true;
+ }
+ other.aiBlockedFor=Math.max(other.aiBlockedFor||0,1.25);other.aiRecoveryCooldown=0;
+ return false;
+}
 function resolveVehicleImpact(car,attemptX,attemptZ,attemptYaw){
  const blocker=findVehicleBlocker(car,attemptX,attemptZ,attemptYaw),now=performance.now();
  if(!blocker)return;
+ if(blocker.type==='person'){
+  const npc=blocker.target,impactSpeed=Math.abs(car.speed||0);
+  if(npc?.alive&&impactSpeed>1.05&&now-(car.lastPersonImpactAt||0)>450){
+   car.lastPersonImpactAt=now;
+   const damage=THREE.MathUtils.clamp((impactSpeed-1)*17,10,100);
+   npc.hp=Math.max(0,npc.hp-damage);
+   const awayX=npc.group.position.x-car.x,awayZ=npc.group.position.z-car.z,length=Math.max(.01,Math.hypot(awayX,awayZ));
+   if(npc.hp<=0||impactSpeed>=7.2)killPedestrian(npc,'vehicle',car);
+   else{
+    const shove=1.05+impactSpeed*.18;
+    npc.group.position.x+=awayX/length*shove;npc.group.position.z+=awayZ/length*shove;
+    npc.group.rotation.y=Math.atan2(-awayX,-awayZ);
+    if(car.player&&impactSpeed>5.2&&now-(player.lastDamage||0)>700){player.health=Math.max(0,player.health-Math.min(8,(impactSpeed-4)*.6));player.lastDamage=now}
+   }
+   car.speed*=impactSpeed>5?.48:.68;
+  }
+  return;
+ }
  const other=blocker.type==='vehicle'?blocker.target:null;
+ if(other&&isTrafficVehicle(car)&&isTrafficVehicle(other))separateTrafficPair(car,other,attemptX,attemptZ,attemptYaw);
  const relativeSpeed=Math.abs(car.speed)+(other?Math.abs(other.speed)*.42:0);
  if(relativeSpeed>1.6&&now-(car.lastImpactAt||0)>520){
   car.lastImpactAt=now;
@@ -586,7 +667,7 @@ function resolveVehicleImpact(car,attemptX,attemptZ,attemptYaw){
   if(other){
    damageVehicleInternals(other,Math.max(0,(relativeSpeed-2.2)*.48));
    other.speed*=.42;other.angularVelocity=(other.angularVelocity||0)+(Math.random()-.5)*.22;
-   other.aiBlockedFor=0;
+   other.aiBlockedFor=Math.max(other.aiBlockedFor||0,.9);
   }
   const nx=car.x-(other?other.x:blocker.x),nz=car.z-(other?other.z:blocker.z),len=Math.max(.01,Math.hypot(nx,nz));
   spawnCollisionEffect(blocker.x,blocker.z,relativeSpeed,nx/len,nz/len);
@@ -956,7 +1037,15 @@ function moveNpcAgent(npc,tx,tz,speed,dt){
 }
 function updatePedestrians(dt){
  for(const n of pedestrians){
-  if(!n.alive||n.type==='police')continue;
+  if(!n.alive){
+   if(n.deathTime!==undefined&&n.group.visible){
+    n.deathTime+=dt;const fall=THREE.MathUtils.clamp(n.deathTime/1.05,0,1),ease=fall*fall*(3-2*fall);
+    n.group.rotation.z=n.deathSide*1.42*ease;n.group.position.y=.14+Math.sin(fall*Math.PI)*.16*(1-fall);
+    if(n.deathTime>5)n.group.visible=false;
+   }
+   continue;
+  }
+  if(n.type==='police')continue;
   n.walk+=dt;n.think-=dt;n.wait=Math.max(0,n.wait-dt);
   const dx=n.group.position.x-player.pos.x,dz=n.group.position.z-player.pos.z,dist=Math.hypot(dx,dz);
   const armed=!player.inCar&&player.equipped!=='unarmed',threat=player.wanted>0||(armed&&dist<8)||(player.inCar&&dist<5);
@@ -994,45 +1083,68 @@ function updatePedestrians(dt){
 function nearestSolidDistance(origin,direction,maxDistance,ignoreCar=null){const ray=new THREE.Ray(origin,direction);let best=maxDistance;for(const s of solids){const point=ray.intersectBox(s.bounds,new THREE.Vector3());if(point){const distance=origin.distanceTo(point);if(distance<best)best=distance}}for(const car of cars){if(!car.alive||car===ignoreCar)continue;const bounds=new THREE.Box3().setFromObject(car.group);const point=ray.intersectBox(bounds,new THREE.Vector3());if(point){const distance=origin.distanceTo(point);if(distance<best)best=distance}}return best}
 function createBulletLine(a,b,color){const geo=new THREE.BufferGeometry().setFromPoints([a,b]);const line=new THREE.Line(geo,new THREE.LineBasicMaterial({color,transparent:true,opacity:.9}));scene.add(line);bullets.push({mesh:line,life:.12})}
 const raycaster=new THREE.Raycaster();
-function fireWeapon(){if(!started||paused||cinematic||shopOpen||phoneOpen||mapOpen||policeDialogOpen)return;if(player.inCar){toast('Выйди из машины, чтобы стрелять');return}const type=player.equipped;if(type==='unarmed'){toast('В магазине можно купить оружие');return}const w=weaponInfo[type],now=performance.now();if(now-player.lastShot<w.rate*1000)return;player.lastShot=now;if((player.ammo[type]||0)<=0){toast('Патроны закончились. Загляни в оружейный магазин.');return}player.ammo[type]--;let hitAny=false;const shots=type==='shotgun'?5:1;for(let i=0;i<shots;i++){const direction=new THREE.Vector3();camera.getWorldDirection(direction);if(shots>1){direction.x+=(Math.random()-.5)*.11;direction.y+=(Math.random()-.5)*.08;direction.z+=(Math.random()-.5)*.11;direction.normalize()}raycaster.set(camera.position.clone(),direction);raycaster.far=w.range;const targets=pedestrians.filter(n=>n.alive).flatMap(n=>n.group.children);const hits=raycaster.intersectObjects(targets,false);const end=camera.position.clone().add(direction.clone().multiplyScalar(w.range));const wallDistance=nearestSolidDistance(camera.position,direction,w.range);if(hits.length&&hits[0].distance<wallDistance){const h=hits[0],npc=h.object.userData.npc;if(npc&&npc.alive){npc.hp-=w.damage;if(npc.hp<=0){npc.alive=false;scene.remove(npc.group);player.money+=npc.type==='enemy'?180:0;if(npc.type==='civilian')player.wanted=Math.min(5,player.wanted+2);else player.wanted=Math.max(1,player.wanted);toast(npc.type==='enemy'?'Противник выведен из строя':'Полиция получила вызов')}hitAny=true;end.copy(h.point)}}createBulletLine(camera.position.clone(),end,0xffd18a)}if(!hitAny&&type==='pistol')toast('Выстрел');updateHUD();syncSave();save(true)}
+function fireWeapon(){if(!started||paused||cinematic||shopOpen||phoneOpen||mapOpen||policeDialogOpen)return;if(player.inCar){toast('Выйди из машины, чтобы стрелять');return}const type=player.equipped;if(type==='unarmed'){toast('В магазине можно купить оружие');return}const w=weaponInfo[type],now=performance.now();if(now-player.lastShot<w.rate*1000)return;player.lastShot=now;if((player.ammo[type]||0)<=0){toast('Патроны закончились. Загляни в оружейный магазин.');return}player.ammo[type]--;let hitAny=false;const shots=type==='shotgun'?5:1;for(let i=0;i<shots;i++){const direction=new THREE.Vector3();camera.getWorldDirection(direction);if(shots>1){direction.x+=(Math.random()-.5)*.11;direction.y+=(Math.random()-.5)*.08;direction.z+=(Math.random()-.5)*.11;direction.normalize()}raycaster.set(camera.position.clone(),direction);raycaster.far=w.range;const targets=pedestrians.filter(n=>n.alive).flatMap(n=>n.group.children);const hits=raycaster.intersectObjects(targets,false);const end=camera.position.clone().add(direction.clone().multiplyScalar(w.range));const wallDistance=nearestSolidDistance(camera.position,direction,w.range);if(hits.length&&hits[0].distance<wallDistance){const h=hits[0],npc=h.object.userData.npc;if(npc&&npc.alive){npc.hp-=w.damage;if(npc.hp<=0)killPedestrian(npc,'weapon');hitAny=true;end.copy(h.point)}}createBulletLine(camera.position.clone(),end,0xffd18a)}if(!hitAny&&type==='pistol')toast('Выстрел');updateHUD();syncSave();save(true)}
 canvas.addEventListener('pointerdown',e=>{if(e.button===0&&pointerLocked)fireWeapon()});$('touchFire').addEventListener('pointerdown',e=>{e.preventDefault();if(player.inCar)serviceVehicle();else fireWeapon()});
+function beginTrafficLaneChange(car){
+ if(!isTrafficVehicle(car)||(car.aiAvoidTimer||0)>0||(car.aiRecoveryCooldown||0)>0)return false;
+ const offsets=(car.trafficId%2===0?[3.35,-3.35]:[-3.35,3.35]);
+ for(const offset of offsets){
+  const x=car.x+(car.axis==='z'?offset:0),z=car.z+(car.axis==='x'?offset:0);
+  if(!trafficPoseClear(car,x,z,car.yaw))continue;
+  car.aiAvoidOffset=offset;car.aiAvoidTimer=4.8;car.aiRecoveryCooldown=3.8;
+  car.aiBlockedFor=0;car.aiQueueTime=0;car.speed=Math.min(car.speed,2.4);
+  return true;
+ }
+ car.aiRecoveryCooldown=1.25;
+ return false;
+}
 function updateTraffic(dt){
  for(const car of cars){
   if(car.player||car.police||car.axis==='parked'||!car.alive)continue;
   car.impactCooldown=Math.max(0,(car.impactCooldown||0)-dt);
+  car.aiAvoidTimer=Math.max(0,(car.aiAvoidTimer||0)-dt);
+  car.aiRecoveryCooldown=Math.max(0,(car.aiRecoveryCooldown||0)-dt);
+  if(car.aiAvoidTimer<=0)car.aiAvoidOffset=0;
+  const laneOffset=car.aiAvoidOffset||0;
   const targetYaw=car.axis==='x'?(car.dir>0?-Math.PI/2:Math.PI/2):(car.dir>0?Math.PI:0);
   let desiredYaw=targetYaw;
   if(car.axis==='x'){
-   const laneError=car.laneZ-car.z;desiredYaw-=car.dir*THREE.MathUtils.clamp(laneError*.055,-.12,.12);
+   const laneError=car.laneZ+laneOffset-car.z;desiredYaw-=car.dir*THREE.MathUtils.clamp(laneError*.055,-.19,.19);
   }else{
-   const laneError=car.laneX-car.x;desiredYaw+=car.dir*THREE.MathUtils.clamp(laneError*.055,-.12,.12);
+   const laneError=car.laneX+laneOffset-car.x;desiredYaw+=car.dir*THREE.MathUtils.clamp(laneError*.055,-.19,.19);
   }
   car.yaw+=angleDelta(car.yaw,desiredYaw)*(1-Math.exp(-dt*2.4));
   let targetSpeed=car.health<=0?0:car.cruiseSpeed*(.32+.68*THREE.MathUtils.clamp(car.health/100,0,1));
   let nearestGap=Infinity;
   for(const other of cars){
    if(other===car||!other.alive||other.axis!==car.axis)continue;
-   const sameLane=car.axis==='x'?Math.abs(other.laneZ-car.laneZ)<2.8:Math.abs(other.laneX-car.laneX)<2.8;
-   if(!sameLane)continue;
-   const gap=car.axis==='x'?(other.x-car.x)*car.dir:(other.z-car.z)*car.dir;
+   const sameDirection=other.dir===car.dir;
    const lateral=car.axis==='x'?Math.abs(other.z-car.z):Math.abs(other.x-car.x);
-   if(gap>0&&gap<nearestGap&&lateral<3.5)nearestGap=gap;
+   if(lateral>2.85)continue;
+   const gap=car.axis==='x'?(other.x-car.x)*car.dir:(other.z-car.z)*car.dir;
+   if(gap>0&&gap<nearestGap)nearestGap=gap;
+   // Opposite-direction cars should not be treated as a car queue.
+   if(!sameDirection&&gap>0&&gap<5)targetSpeed=Math.min(targetSpeed,1.2);
   }
-  if(nearestGap<10)targetSpeed=Math.min(targetSpeed,Math.max(0,(nearestGap-4.9)*1.05));
-  const engine=car.health/100,accel=targetSpeed>car.speed?2.8*(.25+.75*engine):7.8;
+  if(nearestGap<11)targetSpeed=Math.min(targetSpeed,Math.max(0,(nearestGap-5.2)*1.05));
+  if(nearestGap<7.4&&car.speed<1.6)car.aiQueueTime=(car.aiQueueTime||0)+dt;
+  else car.aiQueueTime=Math.max(0,(car.aiQueueTime||0)-dt*.7);
+  const engine=car.health/100,accel=targetSpeed>car.speed?3.4*(.25+.75*engine):8.4;
   car.speed+=THREE.MathUtils.clamp(targetSpeed-car.speed,-accel*dt,accel*dt);
   car.speed=Math.max(0,car.speed);
   const forward=new THREE.Vector3(-Math.sin(car.yaw),0,-Math.cos(car.yaw));
   const moved=moveCar(car,forward.x*car.speed*dt,forward.z*car.speed*dt,car.yaw);
-  if(!moved){car.aiBlockedFor=(car.aiBlockedFor||0)+dt;if(car.aiBlockedFor>1.3)car.speed=Math.max(0,car.speed-8*dt)}
+  if(!moved)car.aiBlockedFor=(car.aiBlockedFor||0)+dt;
   else car.aiBlockedFor=Math.max(0,(car.aiBlockedFor||0)-dt*.8);
+  // A car waiting behind a wreck or a blocked junction tries the other side of its lane.
+  if(car.aiBlockedFor>1.15||car.aiQueueTime>1.35)beginTrafficLaneChange(car);
   car.angularVelocity=THREE.MathUtils.clamp(car.angularVelocity||0,-.35,.35);
   if(Math.abs(car.angularVelocity)>.001){car.yaw+=car.angularVelocity*dt;car.angularVelocity*=Math.exp(-dt*2.8);car.group.rotation.y=car.yaw}
   if(car.axis==='x'&&((car.dir>0&&car.x>WORLD.w/2-7)||(car.dir<0&&car.x<-WORLD.w/2+7))||
      car.axis==='z'&&((car.dir>0&&car.z>WORLD.d/2-7)||(car.dir<0&&car.z<-WORLD.d/2+7))){
    car.x=car.axis==='x'?(car.dir>0?-WORLD.w/2+7:WORLD.w/2-7):car.x;
    car.z=car.axis==='z'?(car.dir>0?-WORLD.d/2+7:WORLD.d/2-7):car.z;
-   car.speed=car.cruiseSpeed*.55;car.aiBlockedFor=0;car.group.position.set(car.x,.13,car.z);
+   car.speed=car.cruiseSpeed*.55;car.aiBlockedFor=0;car.aiQueueTime=0;car.aiAvoidOffset=0;car.aiAvoidTimer=0;car.group.position.set(car.x,.13,car.z);
   }
  }
 }
