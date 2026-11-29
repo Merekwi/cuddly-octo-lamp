@@ -204,14 +204,14 @@ function setTargetMarker(){if(targetMarker){scene.remove(targetMarker);const i=m
 function addFaceFeatures(parent,headY,skin){
  const eyeWhite=material(0xf2eee4),iris=material(0x5d4938),pupil=material(0x171b1c),brow=material(0x302722),lip=material(0x8b5550);
  for(const side of [-1,1]){
-  sphere(.034,eyeWhite,side*.09,headY+.005,-.222,parent);
-  sphere(.019,iris,side*.09,headY+.005,-.252,parent);
-  sphere(.009,pupil,side*.09,headY+.005,-.268,parent);
-  box(.085,.022,.028,brow,side*.09,headY+.073,-.222,parent);
+  sphere(.034,eyeWhite,side*.09,headY+.005,-.277,parent);
+  sphere(.019,iris,side*.09,headY+.005,-.307,parent);
+  sphere(.009,pupil,side*.09,headY+.005,-.323,parent);
+  box(.085,.022,.028,brow,side*.09,headY+.073,-.277,parent);
   sphere(.064,skin,side*.235,headY-.005,0,parent);
  }
- sphere(.036,skin,0,headY-.035,-.267,parent);
- box(.085,.018,.025,lip,0,headY-.125,-.24,parent);
+ sphere(.036,skin,0,headY-.035,-.307,parent);
+ box(.085,.018,.025,lip,0,headY-.125,-.30,parent);
 }
 function createPerson(x,z,type){
  const g=new THREE.Group();g.position.set(x,.14,z);scene.add(g);
@@ -290,7 +290,7 @@ function beginCarEntry(car){
  toast(car.personal?'Ты подходишь к своему автомобилю':'Ты пытаешься угнать автомобиль');
 }
 function beginCarExit(){
- const car=player.inCar;if(!car)return;
+ const car=player.inCar;if(!car)return;if(Math.abs(car.speed)>2.2){toast('Сначала останови автомобиль');return}
  const candidates=[-1,1].map(side=>({side,pos:getDoorWorldPosition(car,side,2.22)})).filter(o=>!playerBlocked(o.pos.x,o.pos.z));
  if(!candidates.length){toast('Рядом с автомобилем нет места для выхода');return}
  candidates.sort((a,b)=>Math.hypot(player.pos.x-a.pos.x,player.pos.z-a.pos.z)-Math.hypot(player.pos.x-b.pos.x,player.pos.z-b.pos.z));
@@ -444,7 +444,7 @@ function updateGame(dt,now){
   if(playerVelocity.lengthSq()>.08){const desiredYaw=Math.atan2(playerVelocity.x,-playerVelocity.z);player.yaw+=angleDelta(player.yaw,desiredYaw)*(1-Math.exp(-dt*13))}
  }
  playerGroup.position.set(player.pos.x,.14,player.pos.z);playerGroup.rotation.y=player.yaw;playerGroup.visible=!player.inCar;
- const walkSpeed=playerVelocity.length(),gait=!player.inCar?Math.sin(now*(keys.shift?.014:.011))*Math.min(.46,walkSpeed*.085):0;
+ const walkSpeed=carjackState?4.1:playerVelocity.length(),gait=!player.inCar?Math.sin(now*(keys.shift?.014:.011))*Math.min(.46,walkSpeed*.085):0;
  playerLimbs.legs[0].rotation.x=gait;playerLimbs.legs[1].rotation.x=-gait;playerLimbs.arms[0].rotation.x=-gait*.65;playerLimbs.arms[1].rotation.x=gait*.65;
  updateThirdPersonCamera(dt);updateMarkers(now);updatePrompt();if(now%350<dt*1000)updateHUD();
  if(player.health<=0){player.health=35;player.money=Math.max(0,player.money-500);player.pos.set(START_POS.x,0,START_POS.z);playerVelocity.set(0,0,0);if(player.inCar){player.inCar.player=false;player.inCar=null}toast('Ты очнулся в клинике. Списано 500 ₽');updateHUD();syncSave();save(true)}
