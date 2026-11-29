@@ -249,11 +249,11 @@ const gunGroup=new THREE.Group();gunGroup.position.set(.56,1.45,-.18);playerGrou
 function refreshGun(){gunGroup.clear();const type=player.equipped;$('crosshair').style.display=type==='unarmed'?'none':'block';if(type==='unarmed'){gunGroup.visible=false;return}gunGroup.visible=true;box(type==='shotgun'?.22:.16,.16,type==='shotgun'?1.0:.62,material(type==='shotgun'?0x5a4636:0x22292c),0,0,-.25,gunGroup);box(.14,.25,.22,material(0x363b3d),0,-.18,-.04,gunGroup);box(.05,.06,.24,material(0x888d89),0,.09,-.61,gunGroup)}
 refreshGun();
 const playerVelocity=new THREE.Vector3();
-let cameraYaw=player.yaw,cameraPitch=.19,cameraDistance=7.0,cameraCurrentDistance=7.0,pointerLocked=false,carjackState=null,carExitState=null;
+let cameraYaw=player.yaw,cameraPitch=.19,cameraDistance=7.0,cameraCurrentDistance=7.0,pointerLocked=false,carjackState=null,carExitState=null,lastMouseLookTime=0;
 const cameraFocus=new THREE.Vector3(),cameraGoal=new THREE.Vector3(),cameraDirection=new THREE.Vector3(),cameraRight=new THREE.Vector3(),cameraOffset=new THREE.Vector3();
 const cameraUp=new THREE.Vector3(0,1,0);
 function angleDelta(from,to){return Math.atan2(Math.sin(to-from),Math.cos(to-from))}
-function setDoorOpen(car,side,amount){const door=car&&car.doors?(side<0?car.doors[0]:car.doors[1]):null;if(door)door.rotation.y=-side*.92*THREE.MathUtils.clamp(amount,0,1)}
+function setDoorOpen(car,side,amount){const door=car&&car.doors?(side<0?car.doors[0]:car.doors[1]):null;if(door)door.rotation.y=side*.92*THREE.MathUtils.clamp(amount,0,1)}
 function getDoorWorldPosition(car,side,distance){const offset=new THREE.Vector3(side*(distance||2.18),0,.05).applyAxisAngle(cameraUp,car.yaw);return new THREE.Vector3(car.x,0,car.z).add(offset)}
 function updateThirdPersonCamera(dt){
  const inVehicle=!!player.inCar,dist=inVehicle?8.1:6.8;
@@ -281,7 +281,7 @@ function requestGamePointerLock(){
 canvas.addEventListener('click',requestGamePointerLock);
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('pointerlockchange',()=>{pointerLocked=document.pointerLockElement===canvas;if(!pointerLocked&&started&&!paused&&!cinematic&&!shopOpen&&!phoneOpen)toast('Курсор свободен · кликни по игре, чтобы вернуть управление')});
-document.addEventListener('mousemove',e=>{if(!pointerLocked||paused||cinematic||shopOpen||phoneOpen)return;cameraYaw-=e.movementX*.00235;cameraPitch=THREE.MathUtils.clamp(cameraPitch+e.movementY*.00165,-.16,.72)});
+document.addEventListener('mousemove',e=>{if(!pointerLocked||paused||cinematic||shopOpen||phoneOpen)return;cameraYaw-=e.movementX*.00235;cameraPitch=THREE.MathUtils.clamp(cameraPitch+e.movementY*.00165,-.16,.72);lastMouseLookTime=performance.now()});
 function beginCarEntry(car){
  const candidates=[-1,1].map(side=>({side,pos:getDoorWorldPosition(car,side,2.18)})).filter(o=>!playerBlocked(o.pos.x,o.pos.z));
  if(!candidates.length){toast('К двери автомобиля не подобраться');return}
@@ -322,9 +322,10 @@ function createCar(x,z,yaw,color,opts){
  add('body',0,.78,0,2.12,.62,4.35);
  add('body',0,1.08,-1.54,2.02,.30,1.18);add('body',0,1.04,1.55,1.98,.27,.92);
  add('body',0,1.76,-.05,1.68,.22,2.3);add('body',0,1.9,-.05,1.58,.08,2.2);
- add('body',-.82,1.49,-.08,.08,.68,2.05);add('body',.82,1.49,-.08,.08,.68,2.05);
  for(const sx of [-1,1]){
-  add('glass',sx*.866,1.52,-.59,.055,.48,.78);add('glass',sx*.866,1.52,.39,.055,.48,.78);
+  // Rear quarter of each side stays fixed; the front door is a separate hinged mesh.
+  add('body',sx*.82,1.1,.63,.075,.78,1.05);
+  add('glass',sx*.866,1.66,.63,.052,.39,.88);
   add('body',sx*.87,1.52,-1.02,.07,.52,.055);add('body',sx*.87,1.52,.34,.07,.52,.055);
   add('body',sx*.9,1.34,-.12,.08,.23,.1);
   add('body',sx*1.02,1.48,-1.05,.23,.12,.22);add('body',sx*1.02,1.48,1.02,.23,.12,.22);
@@ -349,11 +350,11 @@ function createCar(x,z,yaw,color,opts){
  }
  wheelBatch(.43,.32,rubber,1.03);wheelBatch(.235,.34,chrome,1.205);wheelBatch(.09,.36,paintDark,1.225);
  function makeDoor(side){
-  const door=new THREE.Group();door.position.set(side*.84,0,.24);g.add(door);
-  box(.075,.78,1.24,body,0,1.1,-.67,door);
-  box(.052,.39,1.04,glass,side*.012,1.66,-.67,door);
-  box(.09,.045,.22,chrome,side*.045,1.34,-1.12,door);
-  box(.06,.055,.2,chrome,side*.04,1.36,-.2,door);
+  const door=new THREE.Group();door.position.set(side*.84,0,-1.03);g.add(door);
+  box(.075,.78,1.08,body,0,1.1,.54,door);
+  box(.052,.39,.9,glass,side*.012,1.66,.54,door);
+  box(.09,.045,.22,chrome,side*.045,1.34,.95,door);
+  box(.06,.055,.2,chrome,side*.04,1.36,.12,door);
   return door;
  }
  const doors=[makeDoor(-1),makeDoor(1)];
@@ -433,7 +434,7 @@ function updateGame(dt,now){
   else if(throttle)c.speed=THREE.MathUtils.clamp(c.speed+Math.sign(throttle)*accel*dt,-13,keys.shift?29:22);
   else c.speed*=Math.exp(-dt*1.7);
   const steering=Math.min(1,Math.abs(c.speed)/3.2),yaw=c.yaw+steer*dt*(c.speed>=0?1:-1)*1.72*steering,forward=new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw));
-  moveCar(c,forward.x*c.speed*dt,forward.z*c.speed*dt,yaw);player.pos.set(c.x,0,c.z);player.yaw=c.yaw;player.fuel=Math.max(0,player.fuel-Math.abs(c.speed)*dt*.012);
+  moveCar(c,forward.x*c.speed*dt,forward.z*c.speed*dt,yaw);player.pos.set(c.x,0,c.z);player.yaw=c.yaw;if(performance.now()-lastMouseLookTime>1100)cameraYaw+=angleDelta(cameraYaw,c.yaw)*(1-Math.exp(-dt*1.7));player.fuel=Math.max(0,player.fuel-Math.abs(c.speed)*dt*.012);
  }else if(!carAction&&!player.inCar){
   const forwardInput=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),strafeInput=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
   const forward=new THREE.Vector3(Math.sin(cameraYaw),0,-Math.cos(cameraYaw)),right=new THREE.Vector3(Math.cos(cameraYaw),0,Math.sin(cameraYaw));
