@@ -184,7 +184,11 @@ function cityBump(kind,rx,ry){
 const roadBump=cityBump('asphalt',2,8),pavingBump=cityBump('paving',2,2),facadeBump=cityBump('facade',2,3);
 const mats={grass:new THREE.MeshStandardMaterial({map:cityTexture('grass',3,3),roughness:1}),grass2:new THREE.MeshStandardMaterial({color:0x9eac87,map:cityTexture('grass',2,2),roughness:1}),road:new THREE.MeshStandardMaterial({map:cityTexture('asphalt',2,8),bumpMap:roadBump,bumpScale:.075,color:0xffffff,roughness:.96}),side:new THREE.MeshStandardMaterial({color:0xc0bdb1,roughness:.92}),paving:new THREE.MeshStandardMaterial({map:cityTexture('paving',2,2),bumpMap:pavingBump,bumpScale:.12,color:0xffffff,roughness:.94}),curb:new THREE.MeshStandardMaterial({color:0x777c78,roughness:.95}),line:new THREE.MeshStandardMaterial({color:0xe2deca,roughness:.8}),window:new THREE.MeshStandardMaterial({color:0x6f8990,metalness:.22,roughness:.28}),darkWindow:new THREE.MeshStandardMaterial({color:0x1d3035,metalness:.25,roughness:.3}),white:new THREE.MeshStandardMaterial({color:0xe9e5d7,roughness:.7}),lime:new THREE.MeshStandardMaterial({color:0xc8f05a,emissive:0x243b06,roughness:.5}),orange:new THREE.MeshStandardMaterial({color:0xffbd59,emissive:0x402006}),red:new THREE.MeshStandardMaterial({color:0xbb473b})};
 ;
-const WORLD={w:380,d:320,gridX:[-180,-120,-60,0,60,120,180],gridZ:[-150,-100,-50,0,50,100,150],road:13};
+const MOSCOW_OUTER_GRID=[];for(let v=-5000;v<=5000;v+=500)if(Math.abs(v)>1000)MOSCOW_OUTER_GRID.push(v);
+const MOSCOW_CORE_GRID=[-1000,-800,-600,-400,-200,-180,-120,-60,0,60,120,180,200,400,600,800,1000];
+const MOSCOW_GRID=[...new Set([...MOSCOW_OUTER_GRID,...MOSCOW_CORE_GRID])].sort((a,b)=>a-b);
+const WORLD={w:10400,d:10400,gridX:MOSCOW_GRID,gridZ:MOSCOW_GRID,road:16};
+const MOSCOW_CORE_START=WORLD.gridX.indexOf(-180);
 const solids=[],cars=[],pedestrians=[],markers=[],bullets=[];
 const keys={};const policeBackupUnits=[],policeHelicopters=[],policeRoadblocks=[];let nextRoadblockAt=0;let started=false,paused=false,gameTime=8.5,lastFrame=0,toastTimer=0,cinematic=null,shopOpen=false,phoneOpen=false,mapOpen=false,police=null,policeOfficer=null,policeIntel=null,policeDialogOpen=false,missionGuardsSpawned=false,policePursuitTime=0,policeBackupTravel=0,policeNextBackupAt=0,policeLastPlayerPos=null,policeBroadcastTimer=0,playerStunnedUntil=0,playerStunStartedAt=0,policeArresting=false,arrestStruggle=null,dialogueReadSpeed=Number(localStorage.getItem('gtaDialogueReadSpeed')||1.35);
 const saveKey='gtaMoscowStory3D_v1';
@@ -264,21 +268,45 @@ function createBuilding(x,z,w,d,h,mi,label){
 }
 function createTree(x,z,scale){const s=scale||1,wood=material(0x5d4937),leafA=material(0x456947),leafB=material(0x658455);cylinder(.22*s,.32*s,2.5*s,wood,x,1.2*s,z,scene,10);sphere(1.45*s,leafA,x,2.9*s,z);sphere(1.05*s,leafB,x-.62*s,3.35*s,z+.18*s);sphere(1*s,leafA,x+.64*s,3.25*s,z-.12*s);sphere(.78*s,leafB,x+.05*s,4*s,z+.1*s);addSolid(x,z,.95*s,.95*s,4.8*s)}
 
-const MOSCOW_RIVER_PATH=[{x:-190,z:78},{x:-130,z:73},{x:-70,z:68},{x:-10,z:66},{x:50,z:68},{x:110,z:73},{x:190,z:80}];
-const MOSCOW_LANDMARK_CELLS={
- '5,1':'moscowCity','0,0':'vdnh','5,2':'arbat','2,2':'patriarchs','3,3':'kremlin','2,3':'zaryadye',
- '2,5':'gorky','1,5':'luzhniki','0,5':'msu',
- '0,1':'precinct_krasnoselsky','3,1':'precinct_tverskoy','4,2':'precinct_presnensky',
- '0,3':'precinct_basman','1,4':'precinct_dorogomilovo','4,0':'precinct_ostankino','5,4':'precinct_tagansky'
-};
+const MOSCOW_RIVER_PATH=[
+ {x:-5200,z:650},{x:-4400,z:500},{x:-3600,z:400},{x:-2800,z:500},{x:-2100,z:620},{x:-1450,z:450},
+ {x:-850,z:270},{x:-300,z:210},{x:300,z:220},{x:950,z:330},{x:1650,z:470},{x:2500,z:430},{x:3400,z:280},{x:4300,z:180},{x:5200,z:320}
+];
+const MOSCOW_YAUZA_PATH=[
+ {x:3200,z:-5000},{x:2850,z:-4200},{x:2500,z:-3400},{x:2100,z:-2700},{x:1750,z:-2050},
+ {x:1400,z:-1400},{x:1100,z:-800},{x:850,z:-250},{x:700,z:250}
+];
+const MOSCOW_LANDMARK_CELLS={};
+const MOSCOW_CELL_FEATURES=[
+ {kind:'moscowCity',x:-1250,z:-300,name:'МОСКВА-СИТИ'},
+ {kind:'arbat',x:-300,z:-300,name:'АРБАТ'},
+ {kind:'patriarchs',x:-500,z:-500,name:'ПАТРИАРШИЕ ПРУДЫ'},
+ {kind:'kremlin',x:30,z:30,name:'КРЕМЛЬ'},
+ {kind:'zaryadye',x:300,z:30,name:'ЗАРЯДЬЕ'},
+ {kind:'vdnh',x:1250,z:-1250,name:'ВДНХ'},
+ {kind:'gorky',x:150,z:700,name:'ПАРК ГОРЬКОГО'},
+ {kind:'luzhniki',x:-500,z:900,name:'ЛУЖНИКИ'},
+ {kind:'msu',x:-1250,z:1250,name:'МГУ · ВОРОБЬЁВЫ ГОРЫ'},
+ {kind:'ostankino',x:1750,z:-2250,name:'ОСТАНКИНСКАЯ БАШНЯ'},
+ {kind:'sokolniki',x:2250,z:-1750,name:'СОКОЛЬНИКИ'},
+ {kind:'izmailovo',x:2750,z:-1250,name:'ИЗМАЙЛОВСКИЙ ПАРК'},
+ {kind:'kolomenskoye',x:1750,z:2250,name:'КОЛОМЕНСКОЕ'},
+ {kind:'tsaritsyno',x:2750,z:3250,name:'ЦАРИЦЫНО'},
+ {kind:'strogino',x:-3250,z:-1250,name:'СТРОГИНО'},
+ {kind:'krylatskoye',x:-2750,z:1250,name:'КРЫЛАТСКОЕ'}
+];
 const POLICE_DISTRICTS=[
- {id:'Красносельский',label:'КРАСНОСЕЛЬСКИЙ ОВД',x:-150,z:-75},
- {id:'Тверской',label:'ТВЕРСКОЙ ОВД',x:30,z:-75},
- {id:'Пресненский',label:'ПРЕСНЕНСКИЙ ОВД',x:150,z:-25},
- {id:'Басманный',label:'БАСМАННЫЙ ОВД',x:-150,z:25},
- {id:'Дорогомилово',label:'ДОРОГОМИЛОВО ОВД',x:-90,z:75},
- {id:'Останкинский',label:'ОСТАНКИНСКИЙ ОВД',x:90,z:-125},
- {id:'Таганский',label:'ТАГАНСКИЙ ОВД',x:150,z:75}
+ {id:'Пресненский',label:'ПРЕСНЕНСКИЙ ОВД',x:-900,z:-300},
+ {id:'Тверской',label:'ТВЕРСКОЙ ОВД',x:-150,z:-500},
+ {id:'Красносельский',label:'КРАСНОСЕЛЬСКИЙ ОВД',x:500,z:-900},
+ {id:'Басманный',label:'БАСМАННЫЙ ОВД',x:700,z:-300},
+ {id:'Дорогомилово',label:'ДОРОГОМИЛОВО ОВД',x:-900,z:300},
+ {id:'Хамовники',label:'ХАМОВНИКИ ОВД',x:-150,z:900},
+ {id:'Таганский',label:'ТАГАНСКИЙ ОВД',x:700,z:300},
+ {id:'Останкинский',label:'ОСТАНКИНСКИЙ ОВД',x:1250,z:-1750},
+ {id:'Измайловский',label:'ИЗМАЙЛОВСКИЙ ОВД',x:2250,z:-1250},
+ {id:'Чертановский',label:'ЧЕРТАНОВСКИЙ ОВД',x:1250,z:2750},
+ {id:'Строгинский',label:'СТРОГИНСКИЙ ОВД',x:-3250,z:-1250}
 ];
 function getPoliceDistrict(pos){let best=POLICE_DISTRICTS[0],distance=Infinity;for(const d of POLICE_DISTRICTS){const v=Math.hypot(pos.x-d.x,pos.z-d.z);if(v<distance){distance=v;best=d}}return best}
 function makePoliceStation(cx,cz,district){
