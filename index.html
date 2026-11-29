@@ -79,7 +79,7 @@
  <div class="move-stick" id="moveStick" aria-label="Виртуальный джойстик"><div class="stick-ring"></div><div class="stick-knob" id="stickKnob"></div></div>
  <div class="touch-actions"><button class="touch" data-key="shift">БЕГ</button><button class="touch" id="touchInteract">ДЕЙСТВИЕ</button><button class="touch fire" id="touchFire">ОГОНЬ</button></div>
 </div>
-<div class="start-screen" id="startScreen"><div class="start-card"><div class="kicker">НЕОФИЦИАЛЬНЫЙ ФАН-ПРОЕКТ · 3D БРАУЗЕРНАЯ ИГРА</div><div class="title">GTA<br><span>MOSCOW</span><br>STORY</div><p class="start-copy" id="startCopy">Москва не обещает лёгкой жизни. Начни с малого: найди знакомого, устройся на первую работу и попробуй закрепиться в большом городе.</p><div class="start-row"><button class="primary" id="startButton">НАЧАТЬ ИСТОРИЮ ↗</button></div><div class="start-notes"><div><b>КОМПЬЮТЕР</b><br>WASD — движение · Shift — бег<br>Мышь — обзор · колёсико — отдалить/приблизить<br>E — действие / выйти из машины · R — сервис на АЗС или СТО<br>ЛКМ — огонь · P — телефон · Пробел — ручной тормоз · Esc — пауза</div><div><b>ТЕЛЕФОН</b><br>Левый джойстик — ходьба и бег<br>Свайп справа — обзор камеры<br>ДЕЙСТВИЕ — взаимодействие · ОГОНЬ — стрельба</div></div></div></div>
+<div class="start-screen" id="startScreen"><div class="start-card"><div class="kicker">НЕОФИЦИАЛЬНЫЙ ФАН-ПРОЕКТ · 3D БРАУЗЕРНАЯ ИГРА</div><div class="title">GTA<br><span>MOSCOW</span><br>STORY</div><p class="start-copy" id="startCopy">Москва не обещает лёгкой жизни. Начни с малого: найди знакомого, устройся на первую работу и попробуй закрепиться в большом городе.</p><div class="start-row"><button class="primary" id="startButton">НАЧАТЬ ИСТОРИЮ ↗</button></div><div class="start-notes"><div><b>КОМПЬЮТЕР</b><br>WASD — движение · Shift — бег<br>Мышь — обзор · колёсико — отдалить/приблизить<br>E — действие / выйти из машины · R — сервис на АЗС или СТО<br>Карта — навигатор · нажми на улицу для маршрута<br>ЛКМ — огонь · P — телефон · Пробел — ручной тормоз · Esc — пауза</div><div><b>ТЕЛЕФОН</b><br>Левый джойстик — ходьба и бег<br>Свайп справа — обзор камеры<br>ДЕЙСТВИЕ — взаимодействие · ОГОНЬ — стрельба</div></div></div></div>
 <div class="pause-screen" id="pauseScreen"><div class="pause-card"><div class="eyebrow">ПАУЗА</div><h2>Москва подождёт</h2><p>Прогресс сохранён в этом браузере.</p><button class="primary" id="resumeButton">ПРОДОЛЖИТЬ</button><button class="primary secondary" id="pauseSave">СОХРАНИТЬ ИГРУ</button></div></div>
 <div class="modal-screen" id="weaponShop"><div class="modal-card"><div class="eyebrow">ОРУЖЕЙНЫЙ МАГАЗИН · ЛЕГАЛЬНАЯ ПОКУПКА В ИГРЕ</div><h2>Арсенал</h2><p class="modal-copy">Выбирай снаряжение за игровые рубли. Купленное оружие останется у персонажа после выхода из игры.</p><div class="shop-grid">
  <div class="shop-item"><strong>Пистолет ПМ</strong><small>Компактный. Урон 34 · магазин 12 патронов.</small><button data-buy="pistol">Купить · 900 ₽</button></div>
@@ -484,7 +484,7 @@ function createCar(x,z,yaw,color,opts){
   return door;
  }
  const doors=[makeDoor(-1),makeDoor(1)];
- const car={group:g,x,z,yaw,speed:opts.speed||0,axis:opts.axis||'parked',dir:opts.dir||1,color,player:false,personal:!!opts.personal,police:!!opts.police,halfW:1.38,halfL:2.34,health:opts.personal?THREE.MathUtils.clamp(Number(saved.carHealth)||100,0,100):100,alive:true,doors,cruiseSpeed:opts.speed||0,laneX:x,laneZ:z,steer:0,aiBlockedFor:0,impactCooldown:0,impactFlash:0,angularVelocity:0};cars.push(car);return car;
+ const car={group:g,x,z,yaw,speed:opts.speed||0,axis:opts.axis||'parked',dir:opts.dir||1,color,player:false,personal:!!opts.personal,police:!!opts.police,halfW:1.38,halfL:2.34,health:opts.personal?(Number.isFinite(Number(saved.carHealth))?THREE.MathUtils.clamp(Number(saved.carHealth),0,100):100):100,alive:true,doors,cruiseSpeed:opts.speed||0,laneX:x,laneZ:z,steer:0,aiBlockedFor:0,impactCooldown:0,impactFlash:0,angularVelocity:0};cars.push(car);return car;
 }
 
 for(let i=0;i<5;i++){createCar(-100+i*45,-100,Math.PI/2,['#b7bcb8','#8e4038','#354a5c','#b9a15f','#526b5a'][i],{axis:'x',speed:5+Math.random()*3,dir:1});createCar(-100+i*45,0,-Math.PI/2,['#c3c4bd','#455d68','#a04a3f','#8c958d','#d0b779'][i],{axis:'x',speed:4+Math.random()*4,dir:-1})}
@@ -857,8 +857,8 @@ function refreshNavigation(force=false){
  }
 }
 function setNavigationDestination(x,z){
- const target={x:THREE.MathUtils.clamp(x,-WORLD.w/2+2,WORLD.w/2-2),z:THREE.MathUtils.clamp(z,-WORLD.d/2+2,WORLD.d/2-2)};
- navigation.manualTarget=target;refreshNavigation(true);updateNavigationUI();toast('Маршрут построен · '+Math.round(navigation.distance)+' м');
+ const clicked={x:THREE.MathUtils.clamp(x,-WORLD.w/2+2,WORLD.w/2-2),z:THREE.MathUtils.clamp(z,-WORLD.d/2+2,WORLD.d/2-2)},target=nearestRoadProjection(clicked);
+ navigation.manualTarget={x:target.x,z:target.z};refreshNavigation(true);updateNavigationUI();toast('Маршрут построен · '+Math.round(navigation.distance)+' м');
 }
 function clearNavigationDestination(){
  navigation.manualTarget=null;refreshNavigation(true);updateNavigationUI();toast(getActiveMissionStep()?.pos?'Возвращён маршрут к цели задания':'Точка назначения сброшена');
@@ -901,10 +901,11 @@ function drawMap(ctx,width,height){
  ctx.save();ctx.translate(px,pz);ctx.rotate(-angle);ctx.fillStyle='#c8f05a';ctx.beginPath();ctx.moveTo(0,-Math.max(6,width/75));ctx.lineTo(Math.max(4,width/150),Math.max(4,width/140));ctx.lineTo(-Math.max(4,width/150),Math.max(4,width/140));ctx.closePath();ctx.fill();ctx.restore();
  ctx.strokeStyle='#fff8';ctx.lineWidth=1;ctx.strokeRect(.5,.5,width-1,height-1);
 }
+let nextNavigationUIAt=0;
 function updateMini(){
  drawMap(mctx,220,220);
- const full=$('worldMap'),ctx=full.getContext('2d');drawMap(ctx,full.width,full.height);
- updateNavigationUI();
+ if(mapOpen){const full=$('worldMap'),ctx=full.getContext('2d');drawMap(ctx,full.width,full.height)}
+ if(performance.now()>nextNavigationUIAt){updateNavigationUI();nextNavigationUIAt=performance.now()+350}
 }
 mini.addEventListener('click',e=>mapClickToWorld(e,mini));
 $('worldMap').addEventListener('click',e=>mapClickToWorld(e,$('worldMap')));
