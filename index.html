@@ -156,7 +156,6 @@ function interact(){
   const service=businesses.find(b=>near(c,b,90));
   if(service&&service.kind==='gas'){const cost=350;if(player.money>=cost&&player.fuel<99){player.money-=cost;player.fuel=100;showToast('Полный бак · −350 ₽');updateHUD();save(true);return}}
   if(service&&service.kind==='garage'){if(player.money>=650){player.money-=650;player.health=100;showToast('Автомобиль отремонтирован · −650 ₽');updateHUD();save(true);return}}
-  if(player.fuel<=0){showToast('Бензин закончился. Найди эвакуатор или выйди из машины.');return}
   player.x=c.x+Math.cos(c.angle+Math.PI/2)*45;player.y=c.y+Math.sin(c.angle+Math.PI/2)*45;c.player=false;c.speed=0;player.inCar=null;showToast('Вы вышли из автомобиля');save(true);return
  }
  const service=businesses.find(b=>near(player,b,72));
@@ -167,7 +166,7 @@ function interact(){
   if(service.kind==='garage'){if(player.ownedCar){showToast('Личный автомобиль можно вызвать из телефона');return}showToast('Автобаза. Открой телефон и купи личный автомобиль');togglePhone(true);return}
  }
  let nearest=null,nd=66;for(const c of cars){if(c.chasing)continue;const d=Math.hypot(player.x-c.x,player.y-c.y);if(d<nd){nearest=c;nd=d}}
- if(nearest){player.inCar=nearest;nearest.player=true;nearest.speed=0;player.wanted=Math.max(player.wanted,1);player.wantedUntil=performance.now()+45000;showToast('Автомобиль открыт. Полиция уже получила ориентировку!');updateHUD();save(true);return}
+ if(nearest){player.inCar=nearest;nearest.player=true;nearest.speed=0;if(!nearest.personal){player.wanted=Math.max(player.wanted,1);player.wantedUntil=performance.now()+45000;showToast('Чужая машина угнана. Полиция получила ориентировку!')}else{showToast('Личный автомобиль запущен')}updateHUD();save(true);return}
  if(player.mission===null&&near(player,missionBoard,95)){if(player.done>=missions.length){showToast('Все сюжетные поручения выполнены. Свободный режим открыт.');return}player.mission=player.done;player.stage=0;showToast(currentMission().contact+': '+currentMission().name);$('mission-desc').textContent=currentMission().brief;updateHUD();save(true);return}
  if(player.mission!==null&&near(player,activeTarget(),72)){if(player.stage===0){player.stage=1;showToast('Груз получен. Следуй к точке доставки.')}else{const reward=currentMission().reward;player.money+=reward;player.done++;player.mission=null;player.stage=0;player.health=Math.min(100,player.health+8);showToast('Заказ выполнен! +'+reward.toLocaleString('ru-RU')+' ₽')}updateHUD();save(true);return}
  const npc=pedestrians.find(p=>near(player,p,27));if(npc){const lines=['На дорогах сегодня полный бардак.','Говорят, на востоке ищут курьера.','Слышал, у автобазы можно купить машину.','В центре опять пробки. Обычный день.'];showToast(lines[Math.floor(Math.random()*lines.length)]);return}
