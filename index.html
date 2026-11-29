@@ -240,6 +240,7 @@ function createSign(text,x,z,color){const group=new THREE.Group();group.position
 function addSolid(x,z,w,d,height){const top=height||26,bounds=new THREE.Box3(new THREE.Vector3(x-w/2,0,z-d/2),new THREE.Vector3(x+w/2,top,z+d/2));solids.push({x,z,hx:w/2,hz:d/2,yaw:0,bounds})}
 const facadeTexture=cityTexture('facade',2,3);
 const buildingMats=[0xd2c7b5,0xb6c0bd,0xc8b7a6,0xaeb9b6,0xc3c6bd,0x9eaaa9,0xc9c0ae,0xb2a59a].map(c=>new THREE.MeshStandardMaterial({color:c,map:facadeTexture,bumpMap:facadeBump,bumpScale:.075,roughness:.88}));
+const citySharedMaterials=new Set([...Object.values(mats),...buildingMats]);
 function createBuilding(x,z,w,d,h,mi,label){
  const group=new THREE.Group();group.position.set(x,0,z);scene.add(group);
  const wall=buildingMats[mi%buildingMats.length],trim=material(mi%3===0?0x777f7c:0x8c8c82),metal=material(0x343f40),roof=material(0x555e5d);
@@ -720,7 +721,13 @@ function disposeCitySector(sector){
   store.group=null;store.interiorGroup=null;store.staff=null;store.inside=false;
   for(let i=storeDoorAnimations.length-1;i>=0;i--)if(storeDoorAnimations[i].store===store)storeDoorAnimations.splice(i,1);
  }
- const geometries=new Set();sector.group.traverse(o=>{if(o.geometry)geometries.add(o.geometry)});geometries.forEach(g=>g.dispose());sector.group.clear();
+ const geometries=new Set(),ownedMaterials=new Set(),textures=new Set();
+ sector.group.traverse(o=>{
+  if(o.geometry)geometries.add(o.geometry);
+  const list=Array.isArray(o.material)?o.material:(o.material?[o.material]:[]);
+  for(const mat of list)if(mat&&!citySharedMaterials.has(mat)){ownedMaterials.add(mat);if(mat.map)textures.add(mat.map)}
+ });
+ geometries.forEach(g=>g.dispose());textures.forEach(t=>t.dispose());ownedMaterials.forEach(m=>m.dispose());sector.group.clear();
  citySectorCache.delete(sector.key);
 }
 function updateCityStreaming(force=false){
@@ -730,7 +737,7 @@ function updateCityStreaming(force=false){
  for(let ix=0;ix<WORLD.gridX.length-1;ix++)for(let iz=0;iz<WORLD.gridZ.length-1;iz++){
   const c=cityCellCenter(ix,iz),dx=c.x-player.pos.x,dz=c.z-player.pos.z,dist=Math.hypot(dx,dz),dot=dist<1?1:(dx*fx+dz*fz)/dist;
   const behind=dot<-.45&&dist>260;
-  let level=null;if(dist<540&&!behind)level='near';else if(dist<1780&&!behind&&dot>-.72)level='far';
+  let level=null;if(dist<260&&!behind)level='near';else if(dist<1420&&!behind&&dot>-.72)level='far';
   const key=cityCellKey(ix,iz),sector=citySectorCache.get(key);
   if(level)wanted.set(key,level);
   if(sector&&(!level||sector.level!==level)){
@@ -740,7 +747,7 @@ function updateCityStreaming(force=false){
   if(level&&(!citySectorCache.has(key)||citySectorCache.get(key).level!==level))queue.push({ix,iz,level,dist});
  }
  queue.sort((a,b)=>a.dist-b.dist);citySectorQueue.length=0;citySectorQueue.push(...queue);
- const allowance=force?10:2;
+ const allowance=force?8:1;
  for(let i=0;i<Math.min(allowance,citySectorQueue.length);i++){
   const item=citySectorQueue[i];if(!citySectorCache.has(cityCellKey(item.ix,item.iz)))buildCitySector(item.ix,item.iz,item.level);
  }
