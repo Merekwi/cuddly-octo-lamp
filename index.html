@@ -81,15 +81,14 @@ function makeSkyDome(){
  dome.renderOrder=-10;dome.frustumCulled=false;scene.add(dome);return dome;
 }
 const skyDome=makeSkyDome();
+const dayFogColor=new THREE.Color(0x9aaeb5),nightFogColor=new THREE.Color(0x18202b);
 function updateAtmosphere(){
  const angle=((gameTime-6)/12)*Math.PI,daylight=Math.max(.08,Math.sin(angle));
  sun.position.set(Math.cos(angle)*92,Math.max(8,Math.sin(angle)*112),42);
  sun.intensity=.12+daylight*2.25;hemi.intensity=.42+daylight*1.28;
  const night=1-daylight;skyDome.material.color.setRGB(1-night*.72,1-night*.68,1-night*.48);
- const fogColor=new THREE.Color(0x9aaeb5).lerp(new THREE.Color(0x18202b),night*.82);
- scene.fog.color.copy(fogColor);scene.background.copy(fogColor);
+ scene.fog.color.lerpColors(dayFogColor,nightFogColor,night*.82);scene.background.copy(scene.fog.color);
 }
-updateAtmosphere();
 function cityTexture(kind,rx,ry){
  const c=document.createElement('canvas');c.width=512;c.height=512;const q=c.getContext('2d');
  const bases={asphalt:'#333b3d',paving:'#aaa99e',facade:'#b8b3a8',grass:'#526b4b'};q.fillStyle=bases[kind]||'#888';q.fillRect(0,0,512,512);
@@ -357,6 +356,6 @@ $('touchInteract').addEventListener('pointerdown',e=>{e.preventDefault();interac
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight,false)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&started&&!paused&&!cinematic){paused=true;$('pauseScreen').style.display='flex';syncSave();save(true)}});
 setInterval(()=>{if(started&&!paused){syncSave();save(true)}},15000);
-updateHUD();if(player.mission!==null)setTargetMarker();refreshGun();camera.position.set(player.pos.x+17,12,player.pos.z+25);camera.lookAt(player.pos.x,1,player.pos.z);</script>
+updateAtmosphere();updateHUD();if(player.mission!==null)setTargetMarker();refreshGun();camera.position.set(player.pos.x+17,12,player.pos.z+25);camera.lookAt(player.pos.x,1,player.pos.z);</script>
 </body>
 </html>
