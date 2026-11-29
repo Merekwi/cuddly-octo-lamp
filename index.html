@@ -1949,11 +1949,13 @@ function refreshNavigation(force=false){
  const target=activeNavigationTarget();
  if(!target){navigation.route=[];navigation.distance=0;navigation.label='';navigation.key='';navigation.lastStart=null;return}
  const now=performance.now(),key=[target.x.toFixed(1),target.z.toFixed(1),target.label].join('|'),targetChanged=key!==navigation.key;
+ if(!targetChanged&&Math.hypot(player.pos.x-target.x,player.pos.z-target.z)<18){
+  navigation.route=[];navigation.distance=0;navigation.key=key;navigation.lastStart={x:player.pos.x,z:player.pos.z};navigation.lastRepath=now;navigation.label=target.label;return;
+ }
  const routeError=targetChanged?Infinity:advanceNavigationRoute();
  const moved=!navigation.lastStart||Math.hypot(player.pos.x-navigation.lastStart.x,player.pos.z-navigation.lastStart.z)>40;
- const offRoute=routeError>48;
- const timed=moved&&now-navigation.lastRepath>24000;
- if(force||targetChanged||navigation.route.length<2||(offRoute&&moved)||timed){
+ const routeAvailable=navigation.route.length>1,offRoute=routeAvailable&&routeError>48,failedRetry=!routeAvailable&&moved&&now-navigation.lastRepath>8000;
+ if(force||targetChanged||(offRoute&&moved)||failedRetry){
   navigation.route=buildCityRoute(player.pos,target);navigation.distance=0;
   for(let i=1;i<navigation.route.length;i++)navigation.distance+=Math.hypot(navigation.route[i].x-navigation.route[i-1].x,navigation.route[i].z-navigation.route[i-1].z);
   navigation.key=key;navigation.lastStart={x:player.pos.x,z:player.pos.z};navigation.lastRepath=now;navigation.label=target.label;
