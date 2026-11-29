@@ -360,6 +360,7 @@ function createRetailInterior(store,detailsOnly=false){
   store.group=g;store.entry={x:store.x,z:store.z+8.25};store.counter={x:store.x+2.6,z:store.z+2.05};store.inside=false;
   storeDoorAnimations.push({store,leftDoor,rightDoor,open:0});return g;
  }
+ const frame=retailMaterial(0x596967,.8),glass=new THREE.MeshStandardMaterial({color:0x8aaeb0,transparent:true,opacity:.32,roughness:.22,metalness:.1,depthWrite:false});
  if(store.kind==='grocery'||store.kind==='pharmacy'){
   for(const z of [-3.8,-.7,2])for(const x of [-4.15,0,4.15]){
    retailBox(2,.16,.72,frame,x,.85,z,g);retailBox(2,.14,.72,frame,x,1.65,z,g);retailBox(2,.14,.72,frame,x,2.42,z,g);
