@@ -302,8 +302,9 @@ const cityMapPlaces=[
 ];
 
 function makeKiosk(kind,p,color){const g=new THREE.Group();g.position.set(p.x,0,p.z);scene.add(g);box(5.2,2.7,4.4,material(color),0,1.35,0,g);box(5.55,.2,4.7,material(0x293333),0,2.75,0,g);box(5.25,.17,.42,material(0xe0bd72),0,2.15,2.24,g);for(const sx of [-1,1]){box(1.35,1.3,.12,mats.darkWindow,sx*1.55,1.3,2.23,g);box(.1,1.5,.16,material(0xc5c0ae),sx*2.3,1.22,2.25,g)}box(.9,1.65,.14,material(0x283334),0,1.14,2.26,g);createSign(p.label,p.x,p.z+2.55,'#ffcb71');addSolid(p.x,p.z,5.8,5.0,3.2);return g}
-function createRetailInterior(store){
- const g=new THREE.Group();g.position.set(store.x,0,store.z);scene.add(g);
+function createRetailInterior(store,detailsOnly=false){
+ const g=new THREE.Group();
+ if(detailsOnly){g.position.set(0,0,0);store.group.add(g)}else{g.position.set(store.x,0,store.z);scene.add(g)}
  const staticBatches=new Map(),materialCache=new Map();
  const retailMaterial=(color,roughness=.85)=>{const key=String(color)+':'+roughness;if(!materialCache.has(key))materialCache.set(key,new THREE.MeshStandardMaterial({color,roughness}));return materialCache.get(key)};
  const retailBox=(w,h,d,mat,x,y,z,parent)=>{
@@ -319,9 +320,10 @@ function createRetailInterior(store){
   staticBatches.clear();
  };
 
+ if(!detailsOnly){
  const w=15,d=13,wallH=3.55,th=.34,front=d/2;
- const wall=retailMaterial(0xd7d5ca,.92),inside=retailMaterial(0xbbbeb4,.9),frame=retailMaterial(0x596967,.8);
- const floorMat=retailMaterial(store.kind==='restaurant'?0xaaa69a:0xb8b5a7,.96);
+ const wall=retailMaterial(0xd7d5ca,.92),inside=retailMaterial(0x4c5751,.96),frame=retailMaterial(0x596967,.8);
+ const floorMat=retailMaterial(store.kind==='restaurant'?0x5b554c:0x5c625b,.96);
  retailBox(w,.22,d,floorMat,0,.16,0,g);retailBox(w+.34,.25,d+.34,retailMaterial(0x777e79),0,.12,0,g);
  retailBox(.2,.16,d,retailMaterial(0x59625e),-w/2,.18,0,g);retailBox(.2,.16,d,retailMaterial(0x59625e),w/2,.18,0,g);
  retailBox(th,wallH,d,wall,-w/2,wallH/2,0,g);retailBox(th,wallH,d,wall,w/2,wallH/2,0,g);
@@ -337,12 +339,27 @@ function createRetailInterior(store){
  cx.fillStyle='#ffffff';cx.textAlign='center';cx.textBaseline='middle';cx.font='900 '+(store.brand.length>12?'58':'78')+'px Arial';cx.fillText(store.brand,520,91,955);
  const tex=new THREE.CanvasTexture(cv),sign=new THREE.Mesh(new THREE.PlaneGeometry(10.25,.78),new THREE.MeshBasicMaterial({map:tex,toneMapped:false}));
  sign.position.set(0,3.25,front+.435);g.add(sign);
- const glass=new THREE.MeshStandardMaterial({color:0x8aaeb0,transparent:true,opacity:.28,roughness:.16,metalness:.12,depthWrite:false});
+ const glass=new THREE.MeshStandardMaterial({color:0x8aaeb0,transparent:true,opacity:.57,roughness:.28,metalness:.12,depthWrite:false});
  for(const sx of [-1,1]){retailBox(2.45,1.55,.12,glass,sx*5.05,1.85,front+.05,g);retailBox(.12,2,.16,frame,sx*6.32,1.85,front+.08,g)}
  const leftDoor=new THREE.Group(),rightDoor=new THREE.Group();leftDoor.position.set(-.82,0,front+.12);rightDoor.position.set(.82,0,front+.12);g.add(leftDoor,rightDoor);
  for(const panel of [leftDoor,rightDoor]){retailBox(.79,2.28,.1,glass,0,1.25,0,panel);retailBox(.055,2.28,.12,frame,-.37,1.25,.015,panel);retailBox(.055,2.28,.12,frame,.37,1.25,.015,panel);retailBox(.82,.09,.12,retailMaterial(0xffffff),0,2.4,0,panel)}
  const lightMat=new THREE.MeshBasicMaterial({color:0xfff1c8});
  for(const lx of [-4.5,0,4.5]){retailBox(2.6,.08,.22,lightMat,lx,3.12,-1.1,g);sphere(.12,lightMat,lx,3.02,-1.1,g)}
+
+  // Тёмные силуэты полок и стойки видны сквозь тонированное стекло ещё до входа.
+  const shadow=retailMaterial(0x26312e,.98),shadowSoft=retailMaterial(0x35403b,.98);
+  for(const x of [-4.25,0,4.25]){
+   retailBox(1.95,1.75,.48,shadow,x,1.05,-1.9,g);
+   retailBox(2.08,.12,.58,shadowSoft,x,2.02,-1.9,g);
+   retailBox(2.08,.12,.58,shadowSoft,x,.45,-1.9,g);
+  }
+  retailBox(7.1,.95,.8,shadow,-.2,.72,3.8,g);
+  retailBox(7.25,.12,.88,shadowSoft,-.2,1.25,3.8,g);
+  retailBox(.42,1.65,.34,shadow,4.65,1.0,2.3,g);
+  flushRetailBatches();
+  store.group=g;store.entry={x:store.x,z:store.z+8.25};store.counter={x:store.x+2.6,z:store.z+2.05};store.inside=false;
+  storeDoorAnimations.push({store,leftDoor,rightDoor,open:0});return g;
+ }
  if(store.kind==='grocery'||store.kind==='pharmacy'){
   for(const z of [-3.8,-.7,2])for(const x of [-4.15,0,4.15]){
    retailBox(2,.16,.72,frame,x,.85,z,g);retailBox(2,.14,.72,frame,x,1.65,z,g);retailBox(2,.14,.72,frame,x,2.42,z,g);
@@ -383,16 +400,34 @@ function createRetailInterior(store){
   for(const x of [-3.9,0,3.9]){retailBox(1.75,2.25,.65,retailMaterial(0x273c38),x,1.25,-5.8,g);retailBox(1.18,.78,.12,retailMaterial(0x3cae79),x,1.75,-5.42,g);retailBox(.7,.08,.12,retailMaterial(0x151f20),x,1.05,-5.4,g)}
   retailBox(8.5,.95,.95,retailMaterial(0x40604f),0,.7,3.9,g);
  }
- flushRetailBatches();const staff=createPerson(store.x-4.9,store.z+2.9,'civilian');staff.storeStaff=true;staff.type='staff';staff.group.scale.set(.78,.86,.78);staff.group.rotation.y=Math.PI;staff.group.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});store.staff=staff;
- store.group=g;store.entry={x:store.x,z:store.z+8.25};store.counter={x:store.x+2.6,z:store.z+2.05};
- storeDoorAnimations.push({store,leftDoor,rightDoor,open:0});return g;
+ flushRetailBatches();
+ const staff=createPerson(store.x-4.9,store.z+2.9,'civilian');staff.storeStaff=true;staff.type='staff';staff.group.scale.set(.78,.86,.78);staff.group.rotation.y=Math.PI;staff.group.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});store.staff=staff;staff.group.visible=!!store.inside;
+ store.interiorGroup=g;return g;
 }
 function updateStoreAnimations(dt,now){
  for(const item of storeDoorAnimations){
-  const p=player.pos,d=Math.hypot(p.x-item.store.entry.x,p.z-item.store.entry.z),target=d<5.6?1:0;
+  const store=item.store,p=player.pos;
+  const d=Math.hypot(p.x-store.entry.x,p.z-store.entry.z),target=d<5.6?1:0;
   item.open+=(target-item.open)*(1-Math.exp(-dt*7));const slide=1.2*item.open;
   item.leftDoor.position.x=-.82-slide;item.rightDoor.position.x=.82+slide;
-  if(item.store.staff&&item.store.staff.alive){const staff=item.store.staff,beat=Math.sin(now/520+item.store.x)*.035;if(staff.limbs){staff.limbs.arms[0].rotation.x=-.14+beat;staff.limbs.arms[1].rotation.x=-.14-beat}staff.body.rotation.x=beat*.35}
+  // Полноценное помещение создаётся только после пересечения дверного проёма.
+  const insideNow=!!started&&!paused&&!cinematic&&!player.inCar&&Math.abs(p.x-store.x)<6.55&&p.z<store.z+5.35&&p.z>store.z-5.85;
+  if(insideNow&&!store.inside){
+   store.inside=true;
+   if(!store.interiorGroup)createRetailInterior(store,true);
+   else store.interiorGroup.visible=true;
+   if(store.staff&&store.staff.group)store.staff.group.visible=true;
+  }else if(!insideNow&&store.inside){
+   store.inside=false;
+   if(store.interiorGroup)store.interiorGroup.visible=false;
+   if(store.staff&&store.staff.group)store.staff.group.visible=false;
+  }
+  if(store.interiorGroup)store.interiorGroup.visible=!!store.inside;
+  if(store.staff&&store.staff.alive&&store.inside){
+   const staff=store.staff,beat=Math.sin(now/520+store.x)*.035;
+   if(staff.limbs){staff.limbs.arms[0].rotation.x=-.14+beat;staff.limbs.arms[1].rotation.x=-.14-beat}
+   staff.body.rotation.x=beat*.35;
+  }
  }
 }
 function markerFor(type,pos){const g=new THREE.Group();g.position.set(pos.x,.3,pos.z);scene.add(g);const ring=new THREE.Mesh(new THREE.TorusGeometry(1.55,.12,8,36),type==='mission'?mats.lime:type==='pickup'?mats.orange:material(0x78c6e8));ring.rotation.x=Math.PI/2;g.add(ring);cylinder(.09,.09,2.7,new THREE.MeshBasicMaterial({color:type==='mission'?0xc8f05a:type==='pickup'?0xffbd59:0x78c6e8,transparent:true,opacity:.32}),0,1.4,0,g);sphere(.28,new THREE.MeshBasicMaterial({color:type==='mission'?0xc8f05a:type==='pickup'?0xffbd59:0x78c6e8}),0,2.8,0,g);markers.push({group:g,type,pos});return g}
@@ -896,10 +931,7 @@ function getActiveMissionStep(){return player.mission===null?null:missions[playe
 function closestInteraction(){
  if(player.inCar)return{label:Math.abs(player.inCar.speed)>.8?'Останови автомобиль, чтобы выйти · E':'E — выйти из автомобиля · R — сервис на АЗС/СТО',pos:player.pos,distance:0,action:'exit'};
  
- const options=[
-  {label:'Открыть оружейный магазин',pos:shopPoints.weapon,action:'weapon'},
-  {label:'Обратиться в клинику',pos:shopPoints.clinic,action:'clinic'}
- ];
+ const options=[];
  if(player.mission===null&&player.done<missions.length)options.push({label:player.done===0?'Поговорить с Лёхой':'Обсудить новую работу с Лёхой',pos:shopPoints.mission,action:'mission'});
  const step=getActiveMissionStep();
  if(step&&step.pos&&['pickup','deliver','talk'].includes(step.kind))options.push({label:step.actionLabel||step.title,pos:step.pos,action:'target'});
@@ -907,6 +939,7 @@ function closestInteraction(){
  brandedStores.forEach(store=>{
   const action=store.kind==='arms'?'weapon':store.kind==='clinic'?'clinic':store.kind==='garage'?'garage':'retail';
   const pos=store.kind==='gas'||store.kind==='garage'?store.entry:store.counter;
+  if((action==='retail'||action==='weapon'||action==='clinic')&&!store.inside)return;
   options.push({label:store.kind==='arms'?'Открыть оружейный магазин':store.kind==='clinic'?'Обратиться в клинику':store.kind==='garage'?'Войти в автосервис':'Купить в '+store.brand,pos,action,store});
  });
  let best=null;
