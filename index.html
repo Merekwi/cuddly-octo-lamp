@@ -186,7 +186,7 @@ const mats={grass:new THREE.MeshStandardMaterial({map:cityTexture('grass',3,3),r
 ;
 const WORLD={w:380,d:320,gridX:[-180,-120,-60,0,60,120,180],gridZ:[-150,-100,-50,0,50,100,150],road:13};
 const solids=[],cars=[],pedestrians=[],markers=[],bullets=[];
-const keys={};const policeBackupUnits=[];let started=false,paused=false,gameTime=8.5,lastFrame=0,toastTimer=0,cinematic=null,shopOpen=false,phoneOpen=false,mapOpen=false,police=null,policeOfficer=null,policeIntel=null,policeDialogOpen=false,missionGuardsSpawned=false,policePursuitTime=0,policeBackupTravel=0,policeNextBackupAt=0,policeLastPlayerPos=null,policeBroadcastTimer=0,playerStunnedUntil=0,playerStunStartedAt=0,policeArresting=false,arrestStruggle=null,dialogueReadSpeed=Number(localStorage.getItem('gtaDialogueReadSpeed')||1.35);
+const keys={};const policeBackupUnits=[],policeHelicopters=[],policeRoadblocks=[];let nextRoadblockAt=0;let started=false,paused=false,gameTime=8.5,lastFrame=0,toastTimer=0,cinematic=null,shopOpen=false,phoneOpen=false,mapOpen=false,police=null,policeOfficer=null,policeIntel=null,policeDialogOpen=false,missionGuardsSpawned=false,policePursuitTime=0,policeBackupTravel=0,policeNextBackupAt=0,policeLastPlayerPos=null,policeBroadcastTimer=0,playerStunnedUntil=0,playerStunStartedAt=0,policeArresting=false,arrestStruggle=null,dialogueReadSpeed=Number(localStorage.getItem('gtaDialogueReadSpeed')||1.35);
 const saveKey='gtaMoscowStory3D_v1';
 try{if(Number(localStorage.getItem('gtaDialoguePaceVersion')||0)<2){dialogueReadSpeed=Math.max(1.35,dialogueReadSpeed||1);localStorage.setItem('gtaDialogueReadSpeed',String(dialogueReadSpeed));localStorage.setItem('gtaDialoguePaceVersion','2')}}catch(e){}
 const navigation={manualTarget:null,route:[],distance:0,label:'',key:'',lastStart:null,lastRepath:0};
@@ -1496,7 +1496,7 @@ function updateHUD(){
  $('money').textContent=Math.round(player.money).toLocaleString('ru-RU')+' ₽';
  $('clock').textContent=String(Math.floor(gameTime)%24).padStart(2,'0')+':'+String(Math.floor((gameTime%1)*60)).padStart(2,'0');
  $('wanted').textContent='★'.repeat(player.wanted)+'☆'.repeat(5-player.wanted);
- $('wantedStatus').textContent=player.wanted===0?'Чисто':policeIntel?.mode==='pursuit'?'Патруль видит':'Район ищут';
+ $('wantedStatus').textContent=player.wanted===0?'Чисто':policeHelicopters.length?'Вертолёт ведёт поиск':policeIntel?.mode==='pursuit'?'Патруль видит':(policeIntel?.districtId||getPoliceDistrict(player.pos).id)+' · поиск';
  $('wantedStatus').style.color=player.wanted===0?'#a8b5ae':policeIntel?.mode==='pursuit'?'#ff8b79':'#e9c879';
  $('healthBar').style.width=player.health+'%';$('healthText').textContent=Math.round(player.health)+'%';
  $('fuelHud').style.display=player.inCar?'flex':'none';$('fuelBar').style.width=player.fuel+'%';$('fuelText').textContent=Math.round(player.fuel)+'%';
@@ -1615,6 +1615,7 @@ function drawMap(ctx,width,height){
  WORLD.gridZ.forEach(z=>{ctx.beginPath();ctx.moveTo(0,mapZ(z));ctx.lineTo(width,mapZ(z));ctx.stroke()});ctx.setLineDash([]);
  solids.forEach(b=>{ctx.fillStyle='#687573';ctx.fillRect(mapX(b.x-b.hx),mapZ(b.z-b.hz),b.hx*2*sx,b.hz*2*sz)});
  ctx.textBaseline='middle';ctx.font='800 '+Math.max(7,width/78)+'px Arial';cityMapPlaces.forEach(place=>{const x=mapX(place.x),z=mapZ(place.z),radius=place.kind==='retail'?Math.max(3,width/115):Math.max(2.5,width/155);ctx.fillStyle=place.color;ctx.beginPath();ctx.arc(x,z,radius,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#ffffff';ctx.lineWidth=Math.max(1,width/430);ctx.stroke();if(width>300){ctx.fillStyle='#17201d';ctx.fillText(place.name,x+radius+4,z)}});
+ policeRoadblocks.forEach(b=>{ctx.fillStyle='#d83e36';ctx.fillRect(mapX(b.x)-5*sx,mapZ(b.z)-5*sz,10*sx,10*sz)});policeHelicopters.forEach(h=>{ctx.fillStyle='#e8e6d2';ctx.beginPath();ctx.arc(mapX(h.group.position.x),mapZ(h.group.position.z),Math.max(3,width/145),0,Math.PI*2);ctx.fill()});
  refreshNavigation();
  if(navigation.route.length>1){
   ctx.strokeStyle='#c8f05a';ctx.lineWidth=Math.max(2,width/210);ctx.lineJoin='round';ctx.lineCap='round';ctx.beginPath();
@@ -1875,7 +1876,7 @@ function findPoliceRoadPoint(pos){
  }
  function beginPoliceSearch(reason,notify=true){
  const now=performance.now(),pos={x:player.pos.x,z:player.pos.z};
- policeIntel={mode:'search',reason:reason||'Сообщение о правонарушении',crimeScene:{x:pos.x,z:pos.z},lastKnown:{x:pos.x,z:pos.z},lastSeenAt:now,createdAt:now,nextWantedDecay:now+68000,searchRadius:18+player.wanted*4};
+ const localDistrict=getPoliceDistrict(pos);policeIntel={mode:'search',reason:reason||'Сообщение о правонарушении',districtId:localDistrict.id,crimeScene:{x:pos.x,z:pos.z},lastKnown:{x:pos.x,z:pos.z},lastSeenAt:now,createdAt:now,nextWantedDecay:now+68000,searchRadius:player.wanted<=2?24:18+player.wanted*4};
  policePursuitTime=0;policeBackupTravel=0;policeLastPlayerPos={x:pos.x,z:pos.z};policeBroadcastTimer=0;
  for(const unit of activePoliceUnits()){unit.route=null;unit.routeIndex=0;unit.routeTarget=null;unit.approach=null;unit.searchWaypoint=null;unit.blockedTime=0}
  if(policeOfficer){removePoliceOfficer();if(police)police.state='approach'}
@@ -1910,6 +1911,8 @@ function clearPoliceUnit(){
   removePoliceOfficer();
   removePoliceVehicle(police);
   policeBackupUnits.forEach(removePoliceVehicle);policeBackupUnits.length=0;police=null;
+  policeHelicopters.forEach(h=>{scene.remove(h.group);if(h.spot)scene.remove(h.spot)});policeHelicopters.length=0;
+  policeRoadblocks.forEach(block=>{scene.remove(block.group);const i=solids.indexOf(block.solid);if(i>=0)solids.splice(i,1)});policeRoadblocks.length=0;nextRoadblockAt=0;
   policePursuitTime=0;policeBackupTravel=0;policeNextBackupAt=0;policeLastPlayerPos=null;policeBroadcastTimer=0;policeIntel=null;
  }
  function activePoliceUnits(){return [police,...policeBackupUnits].filter(Boolean)}
@@ -1917,19 +1920,23 @@ function clearPoliceUnit(){
   isBackup=!!isBackup;if(player.wanted<=0||(!isBackup&&police))return null;
   if(!policeIntel)beginPoliceSearch('Ориентировка восстановлена',false);
   const known=policeIntel.lastKnown||policeIntel.crimeScene||player.pos;
-  const target=findPoliceRoadPoint(known),active=activePoliceUnits(),options=[];
+  const localDistrict=getPoliceDistrict(known),target=findPoliceRoadPoint(known),active=activePoliceUnits(),options=[];
   for(const x of WORLD.gridX)for(const z of WORLD.gridZ){
-   const d=Math.hypot(x-target.x,z-target.z);if(d<25||d>92)continue;
-   if(active.some(unit=>Math.hypot(unit.x-x,unit.z-z)<14))continue;
+   const d=Math.hypot(x-target.x,z-target.z);if(d<20||d>120)continue;
+   const candidateDistrict=getPoliceDistrict({x,z});
+   // One- and two-star incidents stay inside the precinct that received the call.
+   if(player.wanted<=2&&candidateDistrict.id!==localDistrict.id)continue;
+   if(player.wanted>=3&&isBackup&&active.length>0&&candidateDistrict.id===localDistrict.id&&Math.random()<.55)continue;
+   if(active.some(unit=>Math.hypot(unit.x-x,unit.z-z)<17))continue;
    const probe={x,z,yaw:0,halfW:1.38,halfL:2.34,alive:true};
-   if(!carBlocked(probe,x,z,0))options.push({x,z,d});
+   if(!carBlocked(probe,x,z,0))options.push({x,z,d,district:candidateDistrict});
   }
-  const preferred=isBackup?66:45;
+  const preferred=isBackup?(player.wanted<=2?48:76):36;
   options.sort((a,b)=>Math.abs(a.d-preferred)-Math.abs(b.d-preferred));
   if(!options.length)return null;
   const start=options[0],route=buildPoliceRoute(start,target),next=route[1]||target,yaw=Math.atan2(-(next.x-start.x),-(next.z-start.z));
   const unit=createCar(start.x,start.z,yaw,0xe9e8dd,{police:true});
-  unit.police=true;unit.chaseEngaged=false;unit.state='approach';unit.route=route.slice(1);unit.routeIndex=0;
+  unit.police=true;unit.districtId=getPoliceDistrict(start).id;unit.chaseEngaged=false;unit.state='approach';unit.route=route.slice(1);unit.routeIndex=0;
   unit.routeTarget={x:known.x,z:known.z};unit.blockedTime=0;unit.exitTimer=0;unit.approach=target;unit.isBackup=isBackup;unit.speed=0;unit.searchWaypoint=null;unit.searchSweepIndex=0;
   if(isBackup){
    policeBackupUnits.push(unit);
@@ -1937,6 +1944,7 @@ function clearPoliceUnit(){
   }else{
    police=unit;policePursuitTime=0;policeBackupTravel=0;policeNextBackupAt=8+(5-player.wanted)*1.4;
    policeLastPlayerPos={x:known.x,z:known.z};policeBroadcastTimer=0;
+   toast('Диспетчер '+localDistrict.id+' района: вызов принят. Экипаж выехал из местного отдела.');
    toast('Полиция: водитель, немедленно остановитесь! Патруль начал преследование.');
   }
   return unit;
@@ -2144,6 +2152,69 @@ function updatePoliceOfficer(dt){
  }
  if(policeOfficer.shotCooldown<=0){firePoliceShot(policeOfficer);policeOfficer.shotCooldown=1.12;policeOfficer.aimTime=.68}
 }
+function createPoliceHelicopter(index){
+ const group=new THREE.Group(),body=material(0xd8dcd6,.58),dark=material(0x263238,.48),glass=new THREE.MeshStandardMaterial({color:0x355e70,metalness:.35,roughness:.18,transparent:true,opacity:.82}),red=material(0xd33b35),white=material(0xe9ebe6);
+ box(3.2,1.5,6.3,body,0,0,0,group);box(2.4,1.3,2.2,glass,0,.24,-2.25,group);box(2.35,1.15,1.6,glass,0,.18,2.45,group);
+ box(2.9,.16,3.7,dark,0,-.78,.1,group);box(.22,.22,6.6,body,0,.15,5.35,group);box(.26,1.5,1.8,body,0,.25,8.45,group);
+ const tailRotor=new THREE.Group();tailRotor.position.set(0,.25,9.2);group.add(tailRotor);box(.15,2.6,.18,dark,0,0,0,tailRotor);box(1.8,.14,.18,dark,0,0,0,tailRotor);
+ for(const x of [-1,1]){box(.18,.16,2.7,dark,x*1.1,-1.03,.25,group);cylinder(.12,.12,1.0,dark,x*1.1,-1.45,.25,group,8)}
+ const rotor=new THREE.Group();rotor.position.y=1.1;group.add(rotor);cylinder(.22,.22,.48,dark,0,0,0,rotor,12);box(.38,.08,15,dark,0,.28,0,rotor);const blade=box(15,.08,.38,dark,0,.28,0,rotor);
+ const mast=box(.18,1.1,.18,dark,0,1.65,0,group);
+ const searchlight=new THREE.Mesh(new THREE.ConeGeometry(4.3,17,18,1,true),new THREE.MeshBasicMaterial({color:0xe5edc8,transparent:true,opacity:.11,depthWrite:false,side:THREE.DoubleSide}));
+ searchlight.rotation.x=Math.PI;searchlight.position.set(0,-9.4,-1.5);group.add(searchlight);
+ const navLight=sphere(.18,red,-1.5,.2,0,group);sphere(.18,material(0x2d67c5),1.5,.2,0,group);
+ scene.add(group);group.position.set(player.pos.x,28,player.pos.z);
+ return{group,rotor,tailRotor,searchlight,index,phase:index*2.2};
+}
+function helicopterCanSeePlayer(h){
+ if(!h||!h.group||player.wanted<=0)return false;
+ const origin=h.group.position.clone().add(new THREE.Vector3(0,-1.4,0)),target=player.pos.clone().add(new THREE.Vector3(0,1.1,0)),delta=target.clone().sub(origin),distance=delta.length();
+ if(distance>100)return false;
+ return nearestSolidDistance(origin,delta.normalize(),distance)>=distance-.8;
+}
+function updatePoliceHelicopters(dt,now){
+ const count=player.wanted>=5?2:player.wanted>=4?1:0;
+ while(policeHelicopters.length>count){const h=policeHelicopters.pop();scene.remove(h.group)}
+ while(policeHelicopters.length<count)policeHelicopters.push(createPoliceHelicopter(policeHelicopters.length));
+ for(const h of policeHelicopters){
+  const center=policeIntel?(policeIntel.mode==='pursuit'?policeIntel.lastKnown:policeIntel.crimeScene):player.pos;
+  const angle=now*.00019+h.phase,radius=h.index?34:23;
+  const tx=center.x+Math.cos(angle)*radius,tz=center.z+Math.sin(angle)*radius;
+  const ty=25+Math.sin(now*.0012+h.phase)*2.0;
+  h.group.position.x+=(tx-h.group.position.x)*(1-Math.exp(-dt*1.35));
+  h.group.position.y+=(ty-h.group.position.y)*(1-Math.exp(-dt*1.5));
+  h.group.position.z+=(tz-h.group.position.z)*(1-Math.exp(-dt*1.35));
+  h.group.rotation.y=Math.atan2(center.x-h.group.position.x,-(center.z-h.group.position.z));
+  h.rotor.rotation.y+=dt*23;h.tailRotor.rotation.z+=dt*18;
+  h.searchlight.visible=policeIntel?.mode==='search'||Math.hypot(player.pos.x-h.group.position.x,player.pos.z-h.group.position.z)<48;
+ }
+}
+function createPoliceRoadblock(){
+ const yaw=player.inCar?player.inCar.yaw:player.yaw,fx=-Math.sin(yaw),fz=-Math.cos(yaw),candidates=[];
+ for(const x of WORLD.gridX){const z=THREE.MathUtils.clamp(player.pos.z+fz*43,-WORLD.d/2+12,WORLD.d/2-12),dx=x-player.pos.x,dz=z-player.pos.z,forward=dx*fx+dz*fz,lateral=Math.abs(dx* -fz+dz*fx);if(forward>27&&forward<78&&lateral<24)candidates.push({x,z,axis:'vertical',score:Math.abs(forward-48)+lateral*.75})}
+ for(const z of WORLD.gridZ){const x=THREE.MathUtils.clamp(player.pos.x+fx*43,-WORLD.w/2+12,WORLD.w/2-12),dx=x-player.pos.x,dz=z-player.pos.z,forward=dx*fx+dz*fz,lateral=Math.abs(dx* -fz+dz*fx);if(forward>27&&forward<78&&lateral<24)candidates.push({x,z,axis:'horizontal',score:Math.abs(forward-48)+lateral*.75})}
+ candidates.sort((a,b)=>a.score-b.score);
+ const p=candidates.find(c=>!riverBlocks(c.x,c.z)&&!policeRoadblocks.some(b=>Math.hypot(b.x-c.x,b.z-c.z)<28));
+ if(!p)return false;
+ const group=new THREE.Group();group.position.set(p.x,.12,p.z);if(p.axis==='horizontal')group.rotation.y=Math.PI/2;scene.add(group);
+ const red=material(0xc83e35),white=material(0xe4e1d7),dark=material(0x313a3b),yellow=material(0xe6b84e);
+ box(11.5,.68,.65,dark,0,1.15,0,group);
+ for(let i=0;i<8;i++){const x=-5.1+i*1.45;const stripe=box(.78,.72,.72,i%2?white:red,x,1.15,0,group);stripe.rotation.z=.18}
+ for(const x of [-5.3,5.3]){box(.35,1.9,.38,dark,x,.9,0,group);box(.72,.12,.68,yellow,x,1.95,0,group)}
+ for(const x of [-3.7,3.7]){const lamp=sphere(.24,material(0xd54b3f),x,1.85,0,group);lamp.material.emissive=new THREE.Color(0x9c1510);lamp.material.emissiveIntensity=1.2}
+ const solid={x:p.x,z:p.z,hx:p.axis==='vertical'?6.5:.85,hz:p.axis==='vertical'?.85:6.5,yaw:0,bounds:new THREE.Box3(new THREE.Vector3(p.x-(p.axis==='vertical'?6.5:.85),0,p.z-(p.axis==='vertical'?.85:6.5)),new THREE.Vector3(p.x+(p.axis==='vertical'?6.5:.85),2.3,p.z+(p.axis==='vertical'?.85:6.5)))};
+ solids.push(solid);policeRoadblocks.push({group,solid,x:p.x,z:p.z});
+ toast('ДИСПЕТЧЕР: выставлено дорожное заграждение впереди.');
+ return true;
+}
+function updatePoliceRoadblocks(now){
+ const wantedCount=player.wanted>=5?3:player.wanted>=4?2:player.wanted>=3?1:0;
+ if(policeRoadblocks.length>wantedCount){
+  const block=policeRoadblocks.pop();scene.remove(block.group);const i=solids.indexOf(block.solid);if(i>=0)solids.splice(i,1);
+ }
+ if(wantedCount>policeRoadblocks.length&&now>=nextRoadblockAt){if(createPoliceRoadblock())nextRoadblockAt=now+13500;}
+}
+
 function wantedLogic(dt){
  if(player.wanted<=0){
   if((police||policeBackupUnits.length||policeIntel)&&!policeDialogOpen)clearPoliceUnit();
@@ -2151,17 +2222,19 @@ function wantedLogic(dt){
  }
  if(!policeIntel)beginPoliceSearch('Ориентировка восстановлена',false);
  if(!police)spawnPoliceUnit(false);
- if(!police)return;
- const now=performance.now(),units=activePoliceUnits();
- const visualUnit=units.find(unit=>policeCanSeePlayer(unit)),officerVisible=!!policeOfficer&&policeCanSeePlayer(policeOfficer);
- if(visualUnit||officerVisible){
+ if(!police){updatePoliceHelicopters(dt,performance.now());updatePoliceRoadblocks(performance.now());return;}
+ const now=performance.now();updatePoliceHelicopters(dt,now);updatePoliceRoadblocks(now);
+ if(policeIntel&&!policeIntel.districtId)policeIntel.districtId=getPoliceDistrict(policeIntel.lastKnown||player.pos).id;
+ const units=activePoliceUnits();
+ const visualUnit=units.find(unit=>policeCanSeePlayer(unit)),officerVisible=!!policeOfficer&&policeCanSeePlayer(policeOfficer),helicopterVisible=policeHelicopters.some(helicopterCanSeePlayer);
+ if(visualUnit||officerVisible||helicopterVisible){
   const reacquired=policeIntel.mode!=='pursuit';policeIntel.mode='pursuit';
   policeIntel.lastKnown={x:player.pos.x,z:player.pos.z};policeIntel.lastSeenAt=now;
   policeIntel.searchRadius=18+player.wanted*4;policeIntel.nextWantedDecay=now+68000;
   for(const unit of units){unit.searchWaypoint=null;if(reacquired){unit.route=null;unit.routeIndex=0;unit.routeTarget=null;unit.approach=null}}
   if(reacquired)toast('ДИСПЕТЧЕР: подозреваемый замечен. Экипажи переходят к преследованию.');
  }else if(policeIntel.mode==='pursuit'&&now-policeIntel.lastSeenAt>1250){
-  policeIntel.mode='search';policeIntel.searchRadius=18+player.wanted*5;
+  policeIntel.mode='search';policeIntel.searchRadius=player.wanted<=2?24:18+player.wanted*5;
   for(const unit of units){unit.route=null;unit.routeIndex=0;unit.routeTarget=null;unit.approach=null;unit.searchWaypoint=null}
   if(policeOfficer&&!arrestStruggle)removePoliceOfficer();
   if(police)police.state='search';
@@ -2178,8 +2251,8 @@ function wantedLogic(dt){
   if(policeLastPlayerPos){policeBackupTravel+=Math.hypot(player.pos.x-policeLastPlayerPos.x,player.pos.z-policeLastPlayerPos.z);policeLastPlayerPos.x=player.pos.x;policeLastPlayerPos.z=player.pos.z}
   else policeLastPlayerPos={x:player.pos.x,z:player.pos.z};
  }
- const backupLimit=Math.min(7,2+player.wanted),escaped=policeBackupTravel>28||policePursuitTime>policeNextBackupAt+12;
- if(activePoliceUnits().length<backupLimit&&policePursuitTime>=policeNextBackupAt&&escaped){
+ const backupLimit=player.wanted===1?1:player.wanted===2?2:Math.min(7,player.wanted+1),escaped=policeBackupTravel>28||policePursuitTime>policeNextBackupAt+12;
+ if(player.wanted>=2&&activePoliceUnits().length<backupLimit&&policePursuitTime>=policeNextBackupAt&&escaped){
   if(spawnPoliceUnit(true))policeNextBackupAt+=Math.max(8,15-player.wanted);else policeNextBackupAt+=3;
  }
  if(policeIntel.mode==='pursuit'){
