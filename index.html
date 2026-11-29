@@ -545,12 +545,29 @@ function moveCar(c,dx,dz,newYaw){
  return !collided;
 }
 function nearPos(pos,p,r){return Math.hypot(pos.x-p.x,pos.z-p.z)<r}
-function closestInteraction(){if(player.inCar){return{label:Math.abs(player.inCar.speed)>.8?'Останови автомобиль, чтобы выйти · R — сервис':'E — выйти из автомобиля · R — сервис на АЗС/СТО',pos:player.pos,distance:0,action:'exit'}}let options=[{label:'Открыть оружейный магазин',pos:shopPoints.weapon,action:'weapon'},{label:player.done===0?'Поговорить с Лёхой':'Обсудить новую работу с Лёхой',pos:shopPoints.mission,action:'mission'},{label:'Заправить автомобиль',pos:shopPoints.gas,action:'gas'},{label:'Открыть автосервис',pos:shopPoints.garage,action:'garage'},{label:'Обратиться в клинику',pos:shopPoints.clinic,action:'clinic'}];if(player.mission!==null){const m=missions[player.mission];options.push({label:player.stage===0?'Забрать: '+m.pickupTask:'Доставить: '+m.deliveryTask,pos:player.stage===0?m.pickup:m.drop,action:'target'})}cars.forEach(c=>{if(!c.player&&!c.police&&c.axis==='parked')options.push({label:c.personal?'Сесть за руль':'Угнать автомобиль',pos:c,action:'car'})});let best=null;for(const o of options){const d=Math.hypot(player.pos.x-o.pos.x,player.pos.z-o.pos.z);if(d<(o.action==='car'?4.5:5.7)&&(!best||d<best.distance))best={...o,distance:d}}return best}
+function getActiveMissionStep(){return player.mission===null?null:missions[player.mission].steps[player.stage]||null}
+function closestInteraction(){
+ if(player.inCar)return{label:Math.abs(player.inCar.speed)>.8?'Останови автомобиль, чтобы выйти · E':'E — выйти из автомобиля · R — сервис на АЗС/СТО',pos:player.pos,distance:0,action:'exit'};
+ if(policeOfficer&&police&&police.state==='talk'&&Math.hypot(player.pos.x-policeOfficer.group.position.x,player.pos.z-policeOfficer.group.position.z)<4.5)return{label:'Поговорить с инспектором ДПС',pos:policeOfficer.group.position,distance:0,action:'police'};
+ const options=[
+  {label:'Открыть оружейный магазин',pos:shopPoints.weapon,action:'weapon'},
+  {label:'Заправить автомобиль',pos:shopPoints.gas,action:'gas'},
+  {label:'Открыть автосервис',pos:shopPoints.garage,action:'garage'},
+  {label:'Обратиться в клинику',pos:shopPoints.clinic,action:'clinic'}
+ ];
+ if(player.mission===null&&player.done<missions.length)options.push({label:player.done===0?'Поговорить с Лёхой':'Обсудить новую работу с Лёхой',pos:shopPoints.mission,action:'mission'});
+ const step=getActiveMissionStep();
+ if(step&&step.pos&&['pickup','deliver','talk'].includes(step.kind))options.push({label:step.actionLabel||step.title,pos:step.pos,action:'target'});
+ cars.forEach(c=>{if(!c.player&&!c.police&&c.axis==='parked')options.push({label:c.personal?'Сесть за руль':'Угнать автомобиль',pos:c,action:'car'})});
+ let best=null;
+ for(const o of options){const d=Math.hypot(player.pos.x-o.pos.x,player.pos.z-o.pos.z);if(d<(o.action==='car'?4.5:5.7)&&(!best||d<best.distance))best={...o,distance:d}}
+ return best;
+}
 function updatePrompt(){
- const q=closestInteraction();$('prompt').classList.toggle('show',!!q);$('promptText').textContent=q?q.label:'';
+ const q=closestInteraction();$('prompt').classList.toggle('show',!!q&&!policeDialogOpen);$('promptText').textContent=q?q.label:'';
  $('touchInteract').textContent=player.inCar?'ВЫЙТИ':'ДЕЙСТВИЕ';
- const modeButton=document.querySelector('[data-key]');if(modeButton)modeButton.textContent=player.inCar?'ТОРМОЗ':'БЕГ';
- const serviceButton=$('touchFire');serviceButton.textContent=player.inCar?'СЕРВИС':'ОГОНЬ';serviceButton.classList.toggle('service-mode',!!player.inCar);
+ const run=document.querySelector('[data-key]');if(run)run.textContent=player.inCar?'ТОРМОЗ':'БЕГ';
+ const service=$('touchFire');service.textContent=player.inCar?'СЕРВИС':'ОГОНЬ';service.classList.toggle('service-mode',!!player.inCar);
 }
 function playCutscene(title,lines,done){
  const now=performance.now(),target=player.pos.clone(),direction=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw)),side=new THREE.Vector3(direction.z,0,-direction.x),normalized=lines.map(line=>typeof line==='string'?{speaker:'РАССКАЗЧИК',text:line}:{speaker:line.speaker||'РАССКАЗЧИК',text:line.text||''});
@@ -571,6 +588,76 @@ function updateCutscene(now){
  $('cutProgress').textContent='СЦЕНА '+String(idx+1).padStart(2,'0')+' / 03';$('cutProgressBar').style.transform='scaleX('+progress+')';if(elapsed>=cinematic.duration)finishCutscene();
 }
 function updateMissionMarker(){setTargetMarker()}
+function getMissionGuardsRemaining(){
+ return pedestrians.filter(n=>n.alive&&n.missionGuard&&n.guardMission===player.mission&&n.guardStage===player.stage).length;
+}
+function spawnMissionGuards(){
+ const step=getActiveMissionStep();if(!step||step.kind!=='combat'||missionGuardsSpawned)return;
+ const count=step.guardCount||4,spawned=[];
+ for(let i=0;i<count;i++){
+  let found=null;
+  for(const radius of [4,6,8,10,12]){
+   for(let k=0;k<24;k++){
+    const a=(k/24)*Math.PI*2+(i*.29),x=step.pos.x+Math.cos(a)*radius,z=step.pos.z+Math.sin(a)*radius;
+    if(!npcPositionBlocked(x,z,null)){found={x,z};break}
+   }
+   if(found)break;
+  }
+  if(!found)found={x:step.pos.x+(i%2?1:-1)*(7+i),z:step.pos.z+(i<2?-6:6)};
+  const n=createPerson(found.x,found.z,'enemy');n.missionGuard=true;n.guardMission=player.mission;n.guardStage=player.stage;n.homeX=found.x;n.homeZ=found.z;n.walkSpeed=1.55;spawned.push(n);
+ }
+ missionGuardsSpawned=true;toast('Охрана заметила движение. Они будут искать тебя на территории склада.');
+}
+function prepareMissionStage(){
+ player.stageTime=0;missionGuardsSpawned=false;
+ const step=getActiveMissionStep();if(!step)return;
+ if(step.kind==='combat')spawnMissionGuards();
+ if(step.kind==='escape'){
+  player.wanted=Math.max(2,player.wanted);
+  if(!police)spawnPoliceUnit();
+  toast('Патруль получил ориентировку. Сядь в автомобиль и уходи от преследования.');
+ }
+}
+function restoreMissionStage(){
+ const step=getActiveMissionStep();if(!step)return;
+ if(step.kind==='combat'){missionGuardsSpawned=false;spawnMissionGuards()}
+ if(step.kind==='escape'&&player.wanted===0)player.wanted=2;
+}
+function advanceMissionStage(){
+ if(player.mission===null)return;
+ const mission=missions[player.mission];player.stage++;player.stageTime=0;missionGuardsSpawned=false;
+ if(player.stage>=mission.steps.length){
+  player.money+=mission.reward;player.done++;player.mission=null;player.stage=0;player.stageTime=0;
+  setTargetMarker();updateHUD();syncSave();save(true);
+  playCutscene('ЗАДАНИЕ ВЫПОЛНЕНО · '+mission.name,mission.outroLines||[{speaker:'РАССКАЗЧИК',text:'Работа закончена. Оплата уже у тебя.'}],()=>toast('Получено '+mission.reward.toLocaleString('ru-RU')+' ₽'));
+  return;
+ }
+ prepareMissionStage();setTargetMarker();updateHUD();syncSave();save(true);
+ toast('Новая цель: '+getActiveMissionStep().title);
+}
+function resolveMissionStep(){
+ const step=getActiveMissionStep();if(!step)return;
+ playCutscene(step.title.toUpperCase(),step.after||[{speaker:'РАССКАЗЧИК',text:'Этап выполнен. Продолжай расследование.'}],advanceMissionStage);
+}
+function updateMissionObjectives(dt){
+ const step=getActiveMissionStep();if(!step)return;
+ if(step.kind==='observe'){
+  if(nearPos(player.pos,step.pos,8.5)&&!player.inCar)player.stageTime=Math.min(step.duration,player.stageTime+dt);
+  else player.stageTime=Math.max(0,player.stageTime-dt*.65);
+  if(player.stageTime>=step.duration)resolveMissionStep();
+ }else if(step.kind==='combat'){
+  if(!missionGuardsSpawned)spawnMissionGuards();
+  if(getMissionGuardsRemaining()===0)resolveMissionStep();
+ }else if(step.kind==='escape'){
+  if(!police&&player.wanted===0)player.stageTime=step.duration;
+  else{
+   const distance=police?Math.hypot(player.pos.x-police.x,player.pos.z-police.z):0;
+   if(player.inCar&&distance>31)player.stageTime=Math.min(step.duration,player.stageTime+dt);
+   else player.stageTime=Math.max(0,player.stageTime-dt*.8);
+  }
+  if(player.stageTime>=step.duration){player.wanted=0;clearPoliceUnit();resolveMissionStep()}
+ }
+}
 function serviceVehicle(){
  if(!player.inCar){toast('Сначала сядь в автомобиль');return}
  const car=player.inCar;
@@ -587,13 +674,29 @@ function serviceVehicle(){
  }
  toast('Подъедь к АЗС или СТО, чтобы обслужить автомобиль');
 }
-function interact(){if(!started||paused||cinematic)return;if(carjackState||carExitState)return;if(player.inCar){beginCarExit();return}const q=closestInteraction();if(!q){toast('Здесь пока нечего делать');return}if(q.action==='exit')return
+function interact(){
+ if(!started||paused||cinematic||policeDialogOpen||carjackState||carExitState)return;
+ if(player.inCar){beginCarExit();return}
+ const q=closestInteraction();if(!q){toast('Здесь пока нечего делать');return}
+ if(q.action==='police'){openPoliceDialogue();return}
  if(q.action==='weapon'){openModal('weaponShop');return}
- if(q.action==='mission'){if(player.mission!==null){toast('Сначала закончи текущее задание');return}if(player.done>=missions.length){toast('Ты уже прошёл всю основную историю');return}if(!nearPos(player.pos,shopPoints.mission,5.8)){toast('Лёха ждёт на привокзальной площади');return}const m=missions[player.done];player.mission=player.done;player.stage=0;updateMissionMarker();syncSave();save(true);playCutscene('ЗАДАНИЕ '+String(player.done+1).padStart(2,'0')+' · '+m.name,[{speaker:m.contact.toUpperCase(),text:m.intro},{speaker:'ТВОЯ ЗАДАЧА',text:m.pickupTask+' '+m.deliveryTask}],()=>{updateHUD();toast('Новое задание: '+m.name)});return}
- if(q.action==='target'){const m=missions[player.mission];if(!m)return;if(player.stage===0){player.stage=1;updateMissionMarker();syncSave();save(true);playCutscene('ПОСЫЛКА НАЙДЕНА',[{speaker:'ТЫ',text:'Забрал. Теперь понятно, почему за этим отправили именно меня.'},{speaker:m.contact.toUpperCase(),text:'Не задерживайся. '+m.deliveryTask}],()=>{updateHUD();toast('Цель обновлена. Маршрут отмечен на карте.')})}else{player.money+=m.reward;player.done++;player.mission=null;player.stage=0;updateMissionMarker();syncSave();save(true);playCutscene('ЗАДАНИЕ ВЫПОЛНЕНО',[{speaker:'РАССКАЗЧИК',text:'Посылка доставлена. Деньги за работу уже у тебя.'},{speaker:'ТЫ',text:'Для начала неплохо. Но у этой истории явно будет продолжение.'}],()=>{updateHUD();toast('Получено '+m.reward.toLocaleString('ru-RU')+' ₽')})}return}
- if(q.action==='gas'){toast(player.inCar?'Заправка · 350 ₽':'Сначала подъедь к колонке на автомобиле');if(player.inCar){if(player.money>=350){player.money-=350;player.fuel=100;toast('Полный бак · −350 ₽');updateHUD();syncSave();save(true)}else toast('Не хватает денег на бензин')}return}
- if(q.action==='garage'){if(!player.inCar){toast('Загони автомобиль в сервис');return}if(player.money<450){toast('Ремонт стоит 450 ₽');return}player.money-=450;player.health=100;toast('Автомобиль и здоровье восстановлены');updateHUD();syncSave();save(true);return}
- if(q.action==='clinic'){if(player.money<500){toast('Приём стоит 500 ₽');return}player.money-=500;player.health=100;toast('Лечение завершено · −500 ₽');updateHUD();syncSave();save(true);return}
+ if(q.action==='mission'){
+  if(player.mission!==null){toast('Сначала закончи текущее задание');return}
+  if(player.done>=missions.length){toast('Первая глава уже завершена');return}
+  const mission=missions[player.done];player.mission=player.done;player.stage=0;player.stageTime=0;prepareMissionStage();setTargetMarker();updateHUD();syncSave();save(true);
+  playCutscene('ГЛАВА 01 · '+mission.name.toUpperCase(),mission.introLines,()=>toast('Новая работа: '+getActiveMissionStep().title));
+  return;
+ }
+ if(q.action==='target'){
+  const step=getActiveMissionStep();if(step&&['pickup','deliver','talk'].includes(step.kind))resolveMissionStep();
+  return;
+ }
+ if(q.action==='gas'){toast('Чтобы заправиться, подъедь на автомобиле к колонке и нажми R');return}
+ if(q.action==='garage'){toast('Чтобы отремонтироваться, поставь автомобиль у СТО и нажми R');return}
+ if(q.action==='clinic'){
+  if(player.money<500){toast('Приём стоит 500 ₽');return}
+  player.money-=500;player.health=100;toast('Лечение завершено · −500 ₽');updateHUD();syncSave();save(true);return;
+ }
  if(q.action==='car'){beginCarEntry(q.pos);return}
 }
 function openModal(id){if(document.pointerLockElement===canvas)document.exitPointerLock();$(id).style.display='flex';shopOpen=id==='weaponShop';phoneOpen=id==='phonePanel';updateHUD()}
@@ -607,14 +710,37 @@ $('phoneButton').addEventListener('click',()=>{updateHUD();openModal('phonePanel
 function buyPersonalCar(){if(player.ownedCar){toast('У тебя уже есть личный автомобиль');return}if(player.money<7500){toast('На покупку не хватает '+(7500-player.money).toLocaleString('ru-RU')+' ₽');return}player.money-=7500;player.ownedCar=true;updateHUD();syncSave();save(true);toast('ВАЗ-2114 куплен. Забери его у автобазы')}
 function callPersonalCar(){if(!player.ownedCar){toast('Сначала купи автомобиль');return}if(cars.some(c=>c.personal)){toast('Личный автомобиль уже находится в городе');return}const c=createCar(108,-95,Math.PI/2,'#45627d',{personal:true});c.personal=true;toast('ВАЗ-2114 доставлен к автобазе');syncSave();save(true)}
 $('buyPersonalCar').addEventListener('click',buyPersonalCar);$('callPersonalCar').addEventListener('click',callPersonalCar);
-function updateHUD(){$('money').textContent=Math.round(player.money).toLocaleString('ru-RU')+' ₽';$('clock').textContent=String(Math.floor(gameTime)%24).padStart(2,'0')+':'+String(Math.floor((gameTime%1)*60)).padStart(2,'0');$('wanted').textContent='★'.repeat(player.wanted)+'☆'.repeat(5-player.wanted);$('healthBar').style.width=player.health+'%';$('healthText').textContent=Math.round(player.health)+'%';$('fuelHud').style.display=player.inCar?'flex':'none';$('fuelBar').style.width=player.fuel+'%';$('fuelText').textContent=Math.round(player.fuel)+'%';$('carHealthBar').style.width=(player.inCar?player.inCar.health:100)+'%';$('carHealthText').textContent=Math.round(player.inCar?player.inCar.health:100)+'%';$('missionStatus').textContent='Выполнено: '+player.done+' из '+missions.length;
+function updateHUD(){
+ $('money').textContent=Math.round(player.money).toLocaleString('ru-RU')+' ₽';
+ $('clock').textContent=String(Math.floor(gameTime)%24).padStart(2,'0')+':'+String(Math.floor((gameTime%1)*60)).padStart(2,'0');
+ $('wanted').textContent='★'.repeat(player.wanted)+'☆'.repeat(5-player.wanted);
+ $('healthBar').style.width=player.health+'%';$('healthText').textContent=Math.round(player.health)+'%';
+ $('fuelHud').style.display=player.inCar?'flex':'none';$('fuelBar').style.width=player.fuel+'%';$('fuelText').textContent=Math.round(player.fuel)+'%';
+ $('carHealthBar').style.width=(player.inCar?player.inCar.health:100)+'%';$('carHealthText').textContent=Math.round(player.inCar?player.inCar.health:100)+'%';
+ $('missionStatus').textContent='Выполнено: '+player.done+' из '+missions.length;
  if(player.mission===null){
-  if(player.done>=missions.length){$('missionLabel').textContent='ГЛАВА ЗАВЕРШЕНА';$('missionTitle').textContent='Город теперь твой';$('missionDesc').textContent='Основная история пройдена. Исследуй Москву, покупай транспорт и занимайся своими делами.';$('missionReward').textContent='ИСТОРИЯ ПРОЙДЕНА'}
-  else if(player.done===0){$('missionLabel').textContent='ТВОЯ ИСТОРИЯ · 01';$('missionTitle').textContent='Встреча с Лёхой';$('missionDesc').textContent='Лёха ждёт у привокзальной площади. Найди его и поговори о работе.';$('missionReward').textContent='НАЧАЛО ИСТОРИИ'}
-  else{$('missionLabel').textContent='СЛЕДУЮЩИЙ ШАГ';$('missionTitle').textContent='Новая работа';$('missionDesc').textContent='Вернись к Лёхе на привокзальную площадь. У него наверняка найдётся ещё одно дело.';$('missionReward').textContent='ПРОДОЛЖЕНИЕ'}
- }else{const m=missions[player.mission];$('missionLabel').textContent='ЗАДАНИЕ '+String(player.mission+1).padStart(2,'0')+' / '+missions.length;$('missionTitle').textContent=m.name;$('missionDesc').textContent=player.stage===0?m.pickupTask:m.deliveryTask;$('missionReward').textContent='+'+m.reward.toLocaleString('ru-RU')+' ₽'}
- $('weaponName').textContent=weaponInfo[player.equipped].name;$('ammoText').textContent=player.equipped==='unarmed'?'Без оружия · ∞':(player.ammo[player.equipped]||0)+' патронов';$('profileMoney').textContent=Math.round(player.money).toLocaleString('ru-RU')+' ₽';$('profileInfo').textContent=(player.done>=missions.length?'Свой человек':player.done>=2?'Знакомый':'Новичок')+' · выполнено '+player.done+' поручений';const district=player.pos.z<-45?'СЕВЕРНЫЙ ОКРУГ':player.pos.z>45?'ЮЖНЫЙ ОКРУГ':'ЦЕНТР';$('district').textContent=district+' · МОСКВА'}
-function updateMini(){const c=mctx;c.fillStyle='#aaa99e';c.fillRect(0,0,220,220);const sx=220/WORLD.w,sz=220/WORLD.d,mapX=x=>(x+WORLD.w/2)*sx,mapZ=z=>(z+WORLD.d/2)*sz;c.fillStyle='#70845f';c.fillRect(mapX(-53.5),mapZ(6.5),47*sx,37*sz);c.fillStyle='#b8b3a5';c.fillRect(mapX(-113.5),mapZ(-93.5),47*sx,37*sz);c.fillStyle='#353c3d';WORLD.gridX.forEach(x=>c.fillRect(mapX(x)-WORLD.road*sx/2,0,WORLD.road*sx,220));WORLD.gridZ.forEach(z=>c.fillRect(0,mapZ(z)-WORLD.road*sz/2,220,WORLD.road*sz));solids.forEach(b=>{c.fillStyle='#697573';c.fillRect(mapX(b.x-b.hx),mapZ(b.z-b.hz),b.hx*2*sx,b.hz*2*sz)});c.fillStyle='#d9bc79';Object.values(shopPoints).forEach(p=>{c.beginPath();c.arc(mapX(p.x),mapZ(p.z),2.6,0,Math.PI*2);c.fill()});if(player.mission!==null){const m=missions[player.mission],p=player.stage===0?m.pickup:m.drop;c.fillStyle='#ffbd59';c.beginPath();c.arc(mapX(p.x),mapZ(p.z),4,0,Math.PI*2);c.fill()}c.fillStyle='#c8f05a';c.beginPath();c.arc(mapX(player.pos.x),mapZ(player.pos.z),4,0,Math.PI*2);c.fill();c.strokeStyle='#fff';c.lineWidth=1;c.strokeRect(0,0,220,220)}
+  if(player.done>=missions.length){$('missionLabel').textContent='ГЛАВА ЗАВЕРШЕНА';$('missionTitle').textContent='Город теперь твой';$('missionDesc').textContent='Первая глава пройдена. Документы связали пропавшие детали с городским автопарком.';$('missionReward').textContent='ГЛАВА 01 · ЗАВЕРШЕНА'}
+  else if(player.done===0){$('missionLabel').textContent='ТВОЯ ИСТОРИЯ · 01';$('missionTitle').textContent='Встреча с Лёхой';$('missionDesc').textContent='Лёха ждёт на привокзальной площади. Поговори с ним, чтобы узнать, почему в городе пропадают вещи.';$('missionReward').textContent='НАЧАЛО ИСТОРИИ'}
+  else{$('missionLabel').textContent='СЛЕДУЮЩАЯ ГЛАВА';$('missionTitle').textContent='Новая работа';$('missionDesc').textContent='Вернись к Лёхе. Каждое поручение раскрывает новую часть общей истории.';$('missionReward').textContent='ПРОДОЛЖЕНИЕ'}
+ }else{
+  const mission=missions[player.mission],step=getActiveMissionStep();
+  $('missionLabel').textContent='ЗАДАНИЕ '+String(player.mission+1).padStart(2,'0')+' / '+missions.length+' · ЭТАП '+(player.stage+1)+'/'+mission.steps.length;
+  $('missionTitle').textContent=mission.name;$('missionDesc').textContent=step?step.description:'Продолжай расследование.';
+  if(step&&step.kind==='observe')$('missionDesc').textContent=step.description+' Наблюдение: '+Math.min(step.duration,player.stageTime).toFixed(1)+' / '+step.duration+' сек.';
+  if(step&&step.kind==='combat')$('missionDesc').textContent=step.description+' Осталось охранников: '+getMissionGuardsRemaining()+'.';
+  if(step&&step.kind==='escape'){
+   const distance=player.inCar&&police?Math.round(Math.hypot(player.pos.x-police.x,player.pos.z-police.z))+' м':'не выполнена';
+   $('missionDesc').textContent=step.description+' Дистанция: '+distance+' · '+Math.min(step.duration,player.stageTime).toFixed(1)+' / '+step.duration+' сек.';
+  }
+  $('missionReward').textContent='+'+mission.reward.toLocaleString('ru-RU')+' ₽';
+ }
+ $('weaponName').textContent=weaponInfo[player.equipped].name;
+ $('ammoText').textContent=player.equipped==='unarmed'?'Без оружия · ∞':(player.ammo[player.equipped]||0)+' патронов';
+ $('profileMoney').textContent=Math.round(player.money).toLocaleString('ru-RU')+' ₽';
+ $('profileInfo').textContent=(player.done>=missions.length?'Свой человек':player.done>=2?'Знакомый':'Новичок')+' · выполнено '+player.done+' поручений';
+ const district=player.pos.z<-45?'СЕВЕРНЫЙ ОКРУГ':player.pos.z>45?'ЮЖНЫЙ ОКРУГ':'ЦЕНТР';$('district').textContent=district+' · МОСКВА';
+}
+function updateMini(){const c=mctx;c.fillStyle='#aaa99e';c.fillRect(0,0,220,220);const sx=220/WORLD.w,sz=220/WORLD.d,mapX=x=>(x+WORLD.w/2)*sx,mapZ=z=>(z+WORLD.d/2)*sz;c.fillStyle='#70845f';c.fillRect(mapX(-53.5),mapZ(6.5),47*sx,37*sz);c.fillStyle='#b8b3a5';c.fillRect(mapX(-113.5),mapZ(-93.5),47*sx,37*sz);c.fillStyle='#353c3d';WORLD.gridX.forEach(x=>c.fillRect(mapX(x)-WORLD.road*sx/2,0,WORLD.road*sx,220));WORLD.gridZ.forEach(z=>c.fillRect(0,mapZ(z)-WORLD.road*sz/2,220,WORLD.road*sz));solids.forEach(b=>{c.fillStyle='#697573';c.fillRect(mapX(b.x-b.hx),mapZ(b.z-b.hz),b.hx*2*sx,b.hz*2*sz)});c.fillStyle='#d9bc79';Object.values(shopPoints).forEach(p=>{c.beginPath();c.arc(mapX(p.x),mapZ(p.z),2.6,0,Math.PI*2);c.fill()});if(player.mission!==null){const step=getActiveMissionStep(),p=step&&step.pos;if(p){c.fillStyle='#ffbd59';c.beginPath();c.arc(mapX(p.x),mapZ(p.z),4,0,Math.PI*2);c.fill()}}if(police){c.fillStyle='#4d90d6';c.beginPath();c.arc(mapX(police.x),mapZ(police.z),3,0,Math.PI*2);c.fill()}c.fillStyle='#c8f05a';c.beginPath();c.arc(mapX(player.pos.x),mapZ(player.pos.z),4,0,Math.PI*2);c.fill();c.strokeStyle='#fff';c.lineWidth=1;c.strokeRect(0,0,220,220)}
 function updateMarkers(t){markers.forEach(m=>{m.group.position.y=.2+Math.sin(t/370)*.15;m.group.rotation.y=t/2600})}
 function npcPositionBlocked(x,z,npc){
  if(Math.abs(x)>WORLD.w/2-2||Math.abs(z)>WORLD.d/2-2)return true;
@@ -694,7 +820,7 @@ function updatePedestrians(dt){
 function nearestSolidDistance(origin,direction,maxDistance,ignoreCar=null){const ray=new THREE.Ray(origin,direction);let best=maxDistance;for(const s of solids){const point=ray.intersectBox(s.bounds,new THREE.Vector3());if(point){const distance=origin.distanceTo(point);if(distance<best)best=distance}}for(const car of cars){if(!car.alive||car===ignoreCar)continue;const bounds=new THREE.Box3().setFromObject(car.group);const point=ray.intersectBox(bounds,new THREE.Vector3());if(point){const distance=origin.distanceTo(point);if(distance<best)best=distance}}return best}
 function createBulletLine(a,b,color){const geo=new THREE.BufferGeometry().setFromPoints([a,b]);const line=new THREE.Line(geo,new THREE.LineBasicMaterial({color,transparent:true,opacity:.9}));scene.add(line);bullets.push({mesh:line,life:.12})}
 const raycaster=new THREE.Raycaster();
-function fireWeapon(){if(!started||paused||cinematic||shopOpen||phoneOpen)return;if(player.inCar){toast('Выйди из машины, чтобы стрелять');return}const type=player.equipped;if(type==='unarmed'){toast('В магазине можно купить оружие');return}const w=weaponInfo[type],now=performance.now();if(now-player.lastShot<w.rate*1000)return;player.lastShot=now;if((player.ammo[type]||0)<=0){toast('Патроны закончились. Загляни в оружейный магазин.');return}player.ammo[type]--;let hitAny=false;const shots=type==='shotgun'?5:1;for(let i=0;i<shots;i++){const direction=new THREE.Vector3();camera.getWorldDirection(direction);if(shots>1){direction.x+=(Math.random()-.5)*.11;direction.y+=(Math.random()-.5)*.08;direction.z+=(Math.random()-.5)*.11;direction.normalize()}raycaster.set(camera.position.clone(),direction);raycaster.far=w.range;const targets=pedestrians.filter(n=>n.alive).flatMap(n=>n.group.children);const hits=raycaster.intersectObjects(targets,false);const end=camera.position.clone().add(direction.clone().multiplyScalar(w.range));const wallDistance=nearestSolidDistance(camera.position,direction,w.range);if(hits.length&&hits[0].distance<wallDistance){const h=hits[0],npc=h.object.userData.npc;if(npc&&npc.alive){npc.hp-=w.damage;if(npc.hp<=0){npc.alive=false;scene.remove(npc.group);player.money+=npc.type==='enemy'?180:0;if(npc.type==='civilian')player.wanted=Math.min(5,player.wanted+2);else player.wanted=Math.max(1,player.wanted);toast(npc.type==='enemy'?'Противник выведен из строя':'Полиция получила вызов')}hitAny=true;end.copy(h.point)}}createBulletLine(camera.position.clone(),end,0xffd18a)}if(!hitAny&&type==='pistol')toast('Выстрел');updateHUD();syncSave();save(true)}
+function fireWeapon(){if(!started||paused||cinematic||shopOpen||phoneOpen||policeDialogOpen)return;if(player.inCar){toast('Выйди из машины, чтобы стрелять');return}const type=player.equipped;if(type==='unarmed'){toast('В магазине можно купить оружие');return}const w=weaponInfo[type],now=performance.now();if(now-player.lastShot<w.rate*1000)return;player.lastShot=now;if((player.ammo[type]||0)<=0){toast('Патроны закончились. Загляни в оружейный магазин.');return}player.ammo[type]--;let hitAny=false;const shots=type==='shotgun'?5:1;for(let i=0;i<shots;i++){const direction=new THREE.Vector3();camera.getWorldDirection(direction);if(shots>1){direction.x+=(Math.random()-.5)*.11;direction.y+=(Math.random()-.5)*.08;direction.z+=(Math.random()-.5)*.11;direction.normalize()}raycaster.set(camera.position.clone(),direction);raycaster.far=w.range;const targets=pedestrians.filter(n=>n.alive).flatMap(n=>n.group.children);const hits=raycaster.intersectObjects(targets,false);const end=camera.position.clone().add(direction.clone().multiplyScalar(w.range));const wallDistance=nearestSolidDistance(camera.position,direction,w.range);if(hits.length&&hits[0].distance<wallDistance){const h=hits[0],npc=h.object.userData.npc;if(npc&&npc.alive){npc.hp-=w.damage;if(npc.hp<=0){npc.alive=false;scene.remove(npc.group);player.money+=npc.type==='enemy'?180:0;if(npc.type==='civilian')player.wanted=Math.min(5,player.wanted+2);else player.wanted=Math.max(1,player.wanted);toast(npc.type==='enemy'?'Противник выведен из строя':'Полиция получила вызов')}hitAny=true;end.copy(h.point)}}createBulletLine(camera.position.clone(),end,0xffd18a)}if(!hitAny&&type==='pistol')toast('Выстрел');updateHUD();syncSave();save(true)}
 canvas.addEventListener('pointerdown',e=>{if(e.button===0&&pointerLocked)fireWeapon()});$('touchFire').addEventListener('pointerdown',e=>{e.preventDefault();if(player.inCar)serviceVehicle();else fireWeapon()});
 function updateTraffic(dt){cars.forEach(c=>{if(c.player||c.police||c.axis==='parked'||!c.alive)return;if(c.axis==='x'){c.x+=c.dir*c.speed*dt;if(c.x>WORLD.w/2+6)c.x=-WORLD.w/2-6;if(c.x<-WORLD.w/2-6)c.x=WORLD.w/2+6;c.yaw=c.dir>0?-Math.PI/2:Math.PI/2}else{c.z+=c.dir*c.speed*dt;if(c.z>WORLD.d/2+6)c.z=-WORLD.d/2-6;if(c.z<-WORLD.d/2-6)c.z=WORLD.d/2+6;c.yaw=c.dir>0?Math.PI:0}c.group.position.set(c.x,.13,c.z);c.group.rotation.y=c.yaw})}
 function nearestGridValue(value,values){return values.reduce((best,current)=>Math.abs(current-value)<Math.abs(best-value)?current:best,values[0])}
@@ -887,9 +1013,9 @@ function ensureSafePlayerSpawn(){
  player.pos.set(START_POS.x,0,START_POS.z);player.yaw=START_POS.yaw;playerVelocity.set(0,0,0);
 }
 function updateGame(dt,now){
- if(!started||paused||cinematic)return;
+ if(!started||paused||cinematic||policeDialogOpen)return;
  gameTime=(gameTime+dt*.035)%24;updateAtmosphere();toastTimer-=dt;if(toastTimer<=0)$('toast').classList.remove('show');
- updateTraffic(dt);updatePedestrians(dt);wantedLogic(dt);
+ updateTraffic(dt);updatePedestrians(dt);wantedLogic(dt);updateMissionObjectives(dt);
  const carAction=updateCarActions(dt);
  let locomotion={speed:0,sprint:false,strafe:0,forward:0,moving:false};
  if(!carAction&&player.inCar)updateVehicleMovement(dt);
@@ -912,15 +1038,15 @@ function updateGame(dt,now){
 function updateBullets(dt){for(let i=bullets.length-1;i>=0;i--){const b=bullets[i];b.life-=dt;if(b.life<=0){scene.remove(b.mesh);b.mesh.geometry.dispose();b.mesh.material.dispose();bullets.splice(i,1)}}}
 function animate(now){requestAnimationFrame(animate);const dt=Math.min(.04,(now-lastFrame)/1000||0);lastFrame=now;if(cinematic)updateCutscene(now);else if(started&&!paused)updateGame(dt,now);updateBullets(dt);renderer.render(scene,camera);updateMini()}
 requestAnimationFrame(animate);
-function startGame(){if(started)return;started=true;$('startScreen').style.display='none';$('hud').style.display='block';$('mobileControls').style.display=(navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches)?'flex':'none';cameraYaw=-player.yaw;cameraPitch=.19;cameraDistance=7;cameraCurrentDistance=7;playerVelocity.set(0,0,0);playerGroup.position.set(player.pos.x,.14,player.pos.z);playerGroup.rotation.y=player.yaw;setTargetMarker();updateHUD();
+function startGame(){if(started)return;started=true;$('startScreen').style.display='none';$('hud').style.display='block';$('mobileControls').style.display=(navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches)?'flex':'none';cameraYaw=-player.yaw;cameraPitch=.19;cameraDistance=7;cameraCurrentDistance=7;playerVelocity.set(0,0,0);playerGroup.position.set(player.pos.x,.14,player.pos.z);playerGroup.rotation.y=player.yaw;if(player.mission!==null)restoreMissionStage();setTargetMarker();updateHUD();
  const firstArrival=!saved.prologueSeen&&player.done===0&&player.mission===null&&nearPos(player.pos,shopPoints.mission,12);
  if(firstArrival){saved.prologueSeen=true;syncSave();save(true);playCutscene('ПЕРВЫЕ ЧАСЫ В МОСКВЕ',[{speaker:'РАССКАЗЧИК · 06:17',text:'Поезд ушёл несколько минут назад. Ты стоишь на привокзальной площади с рюкзаком и 2 500 рублями. Впереди незнакомый город, а в телефоне всего один контакт.'},{speaker:'РАССКАЗЧИК',text:'Лёха обещал встретить тебя и помочь с работой. Но, судя по последнему сообщению, он опять задерживается.'},{speaker:'СООБЩЕНИЕ · ЛЁХА',text:'«Я у бокового входа, возле остановки. Куртка коричневая. Подходи, я на месте».'}],()=>{toast('Лёха ждёт у вокзала. Подойди к нему и нажми E.')});}
  else{saved.prologueSeen=true;syncSave();save(true);if(player.mission!==null)toast(player.stage===0?'Задание восстановлено. Продолжай с отмеченной точки.':'Доставка восстановлена. Следуй к месту назначения.');else if(player.done===0)toast('История уже началась. Найди Лёху у привокзальной площади.');else if(player.done<missions.length)toast('Сохранение загружено. Лёха ждёт у вокзала.');else toast('Сохранение загружено. Основная история пройдена.');}
 }
 if(hasExistingSave){$('startButton').textContent='ПРОДОЛЖИТЬ ИГРУ ↗';$('startCopy').textContent=player.mission!==null?'Сохранение найдено. Текущее задание и его этап сохранены. Продолжай с того места, где остановился.':player.done>0?'Сохранение найдено. Твой прогресс, деньги и положение в городе восстановлены. История продолжается.':'Сохранение найдено. Ты вернёшься в город в той же точке, где закончил прошлый сеанс.';}
 $('startButton').addEventListener('click',startGame);$('resumeButton').addEventListener('click',()=>{paused=false;$('pauseScreen').style.display='none';requestGamePointerLock()});$('pauseSave').addEventListener('click',()=>{syncSave();save()});
-function togglePause(){if(!started||cinematic||shopOpen||phoneOpen)return;paused=!paused;$('pauseScreen').style.display=paused?'flex':'none';if(paused){syncSave();save(true)}}
-function keyDown(e){const k=e.key.toLowerCase();if(e.repeat&&k==='e')return;if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys[k]=true;if(k==='e')interact();if(k==='escape'){if(cinematic)finishCutscene();else togglePause()}if(k==='p'&&started&&!paused){updateHUD();openModal('phonePanel')}if(k==='r'&&player.inCar)serviceVehicle();if(k==='f')fireWeapon()}
+function togglePause(){if(!started||cinematic||shopOpen||phoneOpen||policeDialogOpen)return;paused=!paused;$('pauseScreen').style.display=paused?'flex':'none';if(paused){syncSave();save(true)}}
+function keyDown(e){const k=e.key.toLowerCase();if(policeDialogOpen){if(k==='escape')resolvePoliceDialogue('run');e.preventDefault();return}if(e.repeat&&k==='e')return;if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys[k]=true;if(k==='e')interact();if(k==='escape'){if(cinematic)finishCutscene();else togglePause()}if(k==='p'&&started&&!paused){updateHUD();openModal('phonePanel')}if(k==='r'&&player.inCar)serviceVehicle();if(k==='f')fireWeapon()}
 function keyUp(e){keys[e.key.toLowerCase()]=false}
 addEventListener('keydown',keyDown);addEventListener('keyup',keyUp);addEventListener('blur',()=>{Object.keys(keys).forEach(k=>keys[k]=false);resetVirtualStick();touchLookPointer=null});
 document.querySelectorAll('[data-key]').forEach(btn=>{let activeKey=null;const down=e=>{e.preventDefault();activeKey=player.inCar?' ':'shift';keys[activeKey]=true;btn.classList.add('active')},up=e=>{e.preventDefault();if(activeKey!==null)keys[activeKey]=false;activeKey=null;btn.classList.remove('active')};btn.addEventListener('pointerdown',down);['pointerup','pointercancel','pointerleave'].forEach(ev=>btn.addEventListener(ev,up))});
