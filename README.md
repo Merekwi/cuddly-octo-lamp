@@ -35,7 +35,7 @@
 
 ## Публикация через GitHub Pages
 
-В репозитории открой **Settings → Pages** и выбери **Source: GitHub Actions**. Workflow из `.github/workflows/pages.yml` автоматически публикует игру при каждом обновлении ветки `main`.
+Открой **Settings → Pages** и включи GitHub Pages, выбрав **Build and deployment → Source: GitHub Actions**. Интеграция GitHub, которой я могу пользоваться, не имеет административного разрешения включать Pages за владельца репозитория. После этого открой **Actions** и повторно запусти последний workflow. Workflow из `.github/workflows/pages.yml` автоматически публикует игру при каждом обновлении ветки `main`.
 
 ## Сохранение
 
