@@ -1408,7 +1408,7 @@ function findPoliceRoadPoint(pos){
   const distanceToPlayer=Math.hypot(player.pos.x-unit.x,player.pos.z-unit.z);
   const playerSpeed=player.inCar?Math.abs(player.inCar.speed):playerVelocity.length();
   // Экипаж не высаживает офицера на ходу: сначала водитель или пешеход должен остановиться.
-  if(isLead&&distanceToPlayer<14&&playerSpeed<.75){
+  if(isLead&&distanceToPlayer<14&&(!player.inCar||playerSpeed<.75)){
    unit.stopTime=(unit.stopTime||0)+dt;
    unit.speed=Math.max(0,(unit.speed||0)-24*dt);
    if(unit.speed>.18){
@@ -1430,9 +1430,23 @@ function findPoliceRoadPoint(pos){
    unit.routeTarget={x:player.pos.x,z:player.pos.z};unit.blockedTime=0;
   }
   let wp=unit.route[unit.routeIndex];
-  if(!wp){unit.speed=Math.max(0,(unit.speed||0)-18*dt);return}
+  if(!wp){
+   unit.speed=Math.max(0,(unit.speed||0)-18*dt);
+   if(isLead&&distanceToPlayer<14&&(!player.inCar||playerSpeed<.75)){
+    unit.stopTime=(unit.stopTime||0)+dt;
+    if(unit.stopTime>1.1){unit.state='exiting';unit.exitTimer=0;unit.exitSide=-1;setDoorOpen(unit,-1,1)}
+   }else if(player.inCar||playerSpeed>.75)unit.stopTime=0;
+   return;
+  }
   let dx=wp.x-unit.x,dz=wp.z-unit.z,d=Math.hypot(dx,dz);
-  if(d<2.8){unit.routeIndex++;wp=unit.route[unit.routeIndex];if(!wp){unit.speed=Math.max(0,(unit.speed||0)-18*dt);return}dx=wp.x-unit.x;dz=wp.z-unit.z;d=Math.hypot(dx,dz)}
+  if(d<2.8){unit.routeIndex++;wp=unit.route[unit.routeIndex];if(!wp){
+   unit.speed=Math.max(0,(unit.speed||0)-18*dt);
+   if(isLead&&distanceToPlayer<14&&(!player.inCar||playerSpeed<.75)){
+    unit.stopTime=(unit.stopTime||0)+dt;
+    if(unit.stopTime>1.1){unit.state='exiting';unit.exitTimer=0;unit.exitSide=-1;setDoorOpen(unit,-1,1)}
+   }else if(player.inCar||playerSpeed>.75)unit.stopTime=0;
+   return;
+  }dx=wp.x-unit.x;dz=wp.z-unit.z;d=Math.hypot(dx,dz)}
   if(d<.1)return;
   const desired=Math.atan2(-dx,-dz),turn=Math.abs(angleDelta(unit.yaw,desired));
   const yaw=unit.yaw+THREE.MathUtils.clamp(angleDelta(unit.yaw,desired),-3.15*dt,3.15*dt);
@@ -1503,8 +1517,8 @@ function updatePoliceOfficer(dt){
  if(d>18){
   removePoliceOfficer();police.state='approach';police.approach=null;police.routeTarget=null;police.blockedTime=0;return;
  }
- if(d>2.55){
-  police.state='officer_approach';const moved=moveNpcAgent(policeOfficer,target.x,target.z,3.25,dt);
+ if(d>8.5){
+  police.state='officer_approach';const moved=moveNpcAgent(policeOfficer,target.x,target.z,5.35,dt);
   policeOfficer.walk+=dt;const swing=Math.sin(policeOfficer.walk*8)*(moved?.29:.02);
   if(policeOfficer.limbs){policeOfficer.limbs.legs[0].rotation.x=swing;policeOfficer.limbs.legs[1].rotation.x=-swing;policeOfficer.limbs.arms[0].rotation.x=-swing*.75;policeOfficer.limbs.arms[1].rotation.x=swing*.75}
   return;
