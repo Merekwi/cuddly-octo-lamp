@@ -184,7 +184,7 @@ function cityBump(kind,rx,ry){
 const roadBump=cityBump('asphalt',2,8),pavingBump=cityBump('paving',2,2),facadeBump=cityBump('facade',2,3);
 const mats={grass:new THREE.MeshStandardMaterial({map:cityTexture('grass',3,3),roughness:1}),grass2:new THREE.MeshStandardMaterial({color:0x9eac87,map:cityTexture('grass',2,2),roughness:1}),road:new THREE.MeshStandardMaterial({map:cityTexture('asphalt',2,8),bumpMap:roadBump,bumpScale:.075,color:0xffffff,roughness:.96}),side:new THREE.MeshStandardMaterial({color:0xc0bdb1,roughness:.92}),paving:new THREE.MeshStandardMaterial({map:cityTexture('paving',2,2),bumpMap:pavingBump,bumpScale:.12,color:0xffffff,roughness:.94}),curb:new THREE.MeshStandardMaterial({color:0x777c78,roughness:.95}),line:new THREE.MeshStandardMaterial({color:0xe2deca,roughness:.8}),window:new THREE.MeshStandardMaterial({color:0x6f8990,metalness:.22,roughness:.28}),darkWindow:new THREE.MeshStandardMaterial({color:0x1d3035,metalness:.25,roughness:.3}),white:new THREE.MeshStandardMaterial({color:0xe9e5d7,roughness:.7}),lime:new THREE.MeshStandardMaterial({color:0xc8f05a,emissive:0x243b06,roughness:.5}),orange:new THREE.MeshStandardMaterial({color:0xffbd59,emissive:0x402006}),red:new THREE.MeshStandardMaterial({color:0xbb473b})};
 ;
-const WORLD={w:260,d:220,gridX:[-120,-60,0,60,120],gridZ:[-100,-50,0,50,100],road:13};
+const WORLD={w:380,d:320,gridX:[-180,-120,-60,0,60,120,180],gridZ:[-150,-100,-50,0,50,100,150],road:13};
 const solids=[],cars=[],pedestrians=[],markers=[],bullets=[];
 const keys={};const policeBackupUnits=[];let started=false,paused=false,gameTime=8.5,lastFrame=0,toastTimer=0,cinematic=null,shopOpen=false,phoneOpen=false,mapOpen=false,police=null,policeOfficer=null,policeIntel=null,policeDialogOpen=false,missionGuardsSpawned=false,policePursuitTime=0,policeBackupTravel=0,policeNextBackupAt=0,policeLastPlayerPos=null,policeBroadcastTimer=0,playerStunnedUntil=0,playerStunStartedAt=0,policeArresting=false,arrestStruggle=null,dialogueReadSpeed=Number(localStorage.getItem('gtaDialogueReadSpeed')||1.35);
 const saveKey='gtaMoscowStory3D_v1';
@@ -263,6 +263,178 @@ function createBuilding(x,z,w,d,h,mi,label){
  if(label)createSign(label,x,z+d/2+.28,'#e7c56f');addSolid(x,z,w+1.9,d+2.5,h+1.5);return group;
 }
 function createTree(x,z,scale){const s=scale||1,wood=material(0x5d4937),leafA=material(0x456947),leafB=material(0x658455);cylinder(.22*s,.32*s,2.5*s,wood,x,1.2*s,z,scene,10);sphere(1.45*s,leafA,x,2.9*s,z);sphere(1.05*s,leafB,x-.62*s,3.35*s,z+.18*s);sphere(1*s,leafA,x+.64*s,3.25*s,z-.12*s);sphere(.78*s,leafB,x+.05*s,4*s,z+.1*s);addSolid(x,z,.95*s,.95*s,4.8*s)}
+
+const MOSCOW_RIVER_PATH=[{x:-190,z:78},{x:-130,z:73},{x:-70,z:68},{x:-10,z:66},{x:50,z:68},{x:110,z:73},{x:190,z:80}];
+const MOSCOW_LANDMARK_CELLS={
+ '5,1':'moscowCity','5,0':'vdnh','0,2':'arbat','3,3':'kremlin','4,3':'zaryadye',
+ '2,5':'gorky','1,5':'luzhniki','0,5':'msu',
+ '0,1':'precinct_krasnoselsky','3,1':'precinct_tverskoy','5,2':'precinct_presnensky',
+ '0,3':'precinct_basman','1,4':'precinct_dorogomilovo','4,0':'precinct_ostankino','5,4':'precinct_tagansky'
+};
+const POLICE_DISTRICTS=[
+ {id:'Красносельский',label:'КРАСНОСЕЛЬСКИЙ ОВД',x:-150,z:-75},
+ {id:'Тверской',label:'ТВЕРСКОЙ ОВД',x:30,z:-75},
+ {id:'Пресненский',label:'ПРЕСНЕНСКИЙ ОВД',x:150,z:-25},
+ {id:'Басманный',label:'БАСМАННЫЙ ОВД',x:-150,z:25},
+ {id:'Дорогомилово',label:'ДОРОГОМИЛОВО ОВД',x:-90,z:75},
+ {id:'Останкинский',label:'ОСТАНКИНСКИЙ ОВД',x:90,z:-125},
+ {id:'Таганский',label:'ТАГАНСКИЙ ОВД',x:150,z:75}
+];
+function getPoliceDistrict(pos){let best=POLICE_DISTRICTS[0],distance=Infinity;for(const d of POLICE_DISTRICTS){const v=Math.hypot(pos.x-d.x,pos.z-d.z);if(v<distance){distance=v;best=d}}return best}
+function makePoliceStation(cx,cz,district){
+ const g=new THREE.Group();g.position.set(cx,0,cz);scene.add(g);
+ const wall=material(0xd7d9d2),blue=material(0x23465d),glass=new THREE.MeshStandardMaterial({color:0x3b6575,metalness:.35,roughness:.22}),roof=material(0x39484b),white=material(0xe8e8df);
+ box(18,.35,13,material(0x777d76),0,.18,0,g);
+ box(16,7.4,11,wall,0,3.9,0,g);box(16.5,.35,11.5,roof,0,7.75,0,g);
+ box(16.1,1.15,.28,blue,0,6.65,5.57,g);box(5.7,1.9,.12,glass,0,2.5,5.58,g);
+ for(const x of [-5.5,-2.8,2.8,5.5]){box(1.25,2.0,.14,glass,x,4.45,5.58,g);box(.12,2.25,.18,white,x,4.45,5.7,g)}
+ box(2.3,2.2,.3,blue,0,1.35,5.62,g);box(2.6,.2,.4,white,0,2.55,5.8,g);
+ for(const x of [-7.2,7.2]){box(.35,6.5,.35,blue,x,3.65,5.58,g);box(.45,.3,.4,white,x,6.9,5.7,g)}
+ const sign=document.createElement('canvas');sign.width=512;sign.height=128;const c=sign.getContext('2d');c.fillStyle='#1c4258';c.fillRect(0,0,512,128);c.fillStyle='#f1f2e9';c.font='900 46px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText('ПОЛИЦИЯ · '+district.id.toUpperCase(),256,64);
+ const tex=new THREE.CanvasTexture(sign),plate=new THREE.Mesh(new THREE.PlaneGeometry(9.2,2.3),new THREE.MeshBasicMaterial({map:tex}));plate.position.set(0,5.9,5.78);g.add(plate);
+ cylinder(.12,.12,8,material(0x9aa6a4),-10,4,-3,g,8);box(1.1,.08,.08,material(0xf1f0dd),-10,7.95,-3,g);
+ addSolid(cx,cz,18,13,8.5);
+ box(2.1,.22,12,material(0x9b9d94),-11,.12,0,g);
+ return g;
+}
+function makeMoscowLandmark(kind,cx,cz){
+ const stone=material(0xd2c8b5),darkStone=material(0x777d78),brick=material(0x923c32),gold=material(0xcaa34d,.42),glass=new THREE.MeshStandardMaterial({color:0x426a7b,metalness:.58,roughness:.2}),glassDark=new THREE.MeshStandardMaterial({color:0x263e4e,metalness:.5,roughness:.23}),green=material(0x56764e),park=material(0x6a8757),roof=material(0x434b4b);
+ if(kind==='moscowCity'){
+  box(51,.45,40,material(0x777d78),cx,.23,cz);
+  const towers=[[-17, -10,15,24,13,0],[-5,-12,11,44,11,1],[9,-10,12,34,12,2],[19,5,10,28,12,3],[-10,9,12,30,11,4],[5,12,9,23,10,5]];
+  for(const [ox,oz,w,h,d,style] of towers){
+   const g=new THREE.Group();g.position.set(cx+ox,0,cz+oz);scene.add(g);
+   const mat=style%2?glass:glassDark;box(w,h,d,mat,0,h/2,0,g);
+   for(let y=3;y<h-1;y+=3){box(w+.16,.12,d+.16,material(style%2?0x85a6b0:0x607e8b),0,y,0,g)}
+   if(style===1||style===3){box(w*.22,3,d*.22,roof,0,h+1.5,0,g);cylinder(.12,.25,4,gold,0,h+4,0,g,8)}
+   if(style===2){const cap=box(w*.45,1.2,d*.55,gold,0,h+.6,0,g);cap.rotation.z=.12}
+   addSolid(cx+ox,cz+oz,w+1,d+1,h+1);
+  }
+  for(let i=0;i<5;i++)box(1.2,.22,2.6,material(0xe2d5a1),cx-18+i*9,.15,cz+18,null);
+  return;
+ }
+ if(kind==='kremlin'){
+  box(42,.5,34,material(0xb1a38d),cx,.25,cz);
+  // Red defensive walls with a recognizable triangular silhouette and crenellations.
+  const walls=[{x:0,z:-16,w:40,d:1.4},{x:-20,z:0,w:1.4,d:32},{x:20,z:0,w:1.4,d:32},{x:0,z:16,w:40,d:1.4}];
+  walls.forEach(w=>{box(w.w,6,w.d,brick,cx+w.x,3.2,cz+w.z);addSolid(cx+w.x,cz+w.z,w.w,w.d,6.5)});
+  for(const side of [-1,1])for(let i=0;i<12;i++){const x=cx-18+i*3.25;box(.62,.72,1.7,brick,x,6.55,cz+side*16)}
+  for(const x of [-19,19])for(const z of [-15,15]){
+   cylinder(2.25,2.6,8,brick,cx+x,4,cz+z,scene,12);const cap=new THREE.Mesh(new THREE.ConeGeometry(2.15,5,12),material(0x315b48));cap.position.set(cx+x,10.5,cz+z);scene.add(cap);cylinder(.18,.18,1.8,gold,cx+x,13.9,cz+z,scene,8);
+  }
+  // Spasskaya tower, clock face and ruby star.
+  box(5.3,13,5.2,brick,cx+8,7.5,cz+14.2);box(5.8,1.1,5.8,material(0xb99a6d),cx+8,14.2,cz+14.2);
+  const clock=cylinder(1.55,1.55,.22,material(0xe5dfc6),cx+8,10,cz+17.0,scene,32);clock.rotation.x=Math.PI/2;
+  const clockRim=cylinder(1.68,1.68,.16,gold,cx+8,10,cz+17.05,scene,32);clockRim.rotation.x=Math.PI/2;
+  const spire=new THREE.Mesh(new THREE.ConeGeometry(1.7,5.4,4),material(0x315844));spire.position.set(cx+8,18.2,cz+14.2);scene.add(spire);
+  const star=new THREE.Mesh(new THREE.OctahedronGeometry(1.05,0),material(0xc63832));star.position.set(cx+8,21,cz+14.2);scene.add(star);
+  // Cathedral domes and pale facades in the courtyard.
+  for(const [x,z] of [[-8,-5],[1,-6],[-1,5]]){
+   box(7,7,7,stone,cx+x,3.8,cz+z);box(7.5,.7,7.5,material(0xb7a98d),cx+x,7.3,cz+z);
+   const dome=new THREE.Mesh(new THREE.SphereGeometry(2.25,18,12,0,Math.PI*2,0,Math.PI/2),gold);dome.position.set(cx+x,7.7,cz+z);dome.scale.y=1.25;scene.add(dome);
+   cylinder(.12,.12,1.6,gold,cx+x,10.2,cz+z,scene,8);
+  }
+  addSolid(cx,cz,32,28,9);
+  return;
+ }
+ if(kind==='zaryadye'){
+  box(48,.26,34,park,cx,.13,cz);
+  for(let i=0;i<17;i++){const x=cx-20+(i%6)*7.5,z=cz-12+Math.floor(i/6)*10;createTree(x,z,.52+(i%3)*.08)}
+  // Cantilevered floating bridge sweeping toward the river.
+  const path=new THREE.CatmullRomCurve3([new THREE.Vector3(cx-22,8,cz+13),new THREE.Vector3(cx-7,9,cz+17),new THREE.Vector3(cx+6,9.5,cz+14),new THREE.Vector3(cx+23,9,cz+10)]);
+  const tube=new THREE.Mesh(new THREE.TubeGeometry(path,32,.42,8,false),material(0xc8c8bb));scene.add(tube);
+  for(let i=0;i<9;i++){const t=i/8,p=path.getPoint(t);box(2.5,.32,2.5,material(0xd0c8b9),p.x,7.5,p.z)}
+  addSolid(cx,cz,47,33,2.5);
+  return;
+ }
+ if(kind==='vdnh'){
+  box(48,.28,34,park,cx,.14,cz);
+  for(let i=0;i<6;i++)cylinder(.72,.95,8,stone,cx-15+i*6,4,cz-7,scene,16);
+  box(42,1.2,2.4,stone,cx,8,cz-7);box(2,8,2.4,stone,cx-20,4,cz-7);box(2,8,2.4,stone,cx+20,4,cz-7);
+  const arch=new THREE.Mesh(new THREE.TorusGeometry(11,1.0,12,36,Math.PI),gold);arch.position.set(cx,8,cz-7);arch.rotation.z=Math.PI;scene.add(arch);
+  cylinder(1.6,2.2,12,stone,cx,6,cz+8,scene,12);const orb=sphere(1.7,gold,cx,13,cz+8,scene);
+  for(let i=0;i<10;i++){const a=i*Math.PI/5;createTree(cx+Math.cos(a)*21,cz+Math.sin(a)*12,.58)}
+  addSolid(cx,cz,46,32,4);
+  return;
+ }
+ if(kind==='arbat'){
+  box(49,.18,36,material(0x9d9b8d),cx,.09,cz);
+  for(let i=0;i<5;i++){
+   const side=i%2?1:-1,x=cx-18+i*9,z=cz+side*9,w=7.4,d=13,h=9+(i%3)*2;
+   createBuilding(x,z,w,d,h,(i+2)%buildingMats.length,'АРБАТ');
+  }
+  for(let i=0;i<8;i++){const x=cx-22+i*6.2;createTree(x,cz+((i%2)?-14:14),.42)}
+  addSolid(cx,cz,46,5,1);
+  return;
+ }
+ if(kind==='gorky'){
+  box(49,.2,36,park,cx,.1,cz);
+  for(let i=0;i<24;i++){const x=cx-22+(i%6)*8.2,z=cz-14+Math.floor(i/6)*9;createTree(x,z,.65+(i%3)*.08)}
+  for(let side of [-1,1]){box(1.6,5.8,1.6,stone,cx+side*16,2.9,cz-15);box(3.2,.55,2.2,gold,cx+side*16,5.8,cz-15)}
+  box(36,.6,2.5,stone,cx,5.6,cz-15);box(28,.42,2.2,material(0xe2ddce),cx,5.1,cz-15);
+  addSolid(cx,cz,46,32,1.3);
+  return;
+ }
+ if(kind==='luzhniki'){
+  const field=box(47,.3,34,material(0x637d58),cx,.15,cz);
+  const stadium=new THREE.Mesh(new THREE.CylinderGeometry(17,19,5,48,1,false),stone);stadium.position.set(cx,3,cz);stadium.scale.set(1.25,1,0.83);scene.add(stadium);
+  const bowl=new THREE.Mesh(new THREE.CylinderGeometry(14.5,16,2.3,48,1,true),material(0x9c9b8e));bowl.position.set(cx,6,cz);bowl.scale.set(1.25,1,.83);scene.add(bowl);
+  const roof=new THREE.Mesh(new THREE.TorusGeometry(17,1.4,8,48),material(0xd8d8ce));roof.position.set(cx,7.2,cz);roof.scale.set(1.25,.82,1);scene.add(roof);
+  const pitch=box(21,.12,11,material(0x46734c),cx,.4,cz);addSolid(cx,cz,44,30,8);
+  return;
+ }
+ if(kind==='msu'){
+  box(49,.2,36,park,cx,.1,cz);
+  const wingMat=material(0xc5bba5),base=box(19,13,11,wingMat,cx,6.5,cz,scene);
+  box(16,17,9,wingMat,cx,15,cz-5);box(8,31,8,wingMat,cx,35,cz-8);box(5,10,6,wingMat,cx,55,cz-8);
+  for(let y=4;y<52;y+=4)box(8,.13,8.2,material(0x9a9b91),cx,y,cz-8.1);
+  const spire=new THREE.Mesh(new THREE.ConeGeometry(1.1,10,4),gold);spire.position.set(cx,64,cz-8);scene.add(spire);
+  for(let x of [-1,1]){box(11,18,8,wingMat,cx+x*16,9,cz);box(9,13,7,wingMat,cx+x*25,6.5,cz+1)}
+  addSolid(cx,cz,46,30,20);
+  return;
+ }
+ if(kind.startsWith('precinct_')){
+  const district=POLICE_DISTRICTS.find(d=>'precinct_'+d.id.toLowerCase().replace('ё','е')===kind);
+  const fallback=POLICE_DISTRICTS.find(d=>{
+   const key={'Красносельский':'krasnoselsky','Тверской':'tverskoy','Пресненский':'presnensky','Басманный':'basman','Дорогомилово':'dorogomilovo','Останкинский':'ostankino','Таганский':'tagansky'}[d.id];
+   return 'precinct_'+key===kind;
+  });
+  makePoliceStation(cx,cz,district||fallback||POLICE_DISTRICTS[0]);return;
+ }
+}
+function createMoscowRiver(){
+ const pts=MOSCOW_RIVER_PATH,half=10,shape=new THREE.Shape();
+ const left=[],right=[];
+ for(let i=0;i<pts.length;i++){const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],dx=b.x-a.x,dz=b.z-a.z,len=Math.max(.001,Math.hypot(dx,dz)),nx=-dz/len,nz=dx/len;left.push({x:pts[i].x+nx*half,z:pts[i].z+nz*half});right.push({x:pts[i].x-nx*half,z:pts[i].z-nz*half})}
+ shape.moveTo(left[0].x,left[0].z);left.slice(1).forEach(p=>shape.lineTo(p.x,p.z));right.reverse().forEach(p=>shape.lineTo(p.x,p.z));shape.closePath();
+ const water=new THREE.Mesh(new THREE.ShapeGeometry(shape),new THREE.MeshStandardMaterial({color:0x315b70,roughness:.22,metalness:.18,transparent:true,opacity:.94,side:THREE.DoubleSide}));
+ water.rotation.x=Math.PI/2;water.position.y=.04;scene.add(water);
+ const bank=material(0x8a8778),rail=material(0x424f4e);
+ for(let i=0;i<pts.length-1;i++){
+  const a=pts[i],b=pts[i+1],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz),angle=Math.atan2(dz,dx),midX=(a.x+b.x)/2,midZ=(a.z+b.z)/2;
+  for(const side of [-1,1]){
+   const nx=-Math.sin(angle)*side,nz=Math.cos(angle)*side;
+   const promenade=box(len,.18,3,bank,midX,.15,midZ+nz*12,null);promenade.rotation.y=-angle;
+   const railing=box(len,.9,.18,rail,midX,.75,midZ+nz*14,null);railing.rotation.y=-angle;
+  }
+ }
+ // Seven real crossings connect the north and south road grid.
+ for(const x of WORLD.gridX){
+  const z=riverZAt(x),deck=box(15,.48,26,material(0x8b8e87),x,.45,z,null);
+  box(15,.18,1.0,material(0x454f4e),x,.74,z-12.5,null);box(15,.18,1.0,material(0x454f4e),x,.74,z+12.5,null);
+  for(const sx of [-5,5]){box(.34,2.4,.42,rail,x+sx,.1,z-8,null);box(.34,2.4,.42,rail,x+sx,.1,z+8,null)}
+ }
+}
+function riverZAt(x){
+ const pts=MOSCOW_RIVER_PATH;for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1];if(x>=a.x&&x<=b.x){const t=(x-a.x)/(b.x-a.x);return a.z+(b.z-a.z)*t}}
+ return x<pts[0].x?pts[0].z:pts[pts.length-1].z;
+}
+function riverBlocks(x,z){
+ const nearestX=THREE.MathUtils.clamp(x,-190,190),center=riverZAt(nearestX);
+ if(Math.abs(z-center)>10.5)return false;
+ return !WORLD.gridX.some(bridgeX=>Math.abs(x-bridgeX)<7.7&&Math.abs(z-riverZAt(bridgeX))<14.5);
+}
+
 const storeDoorAnimations=[];
 const brandedStores=[
  {id:'pyaterochka',brand:'ПЯТЁРОЧКА',x:-100,z:18,kind:'grocery',bg:'#e52b35',accent:'#27a35a',offers:[{name:'Вода 0,5 л',description:'Холодная вода из холодильника',price:35,health:5},{name:'Перекус',description:'Сэндвич и небольшой напиток',price:115,health:18},{name:'Аптечка',description:'Базовый набор первой помощи',price:280,health:38}]},
@@ -272,30 +444,32 @@ const brandedStores=[
  {id:'rigla',brand:'РИГЛА',x:80,z:68,kind:'pharmacy',bg:'#087e76',accent:'#b5e0c6',offers:[{name:'Бинты и антисептик',description:'Небольшая помощь при ранениях',price:170,health:20},{name:'Полная аптечка',description:'Расширенный набор первой помощи',price:420,health:55}]},
  {id:'mvideo',brand:'М.ВИДЕО',x:-40,z:68,kind:'electronics',bg:'#e53232',accent:'#f1bd56',offers:[{name:'Автомобильный набор',description:'Канистра и расходники для поездки',price:260,fuel:22},{name:'Пауэрбанк',description:'Компактный источник питания',price:160,health:8}]},
  {id:'sber',brand:'СБЕР',x:80,z:-82,kind:'bank',bg:'#159447',accent:'#d2f0d9',offers:[]},
- {id:'arms',brand:'ОРУЖЕЙНЫЙ',x:40,z:32,kind:'arms',bg:'#2c3437',accent:'#d7b66e',offers:[]},
- {id:'lukoil',brand:'ЛУКОЙЛ',x:100,z:18,kind:'gas',bg:'#d92f37',accent:'#f4f1eb',offers:[{name:'Канистра бензина',description:'Дополнительный запас топлива',price:220,fuel:20}]},
+ {id:'arms',brand:'ОРУЖЕЙНЫЙ',x:140,z:118,kind:'arms',bg:'#2c3437',accent:'#d7b66e',offers:[]},
+ {id:'lukoil',brand:'ЛУКОЙЛ',x:160,z:132,kind:'gas',bg:'#d92f37',accent:'#f4f1eb',offers:[{name:'Канистра бензина',description:'Дополнительный запас топлива',price:220,fuel:20}]},
  {id:'fitservice',brand:'FIT SERVICE',x:-80,z:32,kind:'garage',bg:'#24292c',accent:'#f28a34',offers:[]},
  {id:'medsi',brand:'МЕДСИ',x:-80,z:-18,kind:'clinic',bg:'#147b79',accent:'#c5eee5',offers:[]}
 ];
 function makeCity(){
  groundPlane(WORLD.w,WORLD.d,mats.side,0,0);const xs=WORLD.gridX,zs=WORLD.gridZ;
- xs.forEach(x=>{box(WORLD.road,.12,WORLD.d,mats.road,x,.08,0);box(.14,.025,WORLD.d,mats.line,x-WORLD.road*.26,.155,0);box(.14,.025,WORLD.d,mats.line,x+WORLD.road*.26,.155,0);for(let z=-108;z<=108;z+=13){if(zs.some(v=>Math.abs(v-z)<9))continue;box(.12,.025,3.5,mats.line,x,.16,z)}});
- zs.forEach(z=>{box(WORLD.w,.12,WORLD.road,mats.road,0,.08,z);box(WORLD.w,.025,.14,mats.line,0,.155,z-WORLD.road*.26);box(WORLD.w,.025,.14,mats.line,0,.155,z+WORLD.road*.26);for(let x=-128;x<=128;x+=13){if(xs.some(v=>Math.abs(v-x)<9))continue;box(3.5,.025,.12,mats.line,x,.16,z)}});
+ xs.forEach(x=>{box(WORLD.road,.12,WORLD.d,mats.road,x,.08,0);box(.14,.025,WORLD.d,mats.line,x-WORLD.road*.26,.155,0);box(.14,.025,WORLD.d,mats.line,x+WORLD.road*.26,.155,0);for(let z=-158;z<=158;z+=13){if(zs.some(v=>Math.abs(v-z)<9))continue;box(.12,.025,3.5,mats.line,x,.16,z)}});
+ zs.forEach(z=>{box(WORLD.w,.12,WORLD.road,mats.road,0,.08,z);box(WORLD.w,.025,.14,mats.line,0,.155,z-WORLD.road*.26);box(WORLD.w,.025,.14,mats.line,0,.155,z+WORLD.road*.26);for(let x=-188;x<=188;x+=13){if(xs.some(v=>Math.abs(v-x)<9))continue;box(3.5,.025,.12,mats.line,x,.16,z)}});
  for(const x of xs)for(const z of zs)for(const sign of [-1,1])for(let i=0;i<5;i++){box(1.45,.035,.58,mats.white,x+(i-2)*1.8,.17,z+sign*8.1);box(.58,.035,1.45,mats.white,x+sign*8.1,.17,z+(i-2)*1.8)}
  for(let ix=0;ix<xs.length-1;ix++)for(let iz=0;iz<zs.length-1;iz++){
   const cx=(xs[ix]+xs[ix+1])/2,cz=(zs[iz]+zs[iz+1])/2,bw=xs[ix+1]-xs[ix]-WORLD.road,bd=zs[iz+1]-zs[iz]-WORLD.road;
-  if(ix===1&&iz===2){box(bw,.18,bd,mats.grass2,cx,.09,cz);box(2.2,.05,bd-3,mats.side,cx,.205,cz);box(bw-3,.05,2.2,mats.side,cx,.205,cz);cylinder(2.7,2.7,.32,material(0x617d7c),cx,.32,cz,scene,32);cylinder(.32,.45,2.1,material(0x8c9b91),cx,1.48,cz,scene,16);sphere(.42,material(0xb4c9c4),cx,2.65,cz);for(let i=0;i<12;i++){const ang=i*Math.PI/6;createTree(cx+Math.cos(ang)*17,cz+Math.sin(ang)*13,.72+Math.random()*.15)}for(const side of [-1,1])for(const sz of [-1,1]){const bx=cx+side*11,bz=cz+sz*8;box(2.4,.18,.65,material(0x795c42),bx,.72,bz);for(const sx of [-.9,.9])cylinder(.07,.07,.7,material(0x343d3c),bx+sx,.37,bz,scene,8)}continue}
+  const landmark=MOSCOW_LANDMARK_CELLS[ix+','+iz];if(landmark){makeMoscowLandmark(landmark,cx,cz);continue;}
+  if(ix===2&&iz===3){box(bw,.18,bd,mats.grass2,cx,.09,cz);box(2.2,.05,bd-3,mats.side,cx,.205,cz);box(bw-3,.05,2.2,mats.side,cx,.205,cz);cylinder(2.7,2.7,.32,material(0x617d7c),cx,.32,cz,scene,32);cylinder(.32,.45,2.1,material(0x8c9b91),cx,1.48,cz,scene,16);sphere(.42,material(0xb4c9c4),cx,2.65,cz);for(let i=0;i<12;i++){const ang=i*Math.PI/6;createTree(cx+Math.cos(ang)*17,cz+Math.sin(ang)*13,.72+Math.random()*.15)}for(const side of [-1,1])for(const sz of [-1,1]){const bx=cx+side*11,bz=cz+sz*8;box(2.4,.18,.65,material(0x795c42),bx,.72,bz);for(const sx of [-.9,.9])cylinder(.07,.07,.7,material(0x343d3c),bx+sx,.37,bz,scene,8)}continue}
   box(bw,.18,bd,mats.paving,cx,.09,cz);
-  if(ix===0&&iz===0){createBuilding(cx,cz-4,26,15,13,2,'ВОКЗАЛ');box(7,.07,13,mats.side,cx,.225,cz+11);box(20,.22,2.2,material(0x344341),cx,3.6,cz+4.2);for(const sx of [-8,8])box(.18,3.45,.18,material(0x4c5856),cx+sx,1.85,cz+4.2);for(const sx of [-1,1]){box(2.4,.75,1.1,material(0x8b9684),cx+sx*17,.48,cz+12);sphere(.7,material(0x5a7955),cx+sx*17,.9,cz+12)}continue}
+  if(ix===1&&iz===1){createBuilding(cx,cz-4,26,15,13,2,'ЛЕНИНГРАДСКИЙ · ЯРОСЛАВСКИЙ · КАЗАНСКИЙ');box(7,.07,13,mats.side,cx,.225,cz+11);box(20,.22,2.2,material(0x344341),cx,3.6,cz+4.2);for(const sx of [-8,8])box(.18,3.45,.18,material(0x4c5856),cx+sx,1.85,cz+4.2);for(const sx of [-1,1]){box(2.4,.75,1.1,material(0x8b9684),cx+sx*17,.48,cz+12);sphere(.7,material(0x5a7955),cx+sx*17,.9,cz+12)}continue}
   const blocks=[{x:cx-10,z:cz-7,w:15,d:13,h:12+Math.random()*12},{x:cx+10,z:cz+7,w:15,d:13,h:9+Math.random()*15}];
   blocks.forEach((b,j)=>{const retail=brandedStores.find(store=>Math.abs(store.x-b.x)<.2&&Math.abs(store.z-b.z)<.2);if(retail)createRetailInterior(retail);else createBuilding(b.x,b.z,b.w,b.d,b.h,(ix*5+iz*3+j)%buildingMats.length,j===0&&((ix+iz)%4===0)?'МАГАЗИН':null)});
   if((ix+iz)%2===0)createTree(cx-19,cz+14,.62);
  }
  function streetLamp(x,z){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);cylinder(.11,.16,5.3,material(0x414b49),0,2.65,0,g,10);box(1.15,.16,.48,material(0x414b49),.28,5.18,0,g);box(.88,.09,.35,material(0xf0dfb1),.28,5.04,0,g);addSolid(x,z,.62,.62,5.6)}
- for(let ix=0;ix<xs.length-1;ix++)for(let iz=0;iz<zs.length-1;iz++){const cx=(xs[ix]+xs[ix+1])/2,cz=(zs[iz]+zs[iz+1])/2;if(ix===0&&iz===0)continue;streetLamp(cx-21,cz-16);streetLamp(cx+21,cz+16)}
+ for(let ix=0;ix<xs.length-1;ix++)for(let iz=0;iz<zs.length-1;iz++){const cx=(xs[ix]+xs[ix+1])/2,cz=(zs[iz]+zs[iz+1])/2;if(ix===1&&iz===1)continue;streetLamp(cx-21,cz-16);streetLamp(cx+21,cz+16)}
  createSign('МОСКВА',-30,42,'#d2bc83');createSign('АВТОБАЗА',99,-73,'#e5bc73');createSign('ВОКЗАЛ',-90,-68,'#e7c56f');
 }
 makeCity();
+createMoscowRiver();
 const kioskCenters={weapon:{x:51,z:18,label:'ОРУЖЕЙНЫЙ'},gas:{x:109,z:10,label:'АЗС'},garage:{x:-70,z:10,label:'АВТОСЕРВИС'},clinic:{x:-72,z:-39,label:'КЛИНИКА'}};
 const shopPoints={weapon:{x:51,z:18,label:'ОРУЖЕЙНЫЙ'},gas:{x:109,z:10,label:'АЗС'},garage:{x:-70,z:10,label:'АВТОСЕРВИС'},clinic:{x:-72,z:-39,label:'КЛИНИКА'},mission:{x:-86,z:-61,label:'ЛЁХА'}};
 const serviceStores={weapon:brandedStores.find(x=>x.id==='arms'),gas:brandedStores.find(x=>x.id==='lukoil'),garage:brandedStores.find(x=>x.id==='fitservice'),clinic:brandedStores.find(x=>x.id==='medsi')};
@@ -311,6 +485,18 @@ const cityMapPlaces=[
  {id:'mission',name:'ЛЁХА',x:shopPoints.mission.x,z:shopPoints.mission.z,color:'#d8b05d',kind:'mission'},
  ...brandedStores.filter(store=>!['arms','lukoil','fitservice','medsi'].includes(store.id)).map(store=>({id:store.id,name:store.brand,x:store.x,z:store.z+8.4,color:store.bg,kind:'retail',store}))
 ];
+cityMapPlaces.push(
+ {id:'kremlin',name:'КРЕМЛЬ · КРАСНАЯ ПЛОЩАДЬ',x:30,z:25,color:'#c7463d',kind:'landmark'},
+ {id:'zaryadye',name:'ЗАРЯДЬЕ',x:90,z:25,color:'#5c9a62',kind:'landmark'},
+ {id:'moscowcity',name:'МОСКВА-СИТИ',x:150,z:-75,color:'#5aa7c7',kind:'landmark'},
+ {id:'vdnh',name:'ВДНХ',x:150,z:-125,color:'#d6b66a',kind:'landmark'},
+ {id:'arbat',name:'АРБАТ',x:-150,z:-25,color:'#bd8a62',kind:'landmark'},
+ {id:'gorky',name:'ПАРК ГОРЬКОГО',x:-30,z:125,color:'#5b9b5a',kind:'landmark'},
+ {id:'luzhniki',name:'ЛУЖНИКИ',x:-90,z:125,color:'#d5d9de',kind:'landmark'},
+ {id:'msu',name:'МГУ · ВОРОБЬЁВЫ ГОРЫ',x:-150,z:125,color:'#c5aa6c',kind:'landmark'},
+ ...POLICE_DISTRICTS.map((d,i)=>({id:'police_'+i,name:d.label,x:d.x,z:d.z,color:'#3c80b6',kind:'police'}))
+);
+
 
 function makeKiosk(kind,p,color){const g=new THREE.Group();g.position.set(p.x,0,p.z);scene.add(g);box(5.2,2.7,4.4,material(color),0,1.35,0,g);box(5.55,.2,4.7,material(0x293333),0,2.75,0,g);box(5.25,.17,.42,material(0xe0bd72),0,2.15,2.24,g);for(const sx of [-1,1]){box(1.35,1.3,.12,mats.darkWindow,sx*1.55,1.3,2.23,g);box(.1,1.5,.16,material(0xc5c0ae),sx*2.3,1.22,2.25,g)}box(.9,1.65,.14,material(0x283334),0,1.14,2.26,g);createSign(p.label,p.x,p.z+2.55,'#ffcb71');addSolid(p.x,p.z,5.8,5.0,3.2);return g}
 function createRetailInterior(store,detailsOnly=false){
@@ -900,8 +1086,8 @@ function circleOBBHit(x,z,r,c){const dx=x-c.x,dz=z-c.z,co=Math.cos(c.yaw),si=Mat
 function projRadius(hx,hz,yaw,ax,az){const ux=Math.cos(yaw),uz=-Math.sin(yaw),vx=Math.sin(yaw),vz=Math.cos(yaw);return hx*Math.abs(ax*ux+az*uz)+hz*Math.abs(ax*vx+az*vz)}
 function obbHit(a,b){const dx=b.x-a.x,dz=b.z-a.z,axes=[[Math.cos(a.yaw),-Math.sin(a.yaw)],[Math.sin(a.yaw),Math.cos(a.yaw)],[Math.cos(b.yaw),-Math.sin(b.yaw)],[Math.sin(b.yaw),Math.cos(b.yaw)]];for(const ax of axes){const distance=Math.abs(dx*ax[0]+dz*ax[1]),ra=projRadius(a.halfW,a.halfL,a.yaw,ax[0],ax[1]),rb=projRadius(b.halfW,b.halfL,b.yaw,ax[0],ax[1]);if(distance>ra+rb)return false}return true}
 function carRect(c){return{x:c.x,z:c.z,yaw:c.yaw,halfW:c.halfW,halfL:c.halfL}}
-function carBlocked(c,x,z,yaw){const test={x,z,yaw,halfW:c.halfW,halfL:c.halfL};if(Math.abs(x)>WORLD.w/2-3||Math.abs(z)>WORLD.d/2-3)return true;for(const b of solids)if(obbHit(test,{...b,halfW:b.hx,halfL:b.hz}))return true;for(const npc of pedestrians){if(npc.alive&&!npc.inVehicle&&circleOBBHit(npc.group.position.x,npc.group.position.z,.48,test))return true}for(const other of cars){if(other===c||!other.alive)continue;if(obbHit(test,carRect(other)))return true}return false}
-function playerBlocked(x,z){if(Math.abs(x)>WORLD.w/2-2||Math.abs(z)>WORLD.d/2-2)return true;for(const b of solids)if(circleRectHit(x,z,.42,b))return true;for(const c of cars){if(!c.alive||c===player.inCar)continue;if(circleOBBHit(x,z,.55,c))return true}for(const n of pedestrians){if(n.alive&&!n.inVehicle&&Math.hypot(n.group.position.x-x,n.group.position.z-z)<.7)return true}return false}
+function carBlocked(c,x,z,yaw){if(riverBlocks(x,z))return true;const test={x,z,yaw,halfW:c.halfW,halfL:c.halfL};if(Math.abs(x)>WORLD.w/2-3||Math.abs(z)>WORLD.d/2-3)return true;for(const b of solids)if(obbHit(test,{...b,halfW:b.hx,halfL:b.hz}))return true;for(const npc of pedestrians){if(npc.alive&&!npc.inVehicle&&circleOBBHit(npc.group.position.x,npc.group.position.z,.48,test))return true}for(const other of cars){if(other===c||!other.alive)continue;if(obbHit(test,carRect(other)))return true}return false}
+function playerBlocked(x,z){if(riverBlocks(x,z))return true;if(Math.abs(x)>WORLD.w/2-2||Math.abs(z)>WORLD.d/2-2)return true;for(const b of solids)if(circleRectHit(x,z,.42,b))return true;for(const c of cars){if(!c.alive||c===player.inCar)continue;if(circleOBBHit(x,z,.55,c))return true}for(const n of pedestrians){if(n.alive&&!n.inVehicle&&Math.hypot(n.group.position.x-x,n.group.position.z-z)<.7)return true}return false}
 function movePlayer(dx,dz){
  const length=Math.hypot(dx,dz),steps=Math.max(1,Math.ceil(length/.18)),sx=dx/steps,sz=dz/steps;
  const beforeX=player.pos.x,beforeZ=player.pos.z;
@@ -1338,7 +1524,7 @@ function updateHUD(){
  $('ammoText').textContent=player.equipped==='unarmed'?'Без оружия · ∞':(player.ammo[player.equipped]||0)+' патронов';
  $('profileMoney').textContent=Math.round(player.money).toLocaleString('ru-RU')+' ₽';
  $('profileInfo').textContent=(player.done>=missions.length?'Свой человек':player.done>=2?'Знакомый':'Новичок')+' · выполнено '+player.done+' поручений';
- const district=player.pos.z<-45?'СЕВЕРНЫЙ ОКРУГ':player.pos.z>45?'ЮЖНЫЙ ОКРУГ':'ЦЕНТР';$('district').textContent=district+' · МОСКВА';
+ const district=getPoliceDistrict(player.pos);$('district').textContent=district.id.toUpperCase()+' · МОСКВА';
 }
 function nearestRoadProjection(pos){
  let best=null;
@@ -1416,6 +1602,10 @@ function mapClickToWorld(e,canvas){
 function drawMap(ctx,width,height){
  const sx=width/WORLD.w,sz=height/WORLD.d,mapX=x=>(x+WORLD.w/2)*sx,mapZ=z=>(z+WORLD.d/2)*sz;
  ctx.fillStyle='#a7a99b';ctx.fillRect(0,0,width,height);
+ ctx.beginPath();ctx.moveTo(mapX(MOSCOW_RIVER_PATH[0].x),mapZ(MOSCOW_RIVER_PATH[0].z));MOSCOW_RIVER_PATH.slice(1).forEach(p=>ctx.lineTo(mapX(p.x),mapZ(p.z)));ctx.strokeStyle='#39708a';ctx.lineWidth=Math.max(9,width*20/WORLD.w);ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();
+ ctx.beginPath();ctx.moveTo(mapX(MOSCOW_RIVER_PATH[0].x),mapZ(MOSCOW_RIVER_PATH[0].z));MOSCOW_RIVER_PATH.slice(1).forEach(p=>ctx.lineTo(mapX(p.x),mapZ(p.z)));ctx.strokeStyle='#6e9eae';ctx.lineWidth=Math.max(1.2,width*1.3/WORLD.w);ctx.stroke();
+ WORLD.gridX.forEach(x=>{ctx.fillStyle='#8d918a';ctx.fillRect(mapX(x)-7*sx,mapZ(riverZAt(x))-13*sz,14*sx,26*sz)});
+ ctx.fillStyle='#315c40';ctx.font='900 '+Math.max(8,width/65)+'px Arial';ctx.fillText('МОСКВА-СИТИ',mapX(150)-20*sx,mapZ(-75)-15*sz);ctx.fillText('КРЕМЛЬ',mapX(30),mapZ(25)-18*sz);ctx.fillText('ЛУЖНИКИ',mapX(-90),mapZ(125)-14*sz);
  ctx.fillStyle='#70845f';ctx.fillRect(mapX(-53.5),mapZ(6.5),47*sx,37*sz);
  ctx.fillStyle='#b8b3a5';ctx.fillRect(mapX(-113.5),mapZ(-93.5),47*sx,37*sz);
  ctx.fillStyle='#454c4b';WORLD.gridX.forEach(x=>ctx.fillRect(mapX(x)-WORLD.road*sx/2,0,WORLD.road*sx,height));
@@ -1452,6 +1642,7 @@ $('mapClearRoute').addEventListener('click',clearNavigationDestination);
 $('mapFollowMission').addEventListener('click',()=>{navigation.manualTarget=null;refreshNavigation(true);updateNavigationUI();toast('Навигатор следует за целью задания')});
 function updateMarkers(t){markers.forEach(m=>{m.group.position.y=.2+Math.sin(t/370)*.15;m.group.rotation.y=t/2600})}
 function npcPositionBlocked(x,z,npc){
+ if(riverBlocks(x,z))return true;
  if(Math.abs(x)>WORLD.w/2-2||Math.abs(z)>WORLD.d/2-2)return true;
  if(!player.inCar&&Math.hypot(player.pos.x-x,player.pos.z-z)<.72)return true;
  for(const b of solids)if(circleRectHit(x,z,.34,b))return true;
