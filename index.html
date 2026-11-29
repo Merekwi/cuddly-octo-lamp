@@ -1472,7 +1472,7 @@ function firePoliceTaser(officer){
  if(!officer||!officer.alive)return false;
  const from=officer.group.position.clone().add(new THREE.Vector3(0,1.48,0));
  const target=player.pos.clone().add(new THREE.Vector3(0,1.05,0)),delta=target.clone().sub(from),distance=delta.length();
- if(distance>11.5||distance<.5)return false;
+ if(distance>16.5||distance<.5)return false;
  const direction=delta.clone().normalize(),clearance=nearestSolidDistance(from,direction,distance,player.inCar);
  if(clearance<distance-.55)return false;
  createBulletLine(from,target,0x5bd8ff);
@@ -1511,40 +1511,47 @@ function updatePoliceOfficer(dt){
  if(!policeOfficer.alive){removePoliceOfficer();police.state='approach';police.approach=null;return}
  const p=policeOfficer.group.position,target=player.inCar?getDoorWorldPosition(player.inCar,-1,3.1):player.pos,d=Math.hypot(target.x-p.x,target.z-p.z),now=performance.now();
  if(policeOfficer.state==='close_arrest'){
-  if(d>3.15){const moved=moveNpcAgent(policeOfficer,player.pos.x,player.pos.z,3.4,dt);policeOfficer.walk+=dt;const swing=Math.sin(policeOfficer.walk*8)*(moved?.28:.02);if(policeOfficer.limbs){policeOfficer.limbs.legs[0].rotation.x=swing;policeOfficer.limbs.legs[1].rotation.x=-swing}return}
+  if(d>3.15){const moved=moveNpcAgent(policeOfficer,player.pos.x,player.pos.z,4.8,dt);policeOfficer.walk+=dt;const swing=Math.sin(policeOfficer.walk*8)*(moved?.28:.02);if(policeOfficer.limbs){policeOfficer.limbs.legs[0].rotation.x=swing;policeOfficer.limbs.legs[1].rotation.x=-swing}return}
   arrestPlayerByPolice();return;
  }
  if(d>18){
   removePoliceOfficer();police.state='approach';police.approach=null;police.routeTarget=null;police.blockedTime=0;return;
  }
- if(d>8.5){
-  police.state='officer_approach';const moved=moveNpcAgent(policeOfficer,target.x,target.z,5.35,dt);
-  policeOfficer.walk+=dt;const swing=Math.sin(policeOfficer.walk*8)*(moved?.29:.02);
-  if(policeOfficer.limbs){policeOfficer.limbs.legs[0].rotation.x=swing;policeOfficer.limbs.legs[1].rotation.x=-swing;policeOfficer.limbs.arms[0].rotation.x=-swing*.75;policeOfficer.limbs.arms[1].rotation.x=swing*.75}
-  return;
- }
- police.state='talk';
- if(playerStunnedUntil>now){if(d<3.25)arrestPlayerByPolice();return}
  policeOfficer.patience=Math.max(0,(policeOfficer.patience??8.5)-dt);
+ if(!policeOfficer.warnedOnce&&policeOfficer.patience<4.6){
+  policeOfficer.warnedOnce=true;toast('ПОЛИЦИЯ: Последнее предупреждение! Остановиться! Руки на виду!');
+ }
  if(policeOfficer.patience>0){
-  if(!policeOfficer.warnedOnce&&policeOfficer.patience<4.6){policeOfficer.warnedOnce=true;toast('ПОЛИЦИЯ: Последнее предупреждение! На землю, руки за голову!')}
-  if(policeOfficer.limbs){policeOfficer.limbs.arms[0].rotation.x=-.08;policeOfficer.limbs.arms[1].rotation.x=-.08}
-  return;
+  if(d>2.8){
+   police.state='officer_approach';const moved=moveNpcAgent(policeOfficer,target.x,target.z,6.15,dt);
+   policeOfficer.walk+=dt;const swing=Math.sin(policeOfficer.walk*8)*(moved?.3:.02);
+   if(policeOfficer.limbs){policeOfficer.limbs.legs[0].rotation.x=swing;policeOfficer.limbs.legs[1].rotation.x=-swing;policeOfficer.limbs.arms[0].rotation.x=-swing*.8;policeOfficer.limbs.arms[1].rotation.x=swing*.8}
+   return;
+  }
+  police.state='talk';return;
  }
  if(!policeOfficer.weaponMode){
   policeOfficer.weaponMode=(player.wanted>=4||now<(policeOfficer.underFireUntil||0))?'firearm':'taser';
   policeOfficer.aimTime=0;policeOfficer.shotCooldown=0;policeOfficer.weaponMesh.visible=true;
-  toast(policeOfficer.weaponMode==='taser'?'ПОЛИЦИЯ: Не двигаетесь? Применяю электрошокер!':'ПОЛИЦИЯ: Вооружённое сопротивление! Оружие на землю!');
+  toast(policeOfficer.weaponMode==='taser'?'ПОЛИЦИЯ: Приказ проигнорирован. Применяю электрошокер!':'ПОЛИЦИЯ: Вооружённое сопротивление! Оружие на землю!');
  }
- policeOfficer.aimTime+=dt;policeOfficer.shotCooldown=Math.max(0,(policeOfficer.shotCooldown||0)-dt);
+ if(d>16.5){
+  police.state='officer_approach';const moved=moveNpcAgent(policeOfficer,target.x,target.z,6.4,dt);
+  policeOfficer.walk+=dt;const swing=Math.sin(policeOfficer.walk*8)*(moved?.3:.02);
+  if(policeOfficer.limbs){policeOfficer.limbs.legs[0].rotation.x=swing;policeOfficer.limbs.legs[1].rotation.x=-swing;policeOfficer.limbs.arms[0].rotation.x=-swing*.8;policeOfficer.limbs.arms[1].rotation.x=swing*.8}
+  return;
+ }
+ police.state='talk';policeOfficer.aimTime+=dt;policeOfficer.shotCooldown=Math.max(0,(policeOfficer.shotCooldown||0)-dt);
  if(policeOfficer.limbs){policeOfficer.limbs.arms[0].rotation.x=-1.15;policeOfficer.limbs.arms[1].rotation.x=-1.28}
- if(policeOfficer.aimTime<.85)return;
+ if(policeOfficer.aimTime<.68)return;
  if(policeOfficer.weaponMode==='taser'){
   if(firePoliceTaser(policeOfficer)){policeOfficer.weaponMesh.visible=false;return}
-  policeOfficer.patience=1.4;policeOfficer.weaponMode=null;policeOfficer.weaponMesh.visible=false;toast('Офицер меняет позицию, пытаясь найти линию для тайзера');return;
+  const side=new THREE.Vector3(Math.cos(policeOfficer.group.rotation.y),0,-Math.sin(policeOfficer.group.rotation.y));
+  moveNpcAgent(policeOfficer,player.pos.x+side.x*2.8,player.pos.z+side.z*2.8,2.5,dt);
+  policeOfficer.aimTime=.15;return;
  }
  if(policeOfficer.shotCooldown<=0){
-  firePoliceShot(policeOfficer);policeOfficer.shotCooldown=1.12;policeOfficer.aimTime=.85;
+  firePoliceShot(policeOfficer);policeOfficer.shotCooldown=1.12;policeOfficer.aimTime=.68;
  }
 }
 function wantedLogic(dt){
