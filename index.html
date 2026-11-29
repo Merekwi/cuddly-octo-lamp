@@ -157,15 +157,15 @@ const weaponInfo={
  shotgun:{name:'Дробовик',price:2600,damage:22,rate:.85,mag:6,range:30},
  smg:{name:'Пистолет-пулемёт',price:4200,damage:18,rate:.095,mag:30,range:48}
 };
-const START_POS={x:-91,z:-62,yaw:Math.PI/2};
-const baseState={x:START_POS.x,z:START_POS.z,yaw:START_POS.yaw,money:2500,done:0,mission:null,stage:0,health:100,fuel:100,wanted:0,ownedCar:false,weapons:['unarmed'],equipped:'unarmed',ammo:{pistol:36,shotgun:12,smg:90},lastShot:0,lastDamage:0,mapVersion:2,prologueSeen:false};
+const START_POS={x:-91,z:-62,yaw:-Math.PI/2};
+const baseState={x:START_POS.x,z:START_POS.z,yaw:START_POS.yaw,money:2500,done:0,mission:null,stage:0,health:100,fuel:100,wanted:0,ownedCar:false,weapons:['unarmed'],equipped:'unarmed',ammo:{pistol:36,shotgun:12,smg:90},lastShot:0,lastDamage:0,mapVersion:2,prologueSeen:false,orientationVersion:1};
 let saved={...baseState,ammo:{...baseState.ammo}};
 let hasExistingSave=false;
-function loadSave(){try{const raw=localStorage.getItem(saveKey),s=JSON.parse(raw||'null');if(s&&typeof s==='object'){hasExistingSave=true;saved={...baseState,...s,ammo:{...baseState.ammo,...(s.ammo||{})},weapons:Array.isArray(s.weapons)?s.weapons:['unarmed']};saved.prologueSeen=s.prologueSeen===true||s.prologueSeen===undefined;if(!s.mapVersion||s.mapVersion<2||!Number.isFinite(saved.x)||!Number.isFinite(saved.z)){saved.x=START_POS.x;saved.z=START_POS.z;saved.yaw=START_POS.yaw;saved.mapVersion=2;}}}catch(e){saved={...baseState,ammo:{...baseState.ammo}}}}
+function loadSave(){try{const raw=localStorage.getItem(saveKey),s=JSON.parse(raw||'null');if(s&&typeof s==='object'){hasExistingSave=true;saved={...baseState,...s,ammo:{...baseState.ammo,...(s.ammo||{})},weapons:Array.isArray(s.weapons)?s.weapons:['unarmed']};saved.prologueSeen=s.prologueSeen===true||s.prologueSeen===undefined;if((s.orientationVersion||0)<1){saved.yaw=-saved.yaw;saved.orientationVersion=1;}if(!s.mapVersion||s.mapVersion<2||!Number.isFinite(saved.x)||!Number.isFinite(saved.z)){saved.x=START_POS.x;saved.z=START_POS.z;saved.yaw=START_POS.yaw;saved.mapVersion=2;}}}catch(e){saved={...baseState,ammo:{...baseState.ammo}}}}
 function save(silent){try{localStorage.setItem(saveKey,JSON.stringify(saved));if(!silent)toast('Игра сохранена')}catch(e){if(!silent)toast('Не удалось сохранить игру')}}
 loadSave();
 const player={pos:new THREE.Vector3(saved.x,0,saved.z),yaw:saved.yaw,health:saved.health,fuel:saved.fuel,money:saved.money,done:saved.done,mission:saved.mission,stage:saved.stage,wanted:saved.wanted,ownedCar:saved.ownedCar,weapons:saved.weapons,equipped:saved.equipped,ammo:saved.ammo,inCar:null};
-function syncSave(){saved={...saved,x:player.pos.x,z:player.pos.z,yaw:player.yaw,money:player.money,health:player.health,fuel:player.fuel,done:player.done,mission:player.mission,stage:player.stage,wanted:player.wanted,ownedCar:player.ownedCar,weapons:player.weapons,equipped:player.equipped,ammo:player.ammo,prologueSeen:saved.prologueSeen===true}}
+function syncSave(){saved={...saved,x:player.pos.x,z:player.pos.z,yaw:player.yaw,money:player.money,health:player.health,fuel:player.fuel,done:player.done,mission:player.mission,stage:player.stage,wanted:player.wanted,ownedCar:player.ownedCar,weapons:player.weapons,equipped:player.equipped,ammo:player.ammo,prologueSeen:saved.prologueSeen===true,orientationVersion:1}}
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');toastTimer=2.2}
 function material(color,roughness){return new THREE.MeshStandardMaterial({color,roughness:roughness===undefined?.85:roughness})}
 function box(w,h,d,mat,x,y,z,parent){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;(parent||scene).add(m);return m}
@@ -290,7 +290,7 @@ function refreshGun(){gunGroup.clear();const type=player.equipped;$('crosshair')
 refreshGun();
 const playerVelocity=new THREE.Vector3();
 const mobileMove={x:0,y:0};
-let cameraYaw=player.yaw,cameraPitch=.19,cameraDistance=6.4,cameraCurrentDistance=6.4,pointerLocked=false,carjackState=null,carExitState=null,lastMouseLookTime=0;
+let cameraYaw=-player.yaw,cameraPitch=.19,cameraDistance=6.4,cameraCurrentDistance=6.4,pointerLocked=false,carjackState=null,carExitState=null,lastMouseLookTime=0;
 let walkPhase=0,moveBlend=0,cameraFocusInitialized=false,joystickPointer=null,touchLookPointer=null,touchLookLast={x:0,y:0};
 const cameraFocus=new THREE.Vector3(),cameraFocusTarget=new THREE.Vector3(),cameraGoal=new THREE.Vector3(),cameraDirection=new THREE.Vector3(),cameraRight=new THREE.Vector3(),cameraOffset=new THREE.Vector3();
 const cameraUp=new THREE.Vector3(0,1,0);
@@ -356,9 +356,9 @@ function beginCarExit(){
 function updateCarActions(dt){
  if(carjackState){
   const s=carjackState;s.elapsed+=dt;const t=THREE.MathUtils.clamp(s.elapsed/.82,0,1),ease=t*t*(3-2*t);player.pos.lerpVectors(s.start,s.target,ease);
-  const facing=Math.atan2(s.car.x-player.pos.x,-(s.car.z-player.pos.z));player.yaw=s.startYaw+angleDelta(s.startYaw,facing)*(1-Math.exp(-dt*10));
+  const dx=s.car.x-player.pos.x,dz=s.car.z-player.pos.z,facing=Math.atan2(-dx,-dz);player.yaw=s.startYaw+angleDelta(s.startYaw,facing)*(1-Math.exp(-dt*10));
   setDoorOpen(s.car,s.side,THREE.MathUtils.clamp((s.elapsed-.52)/.35,0,1));
-  if(s.elapsed>=s.duration){setDoorOpen(s.car,s.side,0);const car=s.car;player.inCar=car;car.player=true;car.speed=0;player.pos.set(car.x,0,car.z);player.yaw=car.yaw;cameraYaw=car.yaw;if(!car.personal){player.wanted=Math.min(5,Math.max(1,player.wanted+1));toast('Двигатель запущен. Полиция заметила угон!')}else toast('Ты сел за руль');carjackState=null;updateHUD();syncSave();save(true)}
+  if(s.elapsed>=s.duration){setDoorOpen(s.car,s.side,0);const car=s.car;player.inCar=car;car.player=true;car.speed=0;player.pos.set(car.x,0,car.z);player.yaw=car.yaw;cameraYaw=-car.yaw;if(!car.personal){player.wanted=Math.min(5,Math.max(1,player.wanted+1));toast('Двигатель запущен. Полиция заметила угон!')}else toast('Ты сел за руль');carjackState=null;updateHUD();syncSave();save(true)}
   return true;
  }
  if(carExitState){const s=carExitState;s.elapsed+=dt;setDoorOpen(s.car,s.side,1-THREE.MathUtils.clamp(s.elapsed/s.duration,0,1));if(s.elapsed>=s.duration){setDoorOpen(s.car,s.side,0);carExitState=null}return true}
@@ -440,8 +440,8 @@ makeParkingSlot(54.92,-34,0);makeParkingSlot(65.08,31,Math.PI);
 makeParkingSlot(-65.08,-31,Math.PI);makeParkingSlot(-54.92,34,0);
 function circleRectHit(x,z,r,b){const qx=THREE.MathUtils.clamp(x,b.x-b.hx,b.x+b.hx),qz=THREE.MathUtils.clamp(z,b.z-b.hz,b.z+b.hz);return (x-qx)*(x-qx)+(z-qz)*(z-qz)<r*r}
 function circleOBBHit(x,z,r,c){const dx=x-c.x,dz=z-c.z,co=Math.cos(c.yaw),si=Math.sin(c.yaw),lx=dx*co-dz*si,lz=dx*si+dz*co,qx=THREE.MathUtils.clamp(lx,-c.halfW,c.halfW),qz=THREE.MathUtils.clamp(lz,-c.halfL,c.halfL);return (lx-qx)**2+(lz-qz)**2<r*r}
-function projRadius(hx,hz,yaw,ax,az){const ux=Math.cos(yaw),uz=Math.sin(yaw),vx=-Math.sin(yaw),vz=Math.cos(yaw);return hx*Math.abs(ax*ux+az*uz)+hz*Math.abs(ax*vx+az*vz)}
-function obbHit(a,b){const dx=b.x-a.x,dz=b.z-a.z,axes=[[Math.cos(a.yaw),Math.sin(a.yaw)],[-Math.sin(a.yaw),Math.cos(a.yaw)],[Math.cos(b.yaw),Math.sin(b.yaw)],[-Math.sin(b.yaw),Math.cos(b.yaw)]];for(const ax of axes){const distance=Math.abs(dx*ax[0]+dz*ax[1]),ra=projRadius(a.halfW,a.halfL,a.yaw,ax[0],ax[1]),rb=projRadius(b.halfW,b.halfL,b.yaw,ax[0],ax[1]);if(distance>ra+rb)return false}return true}
+function projRadius(hx,hz,yaw,ax,az){const ux=Math.cos(yaw),uz=-Math.sin(yaw),vx=Math.sin(yaw),vz=Math.cos(yaw);return hx*Math.abs(ax*ux+az*uz)+hz*Math.abs(ax*vx+az*vz)}
+function obbHit(a,b){const dx=b.x-a.x,dz=b.z-a.z,axes=[[Math.cos(a.yaw),-Math.sin(a.yaw)],[Math.sin(a.yaw),Math.cos(a.yaw)],[Math.cos(b.yaw),-Math.sin(b.yaw)],[Math.sin(b.yaw),Math.cos(b.yaw)]];for(const ax of axes){const distance=Math.abs(dx*ax[0]+dz*ax[1]),ra=projRadius(a.halfW,a.halfL,a.yaw,ax[0],ax[1]),rb=projRadius(b.halfW,b.halfL,b.yaw,ax[0],ax[1]);if(distance>ra+rb)return false}return true}
 function carRect(c){return{x:c.x,z:c.z,yaw:c.yaw,halfW:c.halfW,halfL:c.halfL}}
 function carBlocked(c,x,z,yaw){const test={x,z,yaw,halfW:c.halfW,halfL:c.halfL};if(Math.abs(x)>WORLD.w/2-3||Math.abs(z)>WORLD.d/2-3)return true;for(const b of solids)if(obbHit(test,{...b,halfW:b.hx,halfL:b.hz}))return true;for(const npc of pedestrians){if(npc.alive&&circleOBBHit(npc.group.position.x,npc.group.position.z,.48,test))return true}for(const other of cars){if(other===c||!other.alive)continue;if(obbHit(test,carRect(other)))return true}return false}
 function playerBlocked(x,z){if(Math.abs(x)>WORLD.w/2-2||Math.abs(z)>WORLD.d/2-2)return true;for(const b of solids)if(circleRectHit(x,z,.42,b))return true;if(!player.inCar)for(const c of cars){if(!c.alive)continue;if(circleOBBHit(x,z,.55,c))return true}for(const n of pedestrians){if(n.alive&&Math.hypot(n.group.position.x-x,n.group.position.z-z)<.7)return true}return false}
@@ -479,7 +479,7 @@ function nearPos(pos,p,r){return Math.hypot(pos.x-p.x,pos.z-p.z)<r}
 function closestInteraction(){if(player.inCar){for(const k of ['gas','garage']){const p=shopPoints[k];if(Math.hypot(player.pos.x-p.x,player.pos.z-p.z)<8)return{label:k==='gas'?'Заправить автомобиль · 350 ₽':'Ремонт автомобиля · 450 ₽',pos:p,distance:0,action:k}}return{label:'Выйти из автомобиля',pos:player.pos,distance:0,action:'exit'}}let options=[{label:'Открыть оружейный магазин',pos:shopPoints.weapon,action:'weapon'},{label:player.done===0?'Поговорить с Лёхой':'Обсудить новую работу с Лёхой',pos:shopPoints.mission,action:'mission'},{label:'Заправить автомобиль',pos:shopPoints.gas,action:'gas'},{label:'Открыть автосервис',pos:shopPoints.garage,action:'garage'},{label:'Обратиться в клинику',pos:shopPoints.clinic,action:'clinic'}];if(player.mission!==null){const m=missions[player.mission];options.push({label:player.stage===0?'Забрать: '+m.pickupTask:'Доставить: '+m.deliveryTask,pos:player.stage===0?m.pickup:m.drop,action:'target'})}cars.forEach(c=>{if(!c.player&&!c.police&&c.axis==='parked')options.push({label:c.personal?'Сесть за руль':'Угнать автомобиль',pos:c,action:'car'})});let best=null;for(const o of options){const d=Math.hypot(player.pos.x-o.pos.x,player.pos.z-o.pos.z);if(d<(o.action==='car'?4.5:5.7)&&(!best||d<best.distance))best={...o,distance:d}}return best}
 function updatePrompt(){const q=closestInteraction();$('prompt').classList.toggle('show',!!q);$('promptText').textContent=q?q.label:''}
 function playCutscene(title,lines,done){
- const now=performance.now(),target=player.pos.clone(),direction=new THREE.Vector3(Math.sin(player.yaw),0,-Math.cos(player.yaw)),side=new THREE.Vector3(direction.z,0,-direction.x);
+ const now=performance.now(),target=player.pos.clone(),direction=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw)),side=new THREE.Vector3(direction.z,0,-direction.x);
  const normalized=lines.map(line=>typeof line==='string'?{speaker:'РАССКАЗЧИК',text:line}:{speaker:line.speaker||'РАССКАЗЧИК',text:line.text||''});
  const lineDuration=3400,totalDuration=Math.max(6800,normalized.length*lineDuration);
  const p1=target.clone().add(new THREE.Vector3(15,9,19));
@@ -494,7 +494,7 @@ function playCutscene(title,lines,done){
  $('cutProgress').textContent='СЦЕНА 01 / 03';$('cutProgressBar').style.transform='scaleX(0)';
  $('cutText').classList.remove('caption-enter');void $('cutText').offsetWidth;$('cutText').classList.add('caption-enter');
 }
-function finishCutscene(){if(!cinematic)return;const active=cinematic,fn=active.done;cinematic=null;$('cinematic').classList.remove('active');camera.fov=active.previousFov||66;camera.updateProjectionMatrix();if(fn)fn();if(started&&!paused){cameraYaw=player.yaw;updateThirdPersonCamera(.25)}}
+function finishCutscene(){if(!cinematic)return;const active=cinematic,fn=active.done;cinematic=null;$('cinematic').classList.remove('active');camera.fov=active.previousFov||66;camera.updateProjectionMatrix();if(fn)fn();if(started&&!paused){cameraYaw=-player.yaw;updateThirdPersonCamera(.25)}}
 $('skipCut').addEventListener('click',finishCutscene);
 function updateCutscene(now){
  if(!cinematic)return;
@@ -545,8 +545,8 @@ function createBulletLine(a,b,color){const geo=new THREE.BufferGeometry().setFro
 const raycaster=new THREE.Raycaster();
 function fireWeapon(){if(!started||paused||cinematic||shopOpen||phoneOpen)return;if(player.inCar){toast('Выйди из машины, чтобы стрелять');return}const type=player.equipped;if(type==='unarmed'){toast('В магазине можно купить оружие');return}const w=weaponInfo[type],now=performance.now();if(now-player.lastShot<w.rate*1000)return;player.lastShot=now;if((player.ammo[type]||0)<=0){toast('Патроны закончились. Загляни в оружейный магазин.');return}player.ammo[type]--;let hitAny=false;const shots=type==='shotgun'?5:1;for(let i=0;i<shots;i++){const direction=new THREE.Vector3();camera.getWorldDirection(direction);if(shots>1){direction.x+=(Math.random()-.5)*.11;direction.y+=(Math.random()-.5)*.08;direction.z+=(Math.random()-.5)*.11;direction.normalize()}raycaster.set(camera.position.clone(),direction);raycaster.far=w.range;const targets=pedestrians.filter(n=>n.alive).flatMap(n=>n.group.children);const hits=raycaster.intersectObjects(targets,false);const end=camera.position.clone().add(direction.clone().multiplyScalar(w.range));const wallDistance=nearestSolidDistance(camera.position,direction,w.range);if(hits.length&&hits[0].distance<wallDistance){const h=hits[0],npc=h.object.userData.npc;if(npc&&npc.alive){npc.hp-=w.damage;if(npc.hp<=0){npc.alive=false;scene.remove(npc.group);player.money+=npc.type==='enemy'?180:0;if(npc.type==='civilian')player.wanted=Math.min(5,player.wanted+2);else player.wanted=Math.max(1,player.wanted);toast(npc.type==='enemy'?'Противник выведен из строя':'Полиция получила вызов')}hitAny=true;end.copy(h.point)}}createBulletLine(camera.position.clone(),end,0xffd18a)}if(!hitAny&&type==='pistol')toast('Выстрел');updateHUD();syncSave();save(true)}
 canvas.addEventListener('pointerdown',e=>{if(e.button===0&&pointerLocked)fireWeapon()});$('touchFire').addEventListener('pointerdown',e=>{e.preventDefault();fireWeapon()});
-function updateTraffic(dt){cars.forEach(c=>{if(c.player||c.police||c.axis==='parked'||!c.alive)return;if(c.axis==='x'){c.x+=c.dir*c.speed*dt;if(c.x>WORLD.w/2+6)c.x=-WORLD.w/2-6;if(c.x<-WORLD.w/2-6)c.x=WORLD.w/2+6;c.yaw=c.dir>0?Math.PI/2:-Math.PI/2}else{c.z+=c.dir*c.speed*dt;if(c.z>WORLD.d/2+6)c.z=-WORLD.d/2-6;if(c.z<-WORLD.d/2-6)c.z=WORLD.d/2+6;c.yaw=c.dir>0?Math.PI:0}c.group.position.set(c.x,.13,c.z);c.group.rotation.y=c.yaw})}
-function wantedLogic(dt){if(player.wanted>0&&!police){police=createCar(player.pos.x+25,player.pos.z+25,0,0xe9e8dd,{police:true});police.police=true;police.speed=0}if(police&&player.wanted>0){const dx=player.pos.x-police.x,dz=player.pos.z-police.z,angle=Math.atan2(dx,-dz);let diff=((angle-police.yaw+Math.PI*3)%(Math.PI*2))-Math.PI;const yaw=police.yaw+THREE.MathUtils.clamp(diff,-1.7*dt,1.7*dt),f=new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw)),nx=police.x+f.x*8*dt,nz=police.z+f.z*8*dt;if(!carBlocked(police,nx,nz,yaw)){police.x=nx;police.z=nz;police.yaw=yaw;police.group.position.set(nx,.13,nz);police.group.rotation.y=yaw}if(Math.hypot(dx,dz)<3.7&&performance.now()-player.lastDamage>2500){player.lastDamage=performance.now();player.health=Math.max(20,player.health-20);player.money=Math.max(0,player.money-250);player.wanted=0;scene.remove(police.group);cars.splice(cars.indexOf(police),1);police=null;toast('Полиция задержала тебя. Штраф 250 ₽');player.pos.set(START_POS.x,0,START_POS.z);if(player.inCar){player.inCar.player=false;player.inCar=null}updateHUD();syncSave();save(true)}}}
+function updateTraffic(dt){cars.forEach(c=>{if(c.player||c.police||c.axis==='parked'||!c.alive)return;if(c.axis==='x'){c.x+=c.dir*c.speed*dt;if(c.x>WORLD.w/2+6)c.x=-WORLD.w/2-6;if(c.x<-WORLD.w/2-6)c.x=WORLD.w/2+6;c.yaw=c.dir>0?-Math.PI/2:Math.PI/2}else{c.z+=c.dir*c.speed*dt;if(c.z>WORLD.d/2+6)c.z=-WORLD.d/2-6;if(c.z<-WORLD.d/2-6)c.z=WORLD.d/2+6;c.yaw=c.dir>0?Math.PI:0}c.group.position.set(c.x,.13,c.z);c.group.rotation.y=c.yaw})}
+function wantedLogic(dt){if(player.wanted>0&&!police){police=createCar(player.pos.x+25,player.pos.z+25,0,0xe9e8dd,{police:true});police.police=true;police.speed=0}if(police&&player.wanted>0){const dx=player.pos.x-police.x,dz=player.pos.z-police.z,angle=Math.atan2(-dx,-dz),diff=angleDelta(police.yaw,angle),yaw=police.yaw+THREE.MathUtils.clamp(diff,-1.7*dt,1.7*dt),f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),nx=police.x+f.x*8*dt,nz=police.z+f.z*8*dt;if(!carBlocked(police,nx,nz,yaw)){police.x=nx;police.z=nz;police.yaw=yaw;police.group.position.set(nx,.13,nz);police.group.rotation.y=yaw}if(Math.hypot(dx,dz)<3.7&&performance.now()-player.lastDamage>2500){player.lastDamage=performance.now();player.health=Math.max(20,player.health-20);player.money=Math.max(0,player.money-250);player.wanted=0;scene.remove(police.group);cars.splice(cars.indexOf(police),1);police=null;toast('Полиция задержала тебя. Штраф 250 ₽');player.pos.set(START_POS.x,0,START_POS.z);if(player.inCar){player.inCar.player=false;player.inCar=null}updateHUD();syncSave();save(true)}}}
 function readMovementInput(){
  const forward=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-mobileMove.y;
  const strafe=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+mobileMove.x;
@@ -577,7 +577,7 @@ function updateOnFootMovement(dt){
  const actualSpeed=Math.hypot(moved.x,moved.z)/Math.max(dt,1e-5);
  const velocitySpeed=playerVelocity.length();
  if(moving&&velocitySpeed>.18){
-  const desiredYaw=Math.atan2(playerVelocity.x,-playerVelocity.z);
+  const desiredYaw=Math.atan2(-playerVelocity.x,-playerVelocity.z);
   const turnRate=sprint?8.2:10.5;
   player.yaw+=angleDelta(player.yaw,desiredYaw)*(1-Math.exp(-dt*turnRate));
  }
@@ -603,13 +603,13 @@ function updateVehicleMovement(dt){
  c.steer=(c.steer||0)+(steer-(c.steer||0))*steerBlend;
  const speedFactor=THREE.MathUtils.clamp(Math.abs(c.speed)/5.2,0,1);
  const steeringGain=(handbrake?1.55:1.22)/(1+Math.abs(c.speed)*.018);
- const yaw=c.yaw+c.steer*dt*steeringGain*speedFactor*(c.speed<-.1?-1:1);
- const forward=new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw));
+ const yaw=c.yaw-c.steer*dt*steeringGain*speedFactor*(c.speed<-.1?-1:1);
+ const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
  const oldSpeed=c.speed;
  moveCar(c,forward.x*c.speed*dt,forward.z*c.speed*dt,yaw);
  if(Math.abs(oldSpeed)>0.1&&Math.abs(c.speed)<Math.abs(oldSpeed)*.4)c.speed=0;
  player.pos.set(c.x,0,c.z);player.yaw=c.yaw;
- if(performance.now()-lastMouseLookTime>950)cameraYaw+=angleDelta(cameraYaw,c.yaw)*(1-Math.exp(-dt*1.8));
+ if(performance.now()-lastMouseLookTime>950)cameraYaw+=angleDelta(cameraYaw,-c.yaw)*(1-Math.exp(-dt*1.8));
  player.fuel=Math.max(0,player.fuel-Math.abs(c.speed)*dt*.012);
 }
 function updateGame(dt,now){
@@ -638,7 +638,7 @@ function updateGame(dt,now){
 function updateBullets(dt){for(let i=bullets.length-1;i>=0;i--){const b=bullets[i];b.life-=dt;if(b.life<=0){scene.remove(b.mesh);b.mesh.geometry.dispose();b.mesh.material.dispose();bullets.splice(i,1)}}}
 function animate(now){requestAnimationFrame(animate);const dt=Math.min(.04,(now-lastFrame)/1000||0);lastFrame=now;if(cinematic)updateCutscene(now);else if(started&&!paused)updateGame(dt,now);updateBullets(dt);renderer.render(scene,camera);updateMini()}
 requestAnimationFrame(animate);
-function startGame(){if(started)return;started=true;$('startScreen').style.display='none';$('hud').style.display='block';$('mobileControls').style.display=(navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches)?'flex':'none';cameraYaw=player.yaw;cameraPitch=.19;cameraDistance=7;cameraCurrentDistance=7;playerVelocity.set(0,0,0);playerGroup.position.set(player.pos.x,.14,player.pos.z);playerGroup.rotation.y=player.yaw;setTargetMarker();updateHUD();
+function startGame(){if(started)return;started=true;$('startScreen').style.display='none';$('hud').style.display='block';$('mobileControls').style.display=(navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches)?'flex':'none';cameraYaw=-player.yaw;cameraPitch=.19;cameraDistance=7;cameraCurrentDistance=7;playerVelocity.set(0,0,0);playerGroup.position.set(player.pos.x,.14,player.pos.z);playerGroup.rotation.y=player.yaw;setTargetMarker();updateHUD();
  const firstArrival=!saved.prologueSeen&&player.done===0&&player.mission===null&&nearPos(player.pos,shopPoints.mission,12);
  if(firstArrival){saved.prologueSeen=true;syncSave();save(true);playCutscene('ПЕРВЫЕ ЧАСЫ В МОСКВЕ',[{speaker:'РАССКАЗЧИК · 06:17',text:'Поезд ушёл несколько минут назад. Ты стоишь на привокзальной площади с рюкзаком и 2 500 рублями. Впереди незнакомый город, а в телефоне всего один контакт.'},{speaker:'РАССКАЗЧИК',text:'Лёха обещал встретить тебя и помочь с работой. Но, судя по последнему сообщению, он опять задерживается.'},{speaker:'СООБЩЕНИЕ · ЛЁХА',text:'«Я у бокового входа, возле остановки. Куртка коричневая. Подходи, я на месте».'}],()=>{toast('Лёха ждёт у вокзала. Подойди к нему и нажми E.')});}
  else{saved.prologueSeen=true;syncSave();save(true);if(player.mission!==null)toast(player.stage===0?'Задание восстановлено. Продолжай с отмеченной точки.':'Доставка восстановлена. Следуй к месту назначения.');else if(player.done===0)toast('История уже началась. Найди Лёху у привокзальной площади.');else if(player.done<missions.length)toast('Сохранение загружено. Лёха ждёт у вокзала.');else toast('Сохранение загружено. Основная история пройдена.');}
@@ -665,6 +665,6 @@ $('touchInteract').addEventListener('pointerdown',e=>{e.preventDefault();interac
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight,false)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&started&&!paused&&!cinematic){paused=true;$('pauseScreen').style.display='flex';syncSave();save(true)}});
 setInterval(()=>{if(started&&!paused){syncSave();save(true)}},15000);
-updateAtmosphere();updateHUD();if(player.mission!==null)setTargetMarker();refreshGun();cameraYaw=player.yaw;updateThirdPersonCamera(1);</script>
+updateAtmosphere();updateHUD();if(player.mission!==null)setTargetMarker();refreshGun();cameraYaw=-player.yaw;updateThirdPersonCamera(1);</script>
 </body>
 </html>
