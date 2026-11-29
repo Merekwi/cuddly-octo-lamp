@@ -68,7 +68,7 @@
 .weapon-hud{min-width:190px;padding:13px 15px;border-color:#c8f05a45;background:linear-gradient(145deg,#17211feF,#091112ee);box-shadow:0 16px 38px #0008;text-align:left}.weapon-hud:before{content:"LOADOUT";display:block;color:#c8f05a;font-size:8px;font-weight:950;letter-spacing:.22em;margin-bottom:5px}.weapon-hud small{font-size:8px;letter-spacing:.18em}.weapon-hud strong{font-size:16px;letter-spacing:-.02em}.weapon-hud span{display:block;margin-top:5px;font-size:11px;color:#e4c98c;font-variant-numeric:tabular-nums}.crosshair{width:24px;height:24px;border:0;border-radius:0;box-shadow:none;transition:transform .12s}.crosshair:before,.crosshair:after{content:"";position:absolute;background:#f2f4e9;box-shadow:0 1px 3px #000}.crosshair:before{width:2px;height:24px;left:11px;top:0}.crosshair:after{height:2px;width:24px;left:0;top:11px}.crosshair.aiming{transform:translate(-50%,-50%) scale(.72)}.crosshair.aiming:before,.crosshair.aiming:after{background:#c8f05a}.inventory-card{width:min(680px,100%);background:linear-gradient(145deg,#202d29,#0d1517);border-color:#c8f05a35}.inventory-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.inventory-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.inventory-slot{position:relative;min-height:130px;padding:14px;border:1px solid #ffffff20;border-radius:12px;background:linear-gradient(145deg,#ffffff0d,#ffffff04);display:flex;flex-direction:column;justify-content:space-between}.inventory-slot.equipped{border-color:#c8f05a99;background:linear-gradient(145deg,#c8f05a18,#ffffff05)}.inventory-slot strong{font-size:14px}.inventory-slot small{color:#aebbb2;font-size:10px;line-height:1.5}.inventory-slot button{border:1px solid #ffffff2a;border-radius:8px;padding:9px;background:#ffffff0b;color:#f1f3eb;font-weight:850;font-size:10px;cursor:pointer}.inventory-slot.equipped button{background:var(--lime);color:#182017;border:0}.inventory-meta{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.inventory-meta span{padding:7px 9px;border:1px solid #ffffff18;border-radius:8px;background:#ffffff08;color:#c4cec5;font-size:10px}.aim-hint{position:absolute;right:18px;bottom:104px;color:#dce5da99;font-size:9px;letter-spacing:.08em;text-shadow:0 2px 6px #000}
 @media(max-width:700px){.weapon-hud{bottom:151px;min-width:126px;padding:8px 9px}.weapon-hud:before{font-size:7px}.weapon-hud strong{font-size:12px}.weapon-hud span{font-size:9px}.aim-hint{display:none}.inventory-grid{grid-template-columns:1fr 1fr}.inventory-slot{min-height:120px;padding:10px}.inventory-slot strong{font-size:12px}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
 <canvas id="game3d"></canvas>
@@ -135,17 +135,22 @@
 </script>
 <script type="module">
 import * as THREE from 'three';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {BokehPass} from 'three/addons/postprocessing/BokehPass.js';
 const $=id=>document.getElementById(id);
 const canvas=$('game3d'),mini=$('minimap'),mctx=mini.getContext('2d');
-let renderer,scene,camera,clock;
+let renderer,scene,camera,clock,composer=null,bokehPass=null;
+const lowPowerDevice=matchMedia('(pointer:coarse)').matches||innerWidth<760;
 try{
  renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance',precision:'highp'});
- const lowPower=matchMedia('(pointer:coarse)').matches||innerWidth<760;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,lowPower?1.15:1.55));renderer.setSize(innerWidth,innerHeight,false);
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,lowPowerDevice?1.05:1.45));renderer.setSize(innerWidth,innerHeight,false);
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.sortObjects=true;
 }catch(e){$('startScreen').innerHTML='<div class="start-card"><h2>Нужен браузер с поддержкой WebGL</h2><p class="start-copy">Открой игру в актуальном Chrome или Firefox и включи аппаратное ускорение.</p></div>';throw e}
-scene=new THREE.Scene();scene.background=new THREE.Color(0x9aaeb5);scene.fog=new THREE.Fog(0x9aaeb5,110,285);
-camera=new THREE.PerspectiveCamera(66,innerWidth/innerHeight,.1,500);camera.position.set(0,18,28);
+scene=new THREE.Scene();scene.background=new THREE.Color(0x9aaeb5);scene.fog=new THREE.Fog(0x9aaeb5,180,1850);
+camera=new THREE.PerspectiveCamera(66,innerWidth/innerHeight,.1,6500);camera.position.set(0,18,28);
+if(!lowPowerDevice){try{composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));bokehPass=new BokehPass(scene,camera,{focus:13,aperture:0.000045,maxblur:0.004,width:innerWidth,height:innerHeight});composer.addPass(bokehPass);composer.setSize(innerWidth,innerHeight)}catch(e){composer=null;bokehPass=null}}
 const hemi=new THREE.HemisphereLight(0xdfe8ee,0x394237,1.75);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xffe5c2,2.25);sun.position.set(-65,95,50);sun.castShadow=true;sun.shadow.mapSize.set(matchMedia('(pointer:coarse)').matches?768:1024,matchMedia('(pointer:coarse)').matches?768:1024);sun.shadow.camera.left=-145;sun.shadow.camera.right=145;sun.shadow.camera.top=130;sun.shadow.camera.bottom=-130;sun.shadow.camera.near=1;sun.shadow.camera.far=260;sun.shadow.bias=-.00018;sun.shadow.normalBias=.035;sun.shadow.radius=4;scene.add(sun);
 function makeSkyDome(){
@@ -153,7 +158,7 @@ function makeSkyDome(){
  const grad=c.createLinearGradient(0,0,0,512);grad.addColorStop(0,'#526b85');grad.addColorStop(.42,'#8fa7b2');grad.addColorStop(.78,'#c4c4b7');grad.addColorStop(1,'#e1c5a1');c.fillStyle=grad;c.fillRect(0,0,1024,512);
  c.save();c.filter='blur(20px)';for(let i=0;i<18;i++){const x=(i*173+80)%1024,y=90+(i%5)*34;c.fillStyle='rgba(245,246,235,'+(0.08+(i%3)*.025)+')';c.beginPath();c.ellipse(x,y,85+(i%4)*24,13+(i%3)*8,-.08,0,Math.PI*2);c.fill()}c.restore();
  const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;
- const dome=new THREE.Mesh(new THREE.SphereGeometry(440,48,24),new THREE.MeshBasicMaterial({map:tex,side:THREE.BackSide,depthWrite:false,fog:false}));
+ const dome=new THREE.Mesh(new THREE.SphereGeometry(6500,48,24),new THREE.MeshBasicMaterial({map:tex,side:THREE.BackSide,depthWrite:false,fog:false}));
  dome.renderOrder=-10;dome.frustumCulled=false;scene.add(dome);return dome;
 }
 const skyDome=makeSkyDome();
@@ -2667,7 +2672,7 @@ function updateGame(dt,now){
  if(player.health<=0){if(arrestStruggle){arrestStruggle=null;$('strugglePanel').style.display='none'}player.health=35;player.money=Math.max(0,player.money-500);player.pos.set(START_POS.x,0,START_POS.z);playerVelocity.set(0,0,0);if(player.inCar){player.inCar.player=false;player.inCar=null}toast('Ты очнулся в клинике. Списано 500 ₽');updateHUD();syncSave();save(true)}
 }
 function updateBullets(dt){for(let i=bullets.length-1;i>=0;i--){const b=bullets[i];b.life-=dt;if(b.life<=0){scene.remove(b.mesh);b.mesh.geometry.dispose();b.mesh.material.dispose();bullets.splice(i,1)}}}
-function animate(now){requestAnimationFrame(animate);const dt=Math.min(.04,(now-lastFrame)/1000||0);lastFrame=now;updateStoreAnimations(dt,now);if(cinematic)updateCutscene(now);else if(started&&!paused)updateGame(dt,now);updateBullets(dt);updateImpactEffects(dt);renderer.render(scene,camera);updateMini()}
+function animate(now){requestAnimationFrame(animate);const dt=Math.min(.04,(now-lastFrame)/1000||0);lastFrame=now;updateStoreAnimations(dt,now);if(cinematic)updateCutscene(now);else if(started&&!paused)updateGame(dt,now);updateCityStreaming();updateBullets(dt);updateImpactEffects(dt);if(composer)composer.render();else renderer.render(scene,camera);updateMini()}
 requestAnimationFrame(animate);
 function startGame(){if(started)return;started=true;$('startScreen').style.display='none';$('hud').style.display='block';$('mobileControls').style.display=(navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches)?'flex':'none';cameraYaw=-player.yaw;cameraPitch=.19;cameraDistance=7;cameraCurrentDistance=7;playerVelocity.set(0,0,0);playerGroup.position.set(player.pos.x,.14,player.pos.z);playerGroup.rotation.y=player.yaw;if(player.mission!==null)restoreMissionStage();setTargetMarker();updateHUD();
  const firstArrival=!saved.prologueSeen&&player.done===0&&player.mission===null&&nearPos(player.pos,shopPoints.mission,12);
@@ -2694,9 +2699,9 @@ moveStick.addEventListener('pointerup',e=>{if(e.pointerId===joystickPointer)rese
 moveStick.addEventListener('pointercancel',resetVirtualStick);
 $('touchInteract').addEventListener('pointerdown',e=>{e.preventDefault();interact()});
 $('touchAim').addEventListener('pointerdown',e=>{e.preventDefault();if(!player.inCar){aiming=true;$('touchAim').classList.add('active');refreshGun();updateThirdPersonCamera(.08)}});['pointerup','pointercancel','pointerleave'].forEach(ev=>$('touchAim').addEventListener(ev,e=>{e.preventDefault();aiming=false;$('touchAim').classList.remove('active');refreshGun()}));
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight,false)});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight,false);if(composer)composer.setSize(innerWidth,innerHeight)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&started&&!paused&&!cinematic){paused=true;$('pauseScreen').style.display='flex';syncSave();save(true)}});
 setInterval(()=>{if(started&&!paused){syncSave();save(true)}},15000);
-ensureSafePlayerSpawn();playerGroup.position.set(player.pos.x,.14,player.pos.z);updateAtmosphere();updateHUD();if(player.mission!==null)setTargetMarker();refreshGun();cameraYaw=-player.yaw;updateThirdPersonCamera(1);window.__GTA_MODULE_READY__=true;</script>
+ensureSafePlayerSpawn();playerGroup.position.set(player.pos.x,.14,player.pos.z);updateCityStreaming(true);updateAtmosphere();updateHUD();if(player.mission!==null)setTargetMarker();refreshGun();cameraYaw=-player.yaw;updateThirdPersonCamera(1);window.__GTA_MODULE_READY__=true;</script>
 </body>
 </html>
