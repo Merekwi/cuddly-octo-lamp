@@ -656,19 +656,26 @@ function makeDistantCityCell(cx,cz,bw,bd,ix,iz){
  const seed=Math.abs(Math.sin(ix*127.1+iz*311.7)*43758.5453),theme=cityAreaTheme(cx,cz);
  const groundMaterial=theme==='park'||theme==='green'?mats.grass2:mats.paving;
  const base=box(bw-WORLD.road-2,.12,bd-WORLD.road-2,groundMaterial,cx,.08,cz);base.receiveShadow=false;base.castShadow=false;
- const usableW=Math.max(40,bw-WORLD.road-50),usableD=Math.max(40,bd-WORLD.road-50);
+ const usableW=Math.max(40,bw-WORLD.road-50),usableD=Math.max(40,bd-WORLD.road-50),dummy=new THREE.Object3D();
  if(theme==='park'||theme==='green'){
-  for(let i=0;i<8;i++){const a=i*2.399963+seed*6.28,rad=.24+(i%3)*.18,tx=cx+Math.cos(a)*usableW*rad,tz=cz+Math.sin(a)*usableD*rad;const trunk=cylinder(.32,.44,3.8,material(0x5d4937),tx,1.9,tz,scene,7);trunk.castShadow=false;const crown=sphere(2.4,material(0x52764d),tx,4.5,tz,scene);crown.castShadow=false}
-  return;
+  const count=8,trunks=new THREE.InstancedMesh(new THREE.CylinderGeometry(.32,.44,3.8,7),material(0x5d4937),count),crowns=new THREE.InstancedMesh(new THREE.SphereGeometry(2.4,8,6),material(0x52764d),count);
+  for(let i=0;i<count;i++){
+   const angle=i*2.399963+seed*6.28,rad=.24+(i%3)*.18,tx=cx+Math.cos(angle)*usableW*rad,tz=cz+Math.sin(angle)*usableD*rad;
+   dummy.position.set(tx,1.9,tz);dummy.scale.set(1,1,1);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);
+   dummy.position.set(tx,4.5,tz);dummy.scale.set(1,1,1);dummy.updateMatrix();crowns.setMatrixAt(i,dummy.matrix);
+  }
+  trunks.instanceMatrix.needsUpdate=true;crowns.instanceMatrix.needsUpdate=true;trunks.castShadow=false;crowns.castShadow=false;trunks.receiveShadow=false;crowns.receiveShadow=false;
+  trunks.computeBoundingSphere();crowns.computeBoundingSphere();scene.add(trunks,crowns);return;
  }
- const count=3+(Math.floor(seed*10)%3);
+ const count=3+(Math.floor(seed*10)%3),geometry=new THREE.BoxGeometry(1,1,1),facade=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.88}),buildings=new THREE.InstancedMesh(geometry,facade,count);
  for(let i=0;i<count;i++){
-  const a=(i*2.399+seed*6.28),rx=Math.cos(a)*usableW*.28,rz=Math.sin(a)*usableD*.28;
+  const angle=i*2.399+seed*6.28,rx=Math.cos(angle)*usableW*.28,rz=Math.sin(angle)*usableD*.28;
   const w=Math.min(62,Math.max(24,usableW*(.18+(i%2)*.04))),d=Math.min(44,Math.max(22,usableD*(.15+(i%3)*.025)));
   const h=theme==='business'?65+(i%3)*25:theme==='park'?12+(i%2)*8:25+(i%4)*13;
-  const proxy=box(w,h,d,buildingMats[(ix*3+iz*5+i+buildingMats.length*8)%buildingMats.length],cx+rx,h/2+.18,cz+rz);
-  proxy.castShadow=false;proxy.receiveShadow=false;
+  dummy.position.set(cx+rx,h/2+.18,cz+rz);dummy.scale.set(w,h,d);dummy.updateMatrix();buildings.setMatrixAt(i,dummy.matrix);
+  const colorIndex=(ix*3+iz*5+i+buildingMats.length*8)%buildingMats.length;buildings.setColorAt(i,buildingMats[colorIndex].color);
  }
+ buildings.instanceMatrix.needsUpdate=true;if(buildings.instanceColor)buildings.instanceColor.needsUpdate=true;buildings.castShadow=false;buildings.receiveShadow=false;buildings.computeBoundingSphere();scene.add(buildings);
 }
 function cityAreaTheme(x,z){
  const r=Math.hypot(x,z),parkKinds=new Set(['zaryadye','gorky','luzhniki','vdnh','sokolniki','izmailovo','kolomenskoye','tsaritsyno','strogino','krylatskoye']);
@@ -785,7 +792,7 @@ function updateCityStreaming(force=false){
  for(let ix=0;ix<WORLD.gridX.length-1;ix++)for(let iz=0;iz<WORLD.gridZ.length-1;iz++){
   const c=cityCellCenter(ix,iz),dx=c.x-player.pos.x,dz=c.z-player.pos.z,dist=Math.hypot(dx,dz),dot=dist<1?1:(dx*fx+dz*fz)/dist;
   const behind=dot<-.45&&dist>260;
-  let level=null;if(dist<350&&!behind)level='near';else if(dist<3300&&!behind&&dot>-.72)level='far';
+  let level=null;if(dist<125&&!behind)level='near';else if(dist<3300&&!behind&&dot>-.72)level='far';
   const key=cityCellKey(ix,iz),sector=citySectorCache.get(key);
   if(level)wanted.set(key,level);
   if(sector&&(!level||sector.level!==level)){
