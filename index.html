@@ -83,7 +83,7 @@
 </div>
 <div class="mobile-controls" id="mobileControls">
  <div class="move-stick" id="moveStick" aria-label="Виртуальный джойстик"><div class="stick-ring"></div><div class="stick-knob" id="stickKnob"></div></div>
- <div class="touch-actions"><button class="touch" data-key="shift">БЕГ</button><button class="touch" id="touchInteract">ДЕЙСТВИЕ</button><button class="touch fire" id="touchFire">ОГОНЬ</button></div>
+ <div class="touch-actions"><button class="touch" data-key="shift">БЕГ</button><button class="touch" id="touchInteract">ДЕЙСТСТВИЕ</button><button class="touch" id="touchAim">ПРИЦЕЛ</button><button class="touch fire" id="touchFire">ОГОНЬ</button></div>
 </div>
 <div class="start-screen" id="startScreen"><div class="start-card"><div class="kicker">НЕОФИЦИАЛЬНЫЙ ФАН-ПРОЕКТ · 3D БРАУЗЕРНАЯ ИГРА</div><div class="title">GTA<br><span>MOSCOW</span><br>STORY</div><p class="start-copy" id="startCopy">Москва не обещает лёгкой жизни. Начни с малого: найди знакомого, устройся на первую работу и попробуй закрепиться в большом городе.</p><div class="start-row"><button class="primary" id="startButton">НАЧАТЬ ИСТОРИЮ ↗</button></div><div class="start-notes"><div><b>КОМПЬЮТЕР</b><br>WASD — движение · Shift — бег<br>Мышь — обзор · колёсико — отдалить/приблизить<br>E — действие / выйти из машины · R — сервис на АЗС или СТО<br>Карта — магазины и сервисы отмечены на навигаторе<br>ЛКМ — огонь · P — телефон · Пробел — ручной тормоз · Esc — пауза</div><div><b>ТЕЛЕФОН</b><br>Левый джойстик — ходьба и бег<br>Свайп справа — обзор камеры<br>ДЕЙСТВИЕ — взаимодействие · ОГОНЬ — стрельба</div></div></div></div>
 <div class="pause-screen" id="pauseScreen"><div class="pause-card"><div class="eyebrow">ПАУЗА</div><h2>Москва подождёт</h2><p>Прогресс сохранён в этом браузере.</p><button class="primary" id="resumeButton">ПРОДОЛЖИТЬ</button><button class="primary secondary" id="pauseSave">СОХРАНИТЬ ИГРУ</button></div></div>
@@ -722,12 +722,12 @@ for(const side of [-1,1]){
  sphere(.12,skinMat,side*.43,1.08,0,playerGroup);
 }
 cylinder(.10,.12,.18,skinMat,0,1.86,0,playerGroup,10);
+let aiming=false;
 const gunGroup=new THREE.Group();gunGroup.position.set(.56,1.45,-.18);playerGroup.add(gunGroup);gunGroup.visible=false;
 function refreshGun(){gunGroup.clear();const type=player.equipped;$('crosshair').style.display=type==='unarmed'?'none':'block';$('crosshair').classList.toggle('aiming',aiming);if(type==='unarmed'){gunGroup.visible=false;return}gunGroup.visible=true;const dark=material(0x20272a,.42),steel=material(0x777e7c,.32),grip=material(0x343b38,.9),wood=material(0x654b35,.8);if(type==='pistol'){box(.13,.15,.46,dark,0,.01,-.22,gunGroup);box(.105,.12,.19,steel,0,.105,-.2,gunGroup);box(.105,.28,.13,grip,0,-.16,-.02,gunGroup);box(.035,.035,.15,steel,0,.1,-.49,gunGroup)}else if(type==='shotgun'){box(.17,.17,.9,wood,0,0,-.3,gunGroup);box(.095,.095,.8,steel,0,.075,-.42,gunGroup);box(.12,.22,.24,grip,0,-.17,-.05,gunGroup);box(.1,.13,.34,wood,0,-.09,-.62,gunGroup)}else{box(.16,.18,.72,dark,0,.01,-.3,gunGroup);box(.11,.12,.25,steel,0,.12,-.25,gunGroup);box(.13,.27,.18,grip,0,-.17,-.03,gunGroup);box(.11,.28,.13,dark,0,-.16,-.39,gunGroup);box(.035,.045,.18,steel,0,.12,-.68,gunGroup)}gunGroup.position.set(aiming ? 0.36 : 0.56,aiming ? 1.52 : 1.45,aiming ? -0.12 : -0.18)}
 refreshGun();
 const playerVelocity=new THREE.Vector3();
 const mobileMove={x:0,y:0};
-let aiming=false;
 let cameraYaw=-player.yaw,cameraPitch=.19,cameraDistance=6.4,cameraCurrentDistance=6.4,pointerLocked=false,carjackState=null,carExitState=null,lastMouseLookTime=0;
 let walkPhase=0,moveBlend=0,cameraFocusInitialized=false,joystickPointer=null,touchLookPointer=null,touchLookLast={x:0,y:0};
 const cameraFocus=new THREE.Vector3(),cameraFocusTarget=new THREE.Vector3(),cameraGoal=new THREE.Vector3(),cameraDirection=new THREE.Vector3(),cameraRight=new THREE.Vector3(),cameraOffset=new THREE.Vector3();
@@ -2175,6 +2175,7 @@ moveStick.addEventListener('pointermove',e=>{if(e.pointerId===joystickPointer){e
 moveStick.addEventListener('pointerup',e=>{if(e.pointerId===joystickPointer)resetVirtualStick()});
 moveStick.addEventListener('pointercancel',resetVirtualStick);
 $('touchInteract').addEventListener('pointerdown',e=>{e.preventDefault();interact()});
+$('touchAim').addEventListener('pointerdown',e=>{e.preventDefault();if(!player.inCar){aiming=true;$('touchAim').classList.add('active');refreshGun();updateThirdPersonCamera(.08)}});['pointerup','pointercancel','pointerleave'].forEach(ev=>$('touchAim').addEventListener(ev,e=>{e.preventDefault();aiming=false;$('touchAim').classList.remove('active');refreshGun()}));
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight,false)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&started&&!paused&&!cinematic){paused=true;$('pauseScreen').style.display='flex';syncSave();save(true)}});
 setInterval(()=>{if(started&&!paused){syncSave();save(true)}},15000);
