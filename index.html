@@ -2333,13 +2333,20 @@ function clearPoliceUnit(){
   if(!policeIntel)beginPoliceSearch('Ориентировка восстановлена',false);
   const known=policeIntel.lastKnown||policeIntel.crimeScene||player.pos;
   const localDistrict=getPoliceDistrict(known),target=findPoliceRoadPoint(known),active=activePoliceUnits(),options=[];
+  let dispatchDistrict=localDistrict;
+  if(isBackup&&player.wanted>=3){
+   const activeDistricts=new Set(active.map(unit=>unit.districtId));
+   const neighbours=POLICE_DISTRICTS.filter(d=>d.id!==localDistrict.id).sort((a,b)=>Math.hypot(a.x-known.x,a.z-known.z)-Math.hypot(b.x-known.x,b.z-known.z));
+   dispatchDistrict=neighbours.find(d=>!activeDistricts.has(d.id))||neighbours[0]||localDistrict;
+  }
+  const spawnRoadTarget=isBackup&&player.wanted>=3?findPoliceRoadPoint(dispatchDistrict):target;
+  const requiredDistrict=(player.wanted<=2||!isBackup)?localDistrict.id:(player.wanted>=3?dispatchDistrict.id:null);
   const offsets=[-110,-76,-48,48,76,110];
   for(const offset of offsets){
-   const x=target.axis==='vertical'?target.x:THREE.MathUtils.clamp(target.x+offset,-WORLD.w/2+12,WORLD.w/2-12);
-   const z=target.axis==='vertical'?THREE.MathUtils.clamp(target.z+offset,-WORLD.d/2+12,WORLD.d/2-12):target.z;
-   const d=Math.hypot(x-target.x,z-target.z),candidateDistrict=getPoliceDistrict({x,z});
-   if(player.wanted<=2&&candidateDistrict.id!==localDistrict.id)continue;
-   if(player.wanted>=3&&isBackup&&active.length>0&&candidateDistrict.id===localDistrict.id)continue;
+   const x=spawnRoadTarget.axis==='vertical'?spawnRoadTarget.x:THREE.MathUtils.clamp(spawnRoadTarget.x+offset,-WORLD.w/2+12,WORLD.w/2-12);
+   const z=spawnRoadTarget.axis==='vertical'?THREE.MathUtils.clamp(spawnRoadTarget.z+offset,-WORLD.d/2+12,WORLD.d/2-12):spawnRoadTarget.z;
+   const d=Math.hypot(x-spawnRoadTarget.x,z-spawnRoadTarget.z),candidateDistrict=getPoliceDistrict({x,z});
+   if(requiredDistrict&&candidateDistrict.id!==requiredDistrict)continue;
    if(active.some(unit=>Math.hypot(unit.x-x,unit.z-z)<17))continue;
    const yaw=target.axis==='vertical'?0:Math.PI/2,probe={x,z,yaw,halfW:1.38,halfL:2.34,alive:true};
    if(!carBlocked(probe,x,z,yaw))options.push({x,z,d,district:candidateDistrict,yaw});
@@ -2347,10 +2354,9 @@ function clearPoliceUnit(){
   // At high alert, neighbouring precinct cars can stage at distant grid intersections.
   const maxIntersectionDistance=player.wanted>=3?420:120;
   for(const x of WORLD.gridX)for(const z of WORLD.gridZ){
-   const d=Math.hypot(x-target.x,z-target.z);if(d<20||d>maxIntersectionDistance)continue;
+   const d=Math.hypot(x-spawnRoadTarget.x,z-spawnRoadTarget.z);if(d<20||d>maxIntersectionDistance)continue;
    const candidateDistrict=getPoliceDistrict({x,z});
-   if(player.wanted<=2&&candidateDistrict.id!==localDistrict.id)continue;
-   if(player.wanted>=3&&isBackup&&active.length>0&&candidateDistrict.id===localDistrict.id)continue;
+   if(requiredDistrict&&candidateDistrict.id!==requiredDistrict)continue;
    if(active.some(unit=>Math.hypot(unit.x-x,unit.z-z)<17))continue;
    const probe={x,z,yaw:0,halfW:1.38,halfL:2.34,alive:true};
    if(!carBlocked(probe,x,z,0))options.push({x,z,d,district:candidateDistrict,yaw:0});
