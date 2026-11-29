@@ -266,7 +266,7 @@ function createTree(x,z,scale){const s=scale||1,wood=material(0x5d4937),leafA=ma
 
 const MOSCOW_RIVER_PATH=[{x:-190,z:78},{x:-130,z:73},{x:-70,z:68},{x:-10,z:66},{x:50,z:68},{x:110,z:73},{x:190,z:80}];
 const MOSCOW_LANDMARK_CELLS={
- '5,1':'moscowCity','5,0':'vdnh','0,2':'arbat','3,3':'kremlin','4,3':'zaryadye',
+ '5,1':'moscowCity','5,0':'vdnh','0,2':'arbat','2,2':'patriarchs','3,3':'kremlin','4,3':'zaryadye',
  '2,5':'gorky','1,5':'luzhniki','0,5':'msu',
  '0,1':'precinct_krasnoselsky','3,1':'precinct_tverskoy','5,2':'precinct_presnensky',
  '0,3':'precinct_basman','1,4':'precinct_dorogomilovo','4,0':'precinct_ostankino','5,4':'precinct_tagansky'
@@ -336,8 +336,28 @@ function makeMoscowLandmark(kind,cx,cz){
   }
   return;
  }
+ if(kind==='patriarchs'){
+  box(48,.24,34,material(0x70835e),cx,.12,cz);
+  const pond=new THREE.Mesh(new THREE.CircleGeometry(7.6,40),new THREE.MeshStandardMaterial({color:0x47798b,roughness:.18,metalness:.16}));pond.rotation.x=-Math.PI/2;pond.position.set(cx, .28, cz);scene.add(pond);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(7.8,.42,10,40),stone);rim.rotation.x=Math.PI/2;rim.position.set(cx,.32,cz);scene.add(rim);
+  for(let i=0;i<16;i++){const a=i*Math.PI/8;createTree(cx+Math.cos(a)*17,cz+Math.sin(a)*12,.48+(i%3)*.06)}
+  for(let i=0;i<4;i++)createBuilding(cx-17+i*11,cz-13,8,7,8+(i%2)*2,(i+3)%buildingMats.length,'ПАТРИАРШИЕ');
+  return;
+ }
  if(kind==='zaryadye'){
   box(48,.26,34,park,cx,.13,cz);
+  // Saint Basil's Cathedral and the Red Square edge, facing the Kremlin.
+  const basilX=cx-15,basilZ=cz-1,base=material(0xe1d3b7),redBrick=material(0xb74438),greenDome=material(0x2f8068),blueDome=material(0x4268a0),goldDome=material(0xc99c43),pattern=material(0xe8d6b5);
+  box(13,4.2,11,base,basilX,2.1,basilZ,scene);
+  const basilTowers=[[-4,-3,redBrick],[0,-3,greenDome],[4,-3,redBrick],[-4,3,blueDome],[0,3,goldDome],[4,3,greenDome],[0,0,redBrick]];
+  for(const [ox,oz,color] of basilTowers){
+   cylinder(1.15,1.65,4.3,redBrick,basilX+ox,6,basilZ+oz,scene,12);
+   const dome=new THREE.Mesh(new THREE.SphereGeometry(1.55,16,12,0,Math.PI*2,0,Math.PI/1.5),color);dome.position.set(basilX+ox,8.15,basilZ+oz);dome.scale.y=1.18;scene.add(dome);
+   cylinder(.075,.075,1.45,goldDome,basilX+ox,10,basilZ+oz,scene,8);
+   const cross=box(.16,1.0,.14,goldDome,basilX+ox,10.8,basilZ+oz,scene);box(.72,.12,.14,goldDome,basilX+ox,10.95,basilZ+oz,scene);
+   for(let k=0;k<4;k++){const stripe=box(2.18,.13,.1,k%2?pattern:color,basilX+ox,basilZ+oz,0,scene);stripe.visible=false}
+  }
+  box(18,.12,25,material(0x9d9387),cx-15,.19,cz+2,scene);
   for(let i=0;i<17;i++){const x=cx-20+(i%6)*7.5,z=cz-12+Math.floor(i/6)*10;createTree(x,z,.52+(i%3)*.08)}
   // Cantilevered floating bridge sweeping toward the river.
   const path=new THREE.CatmullRomCurve3([new THREE.Vector3(cx-22,8,cz+13),new THREE.Vector3(cx-7,9,cz+17),new THREE.Vector3(cx+6,9.5,cz+14),new THREE.Vector3(cx+23,9,cz+10)]);
@@ -486,6 +506,7 @@ cityMapPlaces.push(
  {id:'moscowcity',name:'МОСКВА-СИТИ',x:150,z:-75,color:'#5aa7c7',kind:'landmark'},
  {id:'vdnh',name:'ВДНХ',x:150,z:-125,color:'#d6b66a',kind:'landmark'},
  {id:'arbat',name:'АРБАТ',x:-150,z:-25,color:'#bd8a62',kind:'landmark'},
+ {id:'patriarchs',name:'ПАТРИАРШИЕ ПРУДЫ',x:-30,z:-25,color:'#6c99b0',kind:'landmark'},
  {id:'gorky',name:'ПАРК ГОРЬКОГО',x:-30,z:125,color:'#5b9b5a',kind:'landmark'},
  {id:'luzhniki',name:'ЛУЖНИКИ',x:-90,z:125,color:'#d5d9de',kind:'landmark'},
  {id:'msu',name:'МГУ · ВОРОБЬЁВЫ ГОРЫ',x:-150,z:125,color:'#c5aa6c',kind:'landmark'},
@@ -1875,7 +1896,7 @@ function findPoliceRoadPoint(pos){
  policePursuitTime=0;policeBackupTravel=0;policeLastPlayerPos={x:pos.x,z:pos.z};policeBroadcastTimer=0;
  for(const unit of activePoliceUnits()){unit.route=null;unit.routeIndex=0;unit.routeTarget=null;unit.approach=null;unit.searchWaypoint=null;unit.blockedTime=0}
  if(policeOfficer){removePoliceOfficer();if(police)police.state='approach'}
- if(notify)toast('ДИСПЕТЧЕР: получено сообщение о преступлении. Проверяем район.');
+ if(notify)toast('ДИСПЕТЧЕР · '+localDistrict.id.toUpperCase()+' РАЙОН: получено сообщение о преступлении. Проверяем район.');
 }
 function reportPlayerCrime(level,reason,notify=true){
  player.wanted=THREE.MathUtils.clamp(Math.max(player.wanted,Math.floor(Number(level)||1)),1,5);
