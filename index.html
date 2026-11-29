@@ -181,8 +181,9 @@ const mats={grass:new THREE.MeshStandardMaterial({map:cityTexture('grass',3,3),r
 ;
 const WORLD={w:260,d:220,gridX:[-120,-60,0,60,120],gridZ:[-100,-50,0,50,100],road:13};
 const solids=[],cars=[],pedestrians=[],markers=[],bullets=[];
-const keys={};const policeBackupUnits=[];let started=false,paused=false,gameTime=8.5,lastFrame=0,toastTimer=0,cinematic=null,shopOpen=false,phoneOpen=false,mapOpen=false,police=null,policeOfficer=null,policeDialogOpen=false,missionGuardsSpawned=false,policePursuitTime=0,policeBackupTravel=0,policeNextBackupAt=0,policeLastPlayerPos=null,policeBroadcastTimer=0,playerStunnedUntil=0,playerStunStartedAt=0,policeArresting=false,arrestStruggle=null,dialogueReadSpeed=Number(localStorage.getItem('gtaDialogueReadSpeed')||1);
+const keys={};const policeBackupUnits=[];let started=false,paused=false,gameTime=8.5,lastFrame=0,toastTimer=0,cinematic=null,shopOpen=false,phoneOpen=false,mapOpen=false,police=null,policeOfficer=null,policeDialogOpen=false,missionGuardsSpawned=false,policePursuitTime=0,policeBackupTravel=0,policeNextBackupAt=0,policeLastPlayerPos=null,policeBroadcastTimer=0,playerStunnedUntil=0,playerStunStartedAt=0,policeArresting=false,arrestStruggle=null,dialogueReadSpeed=Number(localStorage.getItem('gtaDialogueReadSpeed')||1.35);
 const saveKey='gtaMoscowStory3D_v1';
+try{if(Number(localStorage.getItem('gtaDialoguePaceVersion')||0)<2){dialogueReadSpeed=Math.max(1.35,dialogueReadSpeed||1);localStorage.setItem('gtaDialogueReadSpeed',String(dialogueReadSpeed));localStorage.setItem('gtaDialoguePaceVersion','2')}}catch(e){}
 const navigation={manualTarget:null,route:[],distance:0,label:'',key:'',lastStart:null,lastRepath:0};
 const weaponInfo={
  unarmed:{name:'Кулаки',price:0,damage:5,rate:.5,mag:Infinity,range:3},
@@ -455,7 +456,7 @@ const missions=[
   introLines:[{speaker:'ЛЁХА',text:'Один из тех людей сегодня появится у старой развязки. Нужно понять, кому он передаёт документы.'},{speaker:'ТЫ',text:'Ты предлагаешь следить за человеком?'},{speaker:'ЛЁХА',text:'Предлагаю не подходить близко и не геройствовать. Найди укрытие у остановки, дождись, пока он уйдёт, и забери конверт из тайника.'}],
   outroLines:[{speaker:'ТЫ',text:'В конверте копия договора и несколько номеров машин. Один номер повторяется дважды.'},{speaker:'ЛЁХА',text:'Я знаю этот номер. Его видели возле склада на прошлой неделе. Теперь понятно, почему Седой нервничает.'}],
   steps:[
-   {kind:'observe',title:'Наблюдение у развязки',description:'Займи позицию у старой развязки и наблюдай за воротами, не приближаясь к ним.',pos:{x:8,z:-88},duration:9,after:[{speaker:'РАССКАЗЧИК',text:'Проходит несколько минут. Серый фургон подъезжает к воротам. Водитель не выходит: из будки появляется человек и оставляет папку возле бетонной опоры.'},{speaker:'ТЫ',text:'Вот и тайник. Теперь можно забрать конверт, пока никто не вернулся.'}]},
+   {kind:'observe',title:'Наблюдение у развязки',description:'Займи позицию у старой развязки и наблюдай за воротами, не приближаясь к ним.',pos:{x:8,z:-88},duration:7,after:[{speaker:'РАССКАЗЧИК',text:'Проходит несколько минут. Серый фургон подъезжает к воротам. Водитель не выходит: из будки появляется человек и оставляет папку возле бетонной опоры.'},{speaker:'ТЫ',text:'Вот и тайник. Теперь можно забрать конверт, пока никто не вернулся.'}]},
    {kind:'pickup',title:'Забрать конверт',description:'Подойди к бетонной опоре и забери оставленный конверт.',actionLabel:'Забрать конверт из тайника',pos:{x:108,z:-88},after:[{speaker:'ТЫ',text:'Внутри копии накладных и список автомобильных номеров. Это уже не похоже на обычную кражу.'},{speaker:'ЛЁХА · ПО ТЕЛЕФОНУ',text:'Отвези бумаги Марине. Она работала с бухгалтерией и поймёт, что здесь подделано.'}]},
    {kind:'talk',title:'Показать документы Марине',description:'Отнеси бумаги Марине и выясни, что связывает склад с Седым.',actionLabel:'Передать документы Марине',pos:{x:-110,z:42},after:[{speaker:'МАРИНА',text:'Это не накладные. Здесь два получателя, но один склад. Кто-то проводит товар через фиктивную фирму.'},{speaker:'МАРИНА',text:'Если бумаги настоящие, Седой может быть следующим. Никому не говори, что была у меня.'}]}
   ]},
@@ -515,7 +516,7 @@ function createPerson(x,z,type){
  cylinder(.11,.12,.2,skin,0,1.84,0,g,10);sphere(.245,skin,0,2.08,0,g);sphere(.245,hair,0,2.24,.035,g);addFaceFeatures(g,2.08,skin);
  for(const side of [-1,1]){const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.135,.48,4,8),pants);leg.position.set(side*.17,.58,0);leg.castShadow=true;g.add(leg);limbs.legs.push(leg);box(.28,.14,.42,shoe,side*.17,.12,-.045,g);const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.48,4,8),jacket);arm.position.set(side*.39,1.38,0);arm.rotation.z=side*-.13;arm.castShadow=true;g.add(arm);limbs.arms.push(arm);sphere(.105,skin,side*.4,1.08,0,g)}
  if(type==='contact')box(.7,.075,.42,material(0xceb978),0,1.86,0,g);let weaponMesh=null;if(type==='police'){box(.26,.16,.08,material(0xd9c67a),0,1.62,-.33,g);box(.16,.16,.08,material(0x263c52),-.2,1.45,-.34,g);weaponMesh=new THREE.Group();box(.12,.13,.52,material(0x202829),0,0,-.18,weaponMesh);box(.1,.28,.13,material(0x242b2b),0,-.13,.04,weaponMesh);sphere(.055,material(0x5ec9f4),0,.03,-.43,weaponMesh);weaponMesh.position.set(.5,1.42,-.25);weaponMesh.visible=false;g.add(weaponMesh)}
- const npc={group:g,x,z,type,hp:type==='enemy'?65:100,alive:true,body:torso,walk:Math.random()*6,limbs,weaponMesh,patience:type==='police'?8.5:undefined,homeX:x,homeZ:z,targetX:x,targetZ:z,state:type==='civilian'?'wander':type==='enemy'?'guard':'idle',think:1+Math.random()*3,wait:Math.random()*2,walkSpeed:type==='enemy'?1.45:.8,lastAttack:0,missionGuard:false};
+ const npc={group:g,x,z,type,hp:type==='enemy'?65:100,alive:true,body:torso,walk:Math.random()*6,limbs,weaponMesh,patience:type==='police'?8.5:undefined,homeX:x,homeZ:z,targetX:x,targetZ:z,state:type==='civilian'?'wander':type==='enemy'?'guard':'idle',think:1+Math.random()*3,wait:Math.random()*2,walkSpeed:type==='enemy'?1.7:1,lastAttack:0,missionGuard:false};
  g.children.forEach(m=>m.userData.npc=npc);pedestrians.push(npc);return npc;
 }
 function createNameTag(text,x,z,color){const cv=document.createElement('canvas');cv.width=256;cv.height=72;const c=cv.getContext('2d');c.fillStyle='rgba(10,16,16,.88)';c.fillRect(4,4,248,64);c.strokeStyle=color;c.lineWidth=4;c.strokeRect(4,4,248,64);c.fillStyle='#f4f1e8';c.font='900 34px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText(text,128,37);const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));tag.position.set(x,3.1,z);tag.scale.set(3.2,.9,1);scene.add(tag);return tag}
@@ -685,8 +686,8 @@ function createCar(x,z,yaw,color,opts){
  return car;
 }
 
-for(let i=0;i<5;i++){createCar(-100+i*45,-100,Math.PI/2,['#b7bcb8','#8e4038','#354a5c','#b9a15f','#526b5a'][i],{axis:'x',speed:5+Math.random()*3,dir:1});createCar(-100+i*45,0,-Math.PI/2,['#c3c4bd','#455d68','#a04a3f','#8c958d','#d0b779'][i],{axis:'x',speed:4+Math.random()*4,dir:-1})}
-for(let i=0;i<4;i++){createCar(-120,-82+i*52,0,['#9da9a1','#a84c40','#536d85','#c7b78e'][i],{axis:'z',speed:4+Math.random()*3,dir:1});createCar(60,-80+i*50,Math.PI,['#b2b4ad','#475d59','#b6a16c','#8d9496'][i],{axis:'z',speed:4+Math.random()*3,dir:-1})}
+for(let i=0;i<5;i++){createCar(-100+i*45,-100,Math.PI/2,['#b7bcb8','#8e4038','#354a5c','#b9a15f','#526b5a'][i],{axis:'x',speed:7+Math.random()*4,dir:1});createCar(-100+i*45,0,-Math.PI/2,['#c3c4bd','#455d68','#a04a3f','#8c958d','#d0b779'][i],{axis:'x',speed:6+Math.random()*4,dir:-1})}
+for(let i=0;i<4;i++){createCar(-120,-82+i*52,0,['#9da9a1','#a84c40','#536d85','#c7b78e'][i],{axis:'z',speed:6+Math.random()*4.5,dir:1});createCar(60,-80+i*50,Math.PI,['#b2b4ad','#475d59','#b6a16c','#8d9496'][i],{axis:'z',speed:6+Math.random()*4.5,dir:-1})}
 // Parked cars sit parallel to the curb, outside junctions and crosswalks.
 createCar(-39,-5.08,Math.PI/2,'#d7d1c4',{});
 createCar(-24,-5.08,Math.PI/2,'#374f65',{});
@@ -958,7 +959,7 @@ function updatePrompt(){
 }
 function playCutscene(title,lines,done){
  const now=performance.now(),target=player.pos.clone(),direction=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw)),side=new THREE.Vector3(direction.z,0,-direction.x),normalized=lines.map(line=>typeof line==='string'?{speaker:'РАССКАЗЧИК',text:line}:{speaker:line.speaker||'РАССКАЗЧИК',text:line.text||''});
- const lineDurations=normalized.map(line=>{const words=(line.text.trim().match(/\S+/g)||[]).length;return THREE.MathUtils.clamp(2300+words/2.35*1000,5600,15500)}),lineStarts=[];let totalDuration=0;for(const d of lineDurations){lineStarts.push(totalDuration);totalDuration+=d}
+ const lineDurations=normalized.map(line=>{const words=(line.text.trim().match(/\S+/g)||[]).length;return THREE.MathUtils.clamp(2300+words/2.35*1000,5000,15500)}),lineStarts=[];let totalDuration=0;for(const d of lineDurations){lineStarts.push(totalDuration);totalDuration+=d}
  const p1=target.clone().add(new THREE.Vector3(15,9,19)),p2=target.clone().add(direction.clone().multiplyScalar(-8)).add(side.clone().multiplyScalar(3.5)).add(new THREE.Vector3(0,4.3,0)),p3=target.clone().add(side.clone().multiplyScalar(8)).add(direction.clone().multiplyScalar(5)).add(new THREE.Vector3(0,3.2,0));
  const look1=new THREE.Vector3(target.x,1.2,target.z),look2=new THREE.Vector3(target.x,1.65,target.z),look3=new THREE.Vector3(target.x,1.45,target.z),d1=totalDuration*.32,d2=totalDuration*.35,d3=totalDuration-d1-d2;
  cinematic={start:now,lastUpdate:now,virtualElapsed:0,readSpeed:dialogueReadSpeed,duration:totalDuration,lines:normalized,lineDurations,lineStarts,title,done,previousFov:camera.fov,paths:[{pos:p1,look:look1,duration:d1,fov:61},{pos:p2,look:look2,duration:d2,fov:56},{pos:p3,look:look3,duration:d3,fov:53}]};
@@ -1277,7 +1278,7 @@ function chooseNpcTarget(npc,flee){
    const r=npc.type==='enemy'?5.5:8.5;
    x=npc.homeX+(Math.random()-.5)*r*2;z=npc.homeZ+(Math.random()-.5)*r*2;
   }
-  if(!npcPositionBlocked(x,z,npc)){npc.targetX=x;npc.targetZ=z;npc.think=2.8+Math.random()*4.5;return true}
+  if(!npcPositionBlocked(x,z,npc)){npc.targetX=x;npc.targetZ=z;npc.think=2.1+Math.random()*3.4;return true}
  }
  npc.think=.75;return false;
 }
@@ -1323,26 +1324,26 @@ function updatePedestrians(dt){
    if(threat&&dist<14){
     if(n.state!=='flee'){n.state='flee';n.think=0}
     if(n.think<=0||Math.hypot(n.targetX-n.group.position.x,n.targetZ-n.group.position.z)<1.2)chooseNpcTarget(n,true);
-    n.walkSpeed=3.1;
+    n.walkSpeed=3.7;
    }else{
-    if(n.state==='flee'&&dist>17){n.state='wander';n.think=0;n.walkSpeed=.82}
+    if(n.state==='flee'&&dist>17){n.state='wander';n.think=0;n.walkSpeed=1.05}
     if(n.state==='wander'&&(n.wait<=0)&&(n.think<=0||Math.hypot(n.targetX-n.group.position.x,n.targetZ-n.group.position.z)<.55)){
-     n.wait=1.1+Math.random()*2.2;chooseNpcTarget(n,false);
+     n.wait=.65+Math.random()*1.35;chooseNpcTarget(n,false);
     }
    }
    if(n.state==='wander'||n.state==='flee')moving=moveNpcAgent(n,n.targetX,n.targetZ,n.walkSpeed||.82,dt);
   }else if(n.type==='enemy'){
    if(dist<15){
-    n.state='chase';moving=moveNpcAgent(n,player.pos.x,player.pos.z,2.05,dt);
+    n.state='chase';moving=moveNpcAgent(n,player.pos.x,player.pos.z,2.5,dt);
     if(!player.inCar&&dist<1.65&&performance.now()-n.lastAttack>1350){
      n.lastAttack=performance.now();player.health=Math.max(0,player.health-5);toast('Охранник ударил тебя · −5 HP');updateHUD();
     }
    }else{
     if(n.state==='chase'){n.state='guard';n.think=0}
     if(n.state==='guard'&&(n.think<=0||Math.hypot(n.targetX-n.group.position.x,n.targetZ-n.group.position.z)<.55)){
-     n.wait=.6+Math.random()*1.4;chooseNpcTarget(n,false);
+     n.wait=.4+Math.random()*1.05;chooseNpcTarget(n,false);
     }
-    if(n.wait<=0)moving=moveNpcAgent(n,n.targetX,n.targetZ,.72,dt);
+    if(n.wait<=0)moving=moveNpcAgent(n,n.targetX,n.targetZ,.9,dt);
    }
   }
   const swing=Math.sin(n.walk*(moving?7.2:2.2))*(moving?.28:.025);
@@ -1820,10 +1821,10 @@ function updateOnFootMovement(dt){
  const desired=forward.multiplyScalar(input.forward).add(right.multiplyScalar(input.strafe));
  const moving=input.length>.025;
  const sprint=moving&&!!keys.shift;
- const maxSpeed=sprint?7.25:4.65;
+ const maxSpeed=sprint?8:5.1;
  const target=desired.multiplyScalar(maxSpeed*input.length);
  const directionDot=playerVelocity.lengthSq()>.05&&moving?(playerVelocity.x*target.x+playerVelocity.z*target.z)/(playerVelocity.length()*Math.max(.001,target.length())):1;
- const acceleration=moving?(directionDot<.15?27:17.5):22;
+ const acceleration=moving?(directionDot<.15?31:20.5):24;
  approachVector(playerVelocity,target,acceleration*dt);
  const moved=movePlayer(playerVelocity.x*dt,playerVelocity.z*dt);
  const blockedX=Math.abs(moved.x-playerVelocity.x*dt)>.002,blockedZ=Math.abs(moved.z-playerVelocity.z*dt)>.002;
@@ -1843,15 +1844,15 @@ function updateVehicleMovement(dt){
  const throttle=THREE.MathUtils.clamp((keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-mobileMove.y,-1,1);
  const steer=THREE.MathUtils.clamp((keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+mobileMove.x,-1,1);
  const handbrake=!!keys[' '],condition=THREE.MathUtils.clamp(c.health/100,0,1),power=.28+.72*condition;
- const maxForward=(keys.shift?31:23)*(.34+.66*condition),maxReverse=9.5*(.38+.62*condition);
+ const maxForward=(keys.shift?35:26.5)*(.34+.66*condition),maxReverse=11*(.38+.62*condition);
  if(c.health<=0){c.speed*=Math.exp(-dt*2.8);if(Math.abs(c.speed)<.18)c.speed=0}
  else if(player.fuel<=0&&throttle>.05){c.speed=Math.max(0,c.speed-18*dt)}
  else if(throttle>.05){
   if(c.speed<-.15)c.speed=Math.min(0,c.speed+18*throttle*dt);
-  else c.speed=Math.min(maxForward,c.speed+(keys.shift?10.5:8.5)*power*throttle*dt);
+  else c.speed=Math.min(maxForward,c.speed+(keys.shift?12.5:9.8)*power*throttle*dt);
  }else if(throttle<-.05){
   if(c.speed>.15)c.speed=Math.max(0,c.speed-20*-throttle*dt);
-  else c.speed=Math.max(-maxReverse,c.speed-5.8*power*-throttle*dt);
+  else c.speed=Math.max(-maxReverse,c.speed-6.5*power*-throttle*dt);
  }else c.speed*=Math.exp(-dt*(handbrake?8.5:.48));
  const steerBlend=1-Math.exp(-dt*8.5);c.steer=(c.steer||0)+(steer-(c.steer||0))*steerBlend;
  const speedFactor=THREE.MathUtils.clamp(Math.abs(c.speed)/5.2,0,1),steeringGain=(handbrake?1.55:1.22)*(.52+.48*condition)/(1+Math.abs(c.speed)*.018);
@@ -1879,7 +1880,7 @@ function ensureSafePlayerSpawn(){
 }
 function updateGame(dt,now){
  if(!started||paused||cinematic||policeDialogOpen||mapOpen||shopOpen)return;
- gameTime=(gameTime+dt*.035)%24;updateAtmosphere();toastTimer-=dt;if(toastTimer<=0)$('toast').classList.remove('show');
+ gameTime=(gameTime+dt*.04)%24;updateAtmosphere();toastTimer-=dt;if(toastTimer<=0)$('toast').classList.remove('show');
  updateTraffic(dt);updatePedestrians(dt);wantedLogic(dt);updateMissionObjectives(dt);refreshNavigation();
  const carAction=updateCarActions(dt),stunned=now<playerStunnedUntil,struggling=!!arrestStruggle;
  let locomotion={speed:0,sprint:false,strafe:0,forward:0,moving:false};
