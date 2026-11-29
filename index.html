@@ -81,6 +81,15 @@ function makeSkyDome(){
  dome.renderOrder=-10;dome.frustumCulled=false;scene.add(dome);return dome;
 }
 const skyDome=makeSkyDome();
+function updateAtmosphere(){
+ const angle=((gameTime-6)/12)*Math.PI,daylight=Math.max(.08,Math.sin(angle));
+ sun.position.set(Math.cos(angle)*92,Math.max(8,Math.sin(angle)*112),42);
+ sun.intensity=.12+daylight*2.25;hemi.intensity=.42+daylight*1.28;
+ const night=1-daylight;skyDome.material.color.setRGB(1-night*.72,1-night*.68,1-night*.48);
+ const fogColor=new THREE.Color(0x9aaeb5).lerp(new THREE.Color(0x18202b),night*.82);
+ scene.fog.color.copy(fogColor);scene.background.copy(fogColor);
+}
+updateAtmosphere();
 function cityTexture(kind,rx,ry){
  const c=document.createElement('canvas');c.width=512;c.height=512;const q=c.getContext('2d');
  const bases={asphalt:'#333b3d',paving:'#aaa99e',facade:'#b8b3a8',grass:'#526b4b'};q.fillStyle=bases[kind]||'#888';q.fillRect(0,0,512,512);
@@ -157,7 +166,7 @@ function createBuilding(x,z,w,d,h,mi,label){
   box(.72,.38,.55,material(0x9aa19e),px,yy,bz,group);box(.78,.08,.6,metal,px,yy+.22,bz,group);
  }
  for(let i=0;i<2;i++){const hx=(i?1:-1)*w*.24;box(1.1,.8,.9,roof,hx,h+.98,-d*.18,group)}
- if(label)createSign(label,x,z+d/2+.28,'#e7c56f');addSolid(x,z,w+1.9,d+1.9);return group;
+ if(label)createSign(label,x,z+d/2+.28,'#e7c56f');addSolid(x,z,w+1.9,d+2.5);return group;
 }
 function createTree(x,z,scale){const s=scale||1,wood=material(0x5d4937),leafA=material(0x456947),leafB=material(0x658455);cylinder(.22*s,.32*s,2.5*s,wood,x,1.2*s,z,scene,10);sphere(1.45*s,leafA,x,2.9*s,z);sphere(1.05*s,leafB,x-.62*s,3.35*s,z+.18*s);sphere(1*s,leafA,x+.64*s,3.25*s,z-.12*s);sphere(.78*s,leafB,x+.05*s,4*s,z+.1*s);addSolid(x,z,.95*s,.95*s)}
 function makeCity(){
@@ -272,7 +281,7 @@ function createCar(x,z,yaw,color,opts){
   box(.42,.13,.25,new THREE.MeshStandardMaterial({color:0xd52e2e,emissive:0x9a0808,emissiveIntensity:.75}),-.28,2.13,-.05,g);
   box(.42,.13,.25,new THREE.MeshStandardMaterial({color:0x245bdd,emissive:0x061d9a,emissiveIntensity:.75}),.28,2.13,-.05,g);
  }
- const car={group:g,x,z,yaw,speed:opts.speed||0,axis:opts.axis||'parked',dir:opts.dir||1,color,player:false,personal:!!opts.personal,police:!!opts.police,halfW:1.28,halfL:2.48,alive:true};cars.push(car);return car;
+ const car={group:g,x,z,yaw,speed:opts.speed||0,axis:opts.axis||'parked',dir:opts.dir||1,color,player:false,personal:!!opts.personal,police:!!opts.police,halfW:1.38,halfL:2.34,alive:true};cars.push(car);return car;
 }
 
 for(let i=0;i<5;i++){createCar(-100+i*45,-100,Math.PI/2,['#b7bcb8','#8e4038','#354a5c','#b9a15f','#526b5a'][i],{axis:'x',speed:5+Math.random()*3,dir:1});createCar(-100+i*45,0,-Math.PI/2,['#c3c4bd','#455d68','#a04a3f','#8c958d','#d0b779'][i],{axis:'x',speed:4+Math.random()*4,dir:-1})}
@@ -295,7 +304,7 @@ function finishCutscene(){if(!cinematic)return;const fn=cinematic.done;cinematic
 $('skipCut').addEventListener('click',finishCutscene);
 function updateCutscene(now){if(!cinematic)return;const elapsed=now-cinematic.start;let time=elapsed,idx=0;while(idx<cinematic.paths.length-1&&time>cinematic.paths[idx].duration){time-=cinematic.paths[idx].duration;idx++}const path=cinematic.paths[idx],prev=idx===0?{pos:camera.position.clone(),look:player.pos.clone()}:cinematic.paths[idx-1],t=THREE.MathUtils.clamp(time/path.duration,0,1),smooth=t*t*(3-2*t);camera.position.lerpVectors(prev.pos,path.pos,smooth);const look=new THREE.Vector3().lerpVectors(prev.look||player.pos,path.look,smooth);camera.lookAt(look);const lineIndex=Math.min(cinematic.lines.length-1,Math.floor(elapsed/2150));$('cutText').textContent=cinematic.lines[lineIndex]||'';if(elapsed>=cinematic.duration)finishCutscene()}
 function updateMissionMarker(){setTargetMarker()}
-function interact(){if(!started||paused||cinematic)return;if(player.inCar){if(nearPos(player.pos,shopPoints.gas,8)){if(player.money<350){toast('Не хватает денег на бензин');return}player.money-=350;player.fuel=100;toast('Полный бак · −350 ₽');updateHUD();syncSave();save(true);return}if(nearPos(player.pos,shopPoints.garage,8)){if(player.money<450){toast('Ремонт стоит 450 ₽');return}player.money-=450;player.health=100;toast('Автомобиль отремонтирован · −450 ₽');updateHUD();syncSave();save(true);return}const c=player.inCar;player.inCar=null;c.player=false;c.speed=0;player.pos.set(c.x+Math.cos(c.yaw)*3,0,c.z+Math.sin(c.yaw)*3);toast('Ты вышел из автомобиля');syncSave();save(true);return}const q=closestInteraction();if(!q){toast('Здесь пока нечего делать');return}if(q.action==='exit')return
+function interact(){if(!started||paused||cinematic)return;if(player.inCar){if(nearPos(player.pos,shopPoints.gas,8)){if(player.money<350){toast('Не хватает денег на бензин');return}player.money-=350;player.fuel=100;toast('Полный бак · −350 ₽');updateHUD();syncSave();save(true);return}if(nearPos(player.pos,shopPoints.garage,8)){if(player.money<450){toast('Ремонт стоит 450 ₽');return}player.money-=450;player.health=100;toast('Автомобиль отремонтирован · −450 ₽');updateHUD();syncSave();save(true);return}const c=player.inCar;player.inCar=null;c.player=false;c.speed=0;player.pos.set(c.x+Math.cos(c.yaw)*3,0,c.z+Math.sin(c.yaw)*3);toast('Ты вышел из автомобиля');updateHUD();syncSave();save(true);return}const q=closestInteraction();if(!q){toast('Здесь пока нечего делать');return}if(q.action==='exit')return
  if(q.action==='weapon'){openModal('weaponShop');return}
  if(q.action==='mission'){if(player.mission!==null){toast('Сначала закончи текущее поручение');return}if(player.done>=missions.length){toast('Все сюжетные поручения выполнены');return}const m=missions[player.done];player.mission=player.done;player.stage=0;updateMissionMarker();syncSave();save(true);playCutscene('ЗАДАНИЕ · '+m.name,[m.contact+': '+m.intro,'Точка отмечена на карте. Доберись до цели и нажми E.'],()=>{updateHUD();toast('Новое поручение: '+m.name)});return}
  if(q.action==='target'){const m=missions[player.mission];if(player.stage===0){player.stage=1;updateMissionMarker();playCutscene('ГРУЗ ПОЛУЧЕН',['Груз у тебя. Теперь доставь его в отмеченное место.','Не теряй время. Заказчик ждёт.'],()=>{updateHUD()})}else{player.money+=m.reward;player.done++;player.mission=null;player.stage=0;updateMissionMarker();syncSave();save(true);playCutscene('ЗАДАНИЕ ВЫПОЛНЕНО',['Работа сделана. Деньги уже на твоём счету.','Неплохое начало. В Москве ещё полно дел.'],()=>{updateHUD();toast('Получено '+m.reward.toLocaleString('ru-RU')+' ₽')})}return}
@@ -328,7 +337,7 @@ function fireWeapon(){if(!started||paused||cinematic||shopOpen||phoneOpen)return
 canvas.addEventListener('pointerdown',e=>{if(e.button===0)fireWeapon()});$('touchFire').addEventListener('pointerdown',e=>{e.preventDefault();fireWeapon()});
 function updateTraffic(dt){cars.forEach(c=>{if(c.player||c.police||c.axis==='parked'||!c.alive)return;if(c.axis==='x'){c.x+=c.dir*c.speed*dt;if(c.x>WORLD.w/2+6)c.x=-WORLD.w/2-6;if(c.x<-WORLD.w/2-6)c.x=WORLD.w/2+6;c.yaw=c.dir>0?Math.PI/2:-Math.PI/2}else{c.z+=c.dir*c.speed*dt;if(c.z>WORLD.d/2+6)c.z=-WORLD.d/2-6;if(c.z<-WORLD.d/2-6)c.z=WORLD.d/2+6;c.yaw=c.dir>0?Math.PI:0}c.group.position.set(c.x,.13,c.z);c.group.rotation.y=c.yaw})}
 function wantedLogic(dt){if(player.wanted>0&&!police){police=createCar(player.pos.x+25,player.pos.z+25,0,0xe9e8dd,{police:true});police.police=true;police.speed=0}if(police&&player.wanted>0){const dx=player.pos.x-police.x,dz=player.pos.z-police.z,angle=Math.atan2(dx,-dz);let diff=((angle-police.yaw+Math.PI*3)%(Math.PI*2))-Math.PI;const yaw=police.yaw+THREE.MathUtils.clamp(diff,-1.7*dt,1.7*dt),f=new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw)),nx=police.x+f.x*8*dt,nz=police.z+f.z*8*dt;if(!carBlocked(police,nx,nz,yaw)){police.x=nx;police.z=nz;police.yaw=yaw;police.group.position.set(nx,.13,nz);police.group.rotation.y=yaw}if(Math.hypot(dx,dz)<3.7&&performance.now()-player.lastDamage>2500){player.lastDamage=performance.now();player.health=Math.max(20,player.health-20);player.money=Math.max(0,player.money-250);player.wanted=0;scene.remove(police.group);cars.splice(cars.indexOf(police),1);police=null;toast('Полиция задержала тебя. Штраф 250 ₽');player.pos.set(START_POS.x,0,START_POS.z);if(player.inCar){player.inCar.player=false;player.inCar=null}updateHUD();syncSave();save(true)}}}
-function updateGame(dt,now){if(!started||paused||cinematic)return;gameTime=(gameTime+dt*.035)%24;toastTimer-=dt;if(toastTimer<=0)$('toast').classList.remove('show');updateTraffic(dt);updatePedestrians(dt);wantedLogic(dt);
+function updateGame(dt,now){if(!started||paused||cinematic)return;gameTime=(gameTime+dt*.035)%24;updateAtmosphere();toastTimer-=dt;if(toastTimer<=0)$('toast').classList.remove('show');updateTraffic(dt);updatePedestrians(dt);wantedLogic(dt);
  if(player.inCar){const c=player.inCar;let throttle=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0);if(player.fuel<=0)throttle=0;const steer=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);c.speed=THREE.MathUtils.clamp((c.speed||0)+throttle*17*dt,-player.fuel*.35,player.fuel>0?(keys.shift?27:21):0);if(!throttle)c.speed*=Math.pow(.93,dt*60);const yaw=c.yaw+steer*dt*(c.speed>=0?1:-1)*Math.min(2.3,Math.abs(c.speed)/5),f=new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw));moveCar(c,f.x*c.speed*dt,f.z*c.speed*dt,yaw);player.pos.set(c.x,0,c.z);player.yaw=c.yaw;player.fuel=Math.max(0,player.fuel-Math.abs(c.speed)*dt*.012);
  }else{let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),dz=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);const len=Math.hypot(dx,dz)||1;dx/=len;dz/=len;if(dx||dz){player.yaw=Math.atan2(dx,-dz);movePlayer(dx*(keys.shift?8.2:5.1)*dt,dz*(keys.shift?8.2:5.1)*dt)}}
  playerGroup.position.set(player.pos.x,.14,player.pos.z);playerGroup.rotation.y=player.yaw;playerGroup.visible=!player.inCar;
