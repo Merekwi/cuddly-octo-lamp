@@ -266,9 +266,9 @@ function createTree(x,z,scale){const s=scale||1,wood=material(0x5d4937),leafA=ma
 
 const MOSCOW_RIVER_PATH=[{x:-190,z:78},{x:-130,z:73},{x:-70,z:68},{x:-10,z:66},{x:50,z:68},{x:110,z:73},{x:190,z:80}];
 const MOSCOW_LANDMARK_CELLS={
- '5,1':'moscowCity','5,0':'vdnh','0,2':'arbat','2,2':'patriarchs','3,3':'kremlin','4,3':'zaryadye',
+ '5,1':'moscowCity','0,0':'vdnh','5,2':'arbat','2,2':'patriarchs','3,3':'kremlin','2,3':'zaryadye',
  '2,5':'gorky','1,5':'luzhniki','0,5':'msu',
- '0,1':'precinct_krasnoselsky','3,1':'precinct_tverskoy','5,2':'precinct_presnensky',
+ '0,1':'precinct_krasnoselsky','3,1':'precinct_tverskoy','4,2':'precinct_presnensky',
  '0,3':'precinct_basman','1,4':'precinct_dorogomilovo','4,0':'precinct_ostankino','5,4':'precinct_tagansky'
 };
 const POLICE_DISTRICTS=[
@@ -347,7 +347,7 @@ function makeMoscowLandmark(kind,cx,cz){
  if(kind==='zaryadye'){
   box(48,.26,34,park,cx,.13,cz);
   // Saint Basil's Cathedral and the Red Square edge, facing the Kremlin.
-  const basilX=cx-15,basilZ=cz-1,base=material(0xe1d3b7),redBrick=material(0xb74438),greenDome=material(0x2f8068),blueDome=material(0x4268a0),goldDome=material(0xc99c43),pattern=material(0xe8d6b5);
+  const basilX=cx+15,basilZ=cz-1,base=material(0xe1d3b7),redBrick=material(0xb74438),greenDome=material(0x2f8068),blueDome=material(0x4268a0),goldDome=material(0xc99c43),pattern=material(0xe8d6b5);
   box(13,4.2,11,base,basilX,2.1,basilZ,scene);
   const basilTowers=[[-4,-3,redBrick],[0,-3,greenDome],[4,-3,redBrick],[-4,3,blueDome],[0,3,goldDome],[4,3,greenDome],[0,0,redBrick]];
   for(const [ox,oz,color] of basilTowers){
@@ -501,10 +501,10 @@ const cityMapPlaces=[
 ];
 cityMapPlaces.push(
  {id:'kremlin',name:'КРЕМЛЬ · КРАСНАЯ ПЛОЩАДЬ',x:30,z:25,color:'#c7463d',kind:'landmark'},
- {id:'zaryadye',name:'ЗАРЯДЬЕ',x:90,z:25,color:'#5c9a62',kind:'landmark'},
+ {id:'zaryadye',name:'ЗАРЯДЬЕ',x:-30,z:25,color:'#5c9a62',kind:'landmark'},
  {id:'moscowcity',name:'МОСКВА-СИТИ',x:150,z:-75,color:'#5aa7c7',kind:'landmark'},
- {id:'vdnh',name:'ВДНХ',x:150,z:-125,color:'#d6b66a',kind:'landmark'},
- {id:'arbat',name:'АРБАТ',x:-150,z:-25,color:'#bd8a62',kind:'landmark'},
+ {id:'vdnh',name:'ВДНХ',x:-150,z:-125,color:'#d6b66a',kind:'landmark'},
+ {id:'arbat',name:'АРБАТ',x:150,z:-25,color:'#bd8a62',kind:'landmark'},
  {id:'patriarchs',name:'ПАТРИАРШИЕ ПРУДЫ',x:-30,z:-25,color:'#6c99b0',kind:'landmark'},
  {id:'gorky',name:'ПАРК ГОРЬКОГО',x:-30,z:125,color:'#5b9b5a',kind:'landmark'},
  {id:'luzhniki',name:'ЛУЖНИКИ',x:-90,z:125,color:'#d5d9de',kind:'landmark'},
