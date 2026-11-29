@@ -89,7 +89,7 @@
  </div><div class="modal-actions"><button class="modal-action secondary" id="closeShop">Закрыть</button><button class="modal-action" id="equipNext">Сменить оружие</button></div></div></div>
 <div class="modal-screen" id="phonePanel"><div class="modal-card"><div class="eyebrow">ЛИЧНОЕ ДЕЛО</div><h2>Телефон</h2><p class="modal-copy">Твои деньги, прогресс и снаряжение.</p><div class="shop-item"><strong id="profileMoney">2 500 ₽</strong><small id="profileInfo">Новичок · выполнено 0 поручений</small></div><div class="shop-item" style="margin-top:9px"><strong>Личный автомобиль</strong><small id="personalCarInfo">ВАЗ-2114 · покупка 7 500 ₽</small><button id="buyPersonalCar" class="modal-action">Купить ВАЗ-2114 · 7 500 ₽</button><button id="callPersonalCar" class="modal-action secondary" style="margin-top:6px">Вызвать к автобазе</button></div><div class="modal-actions"><button class="modal-action secondary" id="closePhone">Закрыть</button><button class="modal-action" id="phoneSave">Сохранить</button>
 </div></div></div>
-<div class="modal-screen" id="policeDialog"><div class="modal-card police-dialog-card"><div class="eyebrow">ТРЕБОВАНИЕ ОСТАНОВИТЬСЯ · ПАТРУЛЬ ДПС</div><div class="police-dialog-top"><div class="police-badge">ДПС</div><div><h2 id="policeDialogTitle">Требование полиции</h2><div class="police-dialog-sub" id="policeDialogSub">Патруль ДПС · прибыл на место</div></div></div><p class="modal-copy" id="policeDialogCopy">Полиция требует остановиться и держать руки на виду.</p><div class="police-choices"><button id="policeComply">Сдаться полиции<small id="policeFineText">Опустить оружие, поднять руки и выполнить требования сотрудников.</small></button><button id="policeRun">Игнорировать приказ и бежать<small>Погоня продолжится. Уровень розыска повысится, диспетчер вызовет подкрепление.</small></button></div></div></div>
+<div class="modal-screen" id="policeDialog"><div class="modal-card police-dialog-card"><div class="eyebrow">ТРЕБОВАНИЕ ОСТАНОВИТЬСЯ · ПАТРУЛЬ ДПС</div><div class="police-dialog-top"><div class="police-badge">ДПС</div><div><h2 id="policeDialogTitle">Требование полиции</h2><div class="police-dialog-sub" id="policeDialogSub">Патруль ДПС · прибыл на место</div></div></div><p class="modal-copy" id="policeDialogCopy">Полиция требует остановиться и держать руки на виду.</p><div class="police-choices"><button id="policeComply">Сдаться полиции<small id="policeFineText">Опустить оружие, поднять руки и выполнить требования сотрудников.</small></button><button id="policeRun">Не подчиниться и скрыться<small>Погоня продолжится. Уровень розыска повысится, диспетчер вызовет подкрепление.</small></button></div></div></div>
 <div class="modal-screen" id="mapPanel"><div class="modal-card map-card"><div class="map-head"><div><div class="eyebrow">НАВИГАТОР · МОСКВА</div><h2>Карта города</h2></div><button class="modal-action secondary" id="mapClose" style="width:auto;padding:10px 16px">Закрыть</button></div><div class="map-layout"><div><div class="map-canvas-wrap"><canvas id="worldMap" width="760" height="643" aria-label="Карта города. Нажми на улицу, чтобы построить маршрут"></canvas></div><div class="map-legend"><span><i class="map-dot" style="background:#c8f05a"></i>Ты</span><span><i class="map-dot" style="background:#ffbd59"></i>Цель миссии</span><span><i class="map-dot" style="background:#79b8ed"></i>Точка маршрута</span><span><i class="map-dot" style="background:#4d90d6"></i>Полиция</span></div></div><div class="map-side"><div class="map-info"><b id="mapRouteTitle">Маршрут не выбран</b><p id="mapRouteInfo">Нажми на улицу на карте, чтобы поставить точку назначения. Для активного задания маршрут строится автоматически.</p></div><button class="map-action primary-map" id="mapFollowMission">Следовать цели задания</button><button class="map-action" id="mapClearRoute">Сбросить точку назначения</button><div class="map-info"><b>Управление</b><p class="map-hint">Нажми на выбранную улицу. Навигатор построит путь по дорожной сети, а линия маршрута появится и на маленькой карте в HUD.</p></div></div></div></div></div>
 <div class="cinematic" id="cinematic">
  <div class="film-vignette"></div><div class="letter top"></div><div class="letter bottom"></div>
@@ -716,8 +716,9 @@ function updateMissionObjectives(dt){
  }else if(step.kind==='escape'){
   if(!police&&player.wanted===0)player.stageTime=step.duration;
   else{
-   const distance=police?Math.hypot(player.pos.x-police.x,player.pos.z-police.z):0;
-   if(player.inCar&&police.chaseEngaged&&distance>55)player.stageTime=Math.min(step.duration,player.stageTime+dt);
+   const units=activePoliceUnits(),distance=units.length?Math.min(...units.map(unit=>Math.hypot(player.pos.x-unit.x,player.pos.z-unit.z))):Infinity;
+   const engaged=units.some(unit=>unit.chaseEngaged);
+   if(player.inCar&&engaged&&distance>55)player.stageTime=Math.min(step.duration,player.stageTime+dt);
    else player.stageTime=Math.max(0,player.stageTime-dt*.8);
   }
   if(player.stageTime>=step.duration){player.wanted=0;clearPoliceUnit();resolveMissionStep()}
@@ -794,7 +795,8 @@ function updateHUD(){
   if(step&&step.kind==='observe')$('missionDesc').textContent=step.description+' Наблюдение: '+Math.min(step.duration,player.stageTime).toFixed(1)+' / '+step.duration+' сек.';
   if(step&&step.kind==='combat')$('missionDesc').textContent=step.description+' Осталось охранников: '+getMissionGuardsRemaining()+'.';
   if(step&&step.kind==='escape'){
-   const distance=player.inCar&&police?Math.round(Math.hypot(player.pos.x-police.x,player.pos.z-police.z))+' м':'не выполнена';
+   const units=activePoliceUnits(),nearest=units.length?Math.min(...units.map(unit=>Math.hypot(player.pos.x-unit.x,player.pos.z-unit.z))):Infinity;
+    const distance=player.inCar&&Number.isFinite(nearest)?Math.round(nearest)+' м':'не выполнена';
    $('missionDesc').textContent=step.description+' Дистанция: '+distance+' · '+Math.min(step.duration,player.stageTime).toFixed(1)+' / '+step.duration+' сек.';
   }
   $('missionReward').textContent='+'+mission.reward.toLocaleString('ru-RU')+' ₽';
@@ -1081,7 +1083,7 @@ function findPoliceRoadPoint(pos){
    policeBackupUnits.push(unit);
    toast('Диспетчер: к погоне направлен дополнительный экипаж. Машин на перехвате: '+activePoliceUnits().length);
   }else{
-   police=unit;policePursuitTime=0;policeBackupTravel=0;policeNextBackupAt=12+(5-player.wanted)*2;
+   police=unit;policePursuitTime=0;policeBackupTravel=0;policeNextBackupAt=8+(5-player.wanted)*1.4;
    policeLastPlayerPos={x:player.pos.x,z:player.pos.z};policeBroadcastTimer=0;
    toast('Полиция: водитель, немедленно остановитесь! Патруль начал преследование.');
   }
@@ -1096,9 +1098,22 @@ function findPoliceRoadPoint(pos){
  function updatePoliceChaseCar(unit,dt,isLead){
   if(!unit||!unit.alive)return;
   const distanceToPlayer=Math.hypot(player.pos.x-unit.x,player.pos.z-unit.z);
-  if(isLead&&!player.inCar&&!policeOfficer&&distanceToPlayer<14){
-   unit.speed=0;unit.state='exiting';unit.exitTimer=0;unit.exitSide=-1;setDoorOpen(unit,-1,1);return;
+  const playerSpeed=player.inCar?Math.abs(player.inCar.speed):playerVelocity.length();
+  // Экипаж не высаживает офицера на ходу: сначала водитель или пешеход должен остановиться.
+  if(isLead&&distanceToPlayer<14&&playerSpeed<.75){
+   unit.stopTime=(unit.stopTime||0)+dt;
+   unit.speed=Math.max(0,(unit.speed||0)-24*dt);
+   if(unit.speed>.18){
+    const brakingForward=new THREE.Vector3(-Math.sin(unit.yaw),0,-Math.cos(unit.yaw));
+    moveCar(unit,brakingForward.x*unit.speed*dt,brakingForward.z*unit.speed*dt,unit.yaw);
+   }
+   if(unit.stopTime>1.8){
+    unit.speed=0;unit.state='exiting';unit.exitTimer=0;unit.exitSide=-1;setDoorOpen(unit,-1,1);
+    if(policeBroadcastTimer<2)policeBroadcastTimer=2;
+   }
+   return;
   }
+  unit.stopTime=0;
   const target=findPoliceRoadPoint(player.pos);
   const targetShift=!unit.routeTarget||Math.hypot(player.pos.x-unit.routeTarget.x,player.pos.z-unit.routeTarget.z)>13;
   const targetRoadShift=!unit.approach||Math.hypot(target.x-unit.approach.x,target.z-unit.approach.z)>9;
@@ -1107,24 +1122,23 @@ function findPoliceRoadPoint(pos){
    unit.routeTarget={x:player.pos.x,z:player.pos.z};unit.blockedTime=0;
   }
   let wp=unit.route[unit.routeIndex];
-  if(!wp){
-   unit.speed=0;
-   if(distanceToPlayer<17&&!player.inCar&&isLead){unit.state='exiting';unit.exitTimer=0;setDoorOpen(unit,-1,1)}
-   return;
-  }
-  const dx=wp.x-unit.x,dz=wp.z-unit.z,d=Math.hypot(dx,dz);
-  if(d<2.8){unit.routeIndex++;return}
-  const desired=Math.atan2(-dx,-dz),yaw=unit.yaw+THREE.MathUtils.clamp(angleDelta(unit.yaw,desired),-3.15*dt,3.15*dt);
+  if(!wp){unit.speed=Math.max(0,(unit.speed||0)-18*dt);return}
+  let dx=wp.x-unit.x,dz=wp.z-unit.z,d=Math.hypot(dx,dz);
+  if(d<2.8){unit.routeIndex++;wp=unit.route[unit.routeIndex];if(!wp){unit.speed=Math.max(0,(unit.speed||0)-18*dt);return}dx=wp.x-unit.x;dz=wp.z-unit.z;d=Math.hypot(dx,dz)}
+  if(d<.1)return;
+  const desired=Math.atan2(-dx,-dz),turn=Math.abs(angleDelta(unit.yaw,desired));
+  const yaw=unit.yaw+THREE.MathUtils.clamp(angleDelta(unit.yaw,desired),-3.15*dt,3.15*dt);
   const condition=THREE.MathUtils.clamp(unit.health/100,0,1);
-  const cruise=player.inCar?Math.min(27,21+player.wanted*1.15):Math.min(20,15.5+player.wanted*.85);
-  const speed=Math.min(cruise*(.55+.45*condition),Math.max(7.5,d*1.12));
+  const cruise=player.inCar?Math.min(27,21+player.wanted*1.15):Math.min(22,17+player.wanted*.9);
+  const cornerFactor=1-THREE.MathUtils.clamp(turn/1.7,0,.42);
+  const targetSpeed=Math.min(cruise*cornerFactor*(.55+.45*condition),Math.max(7.5,d*1.12));
+  const currentSpeed=unit.speed||0;
+  unit.speed=THREE.MathUtils.clamp(currentSpeed+THREE.MathUtils.clamp(targetSpeed-currentSpeed,-22*dt,12*dt),0,cruise);
   const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
-  unit.speed=speed;
-  if(!moveCar(unit,forward.x*speed*dt,forward.z*speed*dt,yaw))unit.blockedTime+=dt;
+  if(!moveCar(unit,forward.x*unit.speed*dt,forward.z*unit.speed*dt,yaw))unit.blockedTime+=dt;
   else unit.blockedTime=Math.max(0,unit.blockedTime-dt*.7);
   if(Math.abs(unit.angularVelocity||0)>.001){unit.yaw+=unit.angularVelocity*dt;unit.angularVelocity*=Math.exp(-dt*2.8);unit.group.rotation.y=unit.yaw}
- }
- function updatePoliceOfficer(dt){
+ }function updatePoliceOfficer(dt){
   if(!policeOfficer||!police)return;
   if(!policeOfficer.alive){removePoliceOfficer();police.state='approach';police.approach=null;return}
   const p=policeOfficer.group.position,target=player.inCar?getDoorWorldPosition(player.inCar,-1,3.1):player.pos,d=Math.hypot(target.x-p.x,target.z-p.z);
@@ -1153,7 +1167,7 @@ function findPoliceRoadPoint(pos){
   }else policeLastPlayerPos={x:player.pos.x,z:player.pos.z};
   const backupLimit=Math.min(7,2+player.wanted),escaped=policeBackupTravel>18||policePursuitTime>policeNextBackupAt+10;
   if(activePoliceUnits().length<backupLimit&&policePursuitTime>=policeNextBackupAt&&escaped){
-   if(spawnPoliceUnit(true))policeNextBackupAt+=Math.max(7,15-player.wanted*1.3);
+   if(spawnPoliceUnit(true))policeNextBackupAt+=Math.max(6,12-player.wanted);
    else policeNextBackupAt+=3;
   }
   policeBroadcastTimer+=dt;
@@ -1166,7 +1180,7 @@ function findPoliceRoadPoint(pos){
   if(police.state==='approach')updatePoliceChaseCar(police,dt,true);
   else if(police.state==='exiting'){
    police.exitTimer+=dt;
-   if(police.exitTimer>.72&&!policeOfficer&&!player.inCar){
+   if(police.exitTimer>.72&&!policeOfficer){
     const sides=[-1,1].map(side=>({side,pos:getDoorWorldPosition(police,side,2.7)})).filter(o=>!npcPositionBlocked(o.pos.x,o.pos.z,null));
     sides.sort((a,b)=>Math.hypot(a.pos.x-player.pos.x,a.pos.z-player.pos.z)-Math.hypot(b.pos.x-player.pos.x,b.pos.z-player.pos.z));
     const side=sides[0]?.side||-1,pos=sides[0]?.pos||getDoorWorldPosition(police,side,2.7);
