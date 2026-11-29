@@ -1327,7 +1327,17 @@ function planVehicleAvoidance(car,desiredYaw,lookAhead){
   for(let i=1;i<=steps;i++){
    const t=i/steps,yaw=startYaw+turn*(t*t*(3-2*t)),step=distance/steps;
    x+=-Math.sin(yaw)*step;z+=-Math.cos(yaw)*step;
+   const probe={x,z,yaw,halfW:car.halfW,halfL:car.halfL};
    if(!trafficPoseClear(car,x,z,yaw)){clear=false;break}
+   // Predict the position of moving vehicles at the time this car reaches the sampled point.
+   const eta=distance*t/Math.max(4,Math.abs(car.speed||0));
+   for(const other of cars){
+    if(other===car||!other.alive||Math.abs(other.speed||0)<.35)continue;
+    const ovx=-Math.sin(other.yaw)*(other.speed||0),ovz=-Math.cos(other.yaw)*(other.speed||0);
+    const future={x:other.x+ovx*eta,z:other.z+ovz*eta,yaw:other.yaw,halfW:other.halfW,halfL:other.halfL};
+    if(obbHit(probe,future)){clear=false;break}
+   }
+   if(!clear)break;
   }
   if(!clear)continue;
   const laneOffset=car.axis==='x'?Math.abs(z-(car.laneZ+(car.aiAvoidOffset||0))):Math.abs(x-(car.laneX+(car.aiAvoidOffset||0)));
