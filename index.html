@@ -192,7 +192,7 @@ const weaponInfo={
  smg:{name:'Пистолет-пулемёт',price:4200,damage:18,rate:.095,mag:30,range:48}
 };
 const START_POS={x:-91,z:-62,yaw:-Math.PI/2};
-const baseState={x:START_POS.x,z:START_POS.z,yaw:START_POS.yaw,money:2500,done:0,mission:null,stage:0,stageTime:0,health:100,fuel:100,carHealth:100,wanted:0,ownedCar:false,weapons:['unarmed'],equipped:'unarmed',ammo:{pistol:36,shotgun:12,smg:90},lastShot:0,lastDamage:0,mapVersion:2,prologueSeen:false,orientationVersion:1,time:8.5};
+const baseState={x:START_POS.x,z:START_POS.z,yaw:START_POS.yaw,money:2500,done:0,mission:null,stage:0,stageTime:0,health:100,fuel:100,carHealth:100,wanted:0,wantedIntel:null,ownedCar:false,weapons:['unarmed'],equipped:'unarmed',ammo:{pistol:36,shotgun:12,smg:90},lastShot:0,lastDamage:0,mapVersion:2,prologueSeen:false,orientationVersion:1,time:8.5};
 let saved={...baseState,ammo:{...baseState.ammo}};
 let hasExistingSave=false;
 function loadSave(){try{const raw=localStorage.getItem(saveKey),s=JSON.parse(raw||'null');if(s&&typeof s==='object'){hasExistingSave=true;saved={...baseState,...s,ammo:{...baseState.ammo,...(s.ammo||{})},weapons:Array.isArray(s.weapons)?s.weapons:['unarmed']};saved.prologueSeen=s.prologueSeen===true||s.prologueSeen===undefined;if((s.orientationVersion||0)<1){saved.yaw=-saved.yaw;saved.orientationVersion=1;}if(!s.mapVersion||s.mapVersion<2||!Number.isFinite(saved.x)||!Number.isFinite(saved.z)){saved.x=START_POS.x;saved.z=START_POS.z;saved.yaw=START_POS.yaw;saved.mapVersion=2;}}}catch(e){saved={...baseState,ammo:{...baseState.ammo}}}}
@@ -200,6 +200,11 @@ function save(silent){try{localStorage.setItem(saveKey,JSON.stringify(saved));if
 loadSave();
 gameTime=Number.isFinite(saved.time)?THREE.MathUtils.clamp(saved.time,0,23.999):8.5;
 const player={pos:new THREE.Vector3(saved.x,0,saved.z),yaw:saved.yaw,health:saved.health,fuel:saved.fuel,money:saved.money,done:saved.done,mission:saved.mission,stage:saved.stage,stageTime:saved.stageTime||0,wanted:saved.wanted,ownedCar:saved.ownedCar,weapons:saved.weapons,equipped:saved.equipped,ammo:saved.ammo,inCar:null};
+if(player.wanted>0){
+ const intel=saved.wantedIntel;
+ if(intel&&intel.lastKnown&&Number.isFinite(intel.lastKnown.x)&&Number.isFinite(intel.lastKnown.z))policeIntel={mode:'search',reason:intel.reason||'Сохранённая ориентировка',crimeScene:intel.crimeScene||{x:saved.x,z:saved.z},lastKnown:intel.lastKnown,lastSeenAt:performance.now(),createdAt:intel.createdAt||performance.now(),nextWantedDecay:performance.now()+30000,searchRadius:THREE.MathUtils.clamp(Number(intel.searchRadius)||30,18,70)};
+ else policeIntel={mode:'search',reason:'Сохранённая ориентировка',crimeScene:{x:saved.x,z:saved.z},lastKnown:{x:saved.x,z:saved.z},lastSeenAt:performance.now(),createdAt:performance.now(),nextWantedDecay:performance.now()+30000,searchRadius:18+player.wanted*4};
+}
 function syncSave(){
  let saveX=player.pos.x,saveZ=player.pos.z,saveYaw=player.yaw;
  if(player.inCar){
@@ -209,7 +214,7 @@ function syncSave(){
   if(exits.length){saveX=exits[0].x;saveZ=exits[0].z;saveYaw=car.yaw}
   else{saveX=START_POS.x;saveZ=START_POS.z;saveYaw=START_POS.yaw}
  }
- saved={...saved,x:saveX,z:saveZ,yaw:saveYaw,money:player.money,health:player.health,fuel:player.fuel,carHealth:(cars.find(c=>c.personal)?.health??saved.carHealth??100),done:player.done,mission:player.mission,stage:player.stage,stageTime:player.stageTime,wanted:player.wanted,ownedCar:player.ownedCar,weapons:player.weapons,equipped:player.equipped,ammo:player.ammo,prologueSeen:saved.prologueSeen===true,orientationVersion:1,time:gameTime}
+ saved={...saved,x:saveX,z:saveZ,yaw:saveYaw,money:player.money,health:player.health,fuel:player.fuel,carHealth:(cars.find(c=>c.personal)?.health??saved.carHealth??100),done:player.done,mission:player.mission,stage:player.stage,stageTime:player.stageTime,wanted:player.wanted,ownedCar:player.ownedCar,weapons:player.weapons,equipped:player.equipped,ammo:player.ammo,wantedIntel:policeIntel?{reason:policeIntel.reason,crimeScene:policeIntel.crimeScene,lastKnown:policeIntel.lastKnown,createdAt:policeIntel.createdAt,searchRadius:policeIntel.searchRadius}:null,prologueSeen:saved.prologueSeen===true,orientationVersion:1,time:gameTime}
 }
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');toastTimer=2.2}
 function material(color,roughness){return new THREE.MeshStandardMaterial({color,roughness:roughness===undefined?.85:roughness})}
