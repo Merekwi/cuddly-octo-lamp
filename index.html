@@ -66,7 +66,7 @@
 <div class="hud" id="hud">
  <div class="topbar"><div class="brand"><div class="brand-mark">M</div><div><div class="brand-name">MOSCOW STORY</div><div class="brand-sub">3D OPEN CITY</div></div></div><div class="stats"><div class="stat cash"><small>Баланс</small><strong id="money">2 500 ₽</strong></div><div class="stat"><small>Время</small><strong id="clock">08:30</strong></div><div class="stat"><small>Розыск</small><strong id="wanted">☆☆☆☆☆</strong></div></div></div>
  <div class="mission-card"><div class="eyebrow" id="missionLabel">ТВОЯ ИСТОРИЯ</div><h3 id="missionTitle">Свободный город</h3><p id="missionDesc">Исследуй город и найди первое поручение.</p><div class="mission-foot"><span id="missionStatus">Выполнено: 0</span><span class="mission-reward" id="missionReward">СВОБОДНЫЙ РЕЖИМ</span></div></div>
- <div class="vitals"><b>HP</b><div class="track"><div class="fill" id="healthBar"></div></div><span id="healthText">100%</span><span class="fuel-hud" id="fuelHud"><b>⛽</b><div class="track"><div class="fill fuel" id="fuelBar"></div></div><span id="fuelText">100%</span><b>🚗</b><div class="track"><div class="fill" id="carHealthBar"></div></div><span id="carHealthText">100%</span></span></div>
+ <div class="vitals"><b>HP</b><div class="track"><div class="fill" id="healthBar"></div></div><span id="healthText">100%</span><span class="fuel-hud" id="fuelHud"><b>⛽</b><div class="track"><div class="fill fuel" id="fuelBar"></div></div><span id="fuelText">100%</span></span></div>
  <div class="right-stack"><div class="mapbox"><canvas id="minimap" width="220" height="220"></canvas></div><div class="district" id="district">ЦЕНТР · МОСКВА</div></div>
  <div class="quick"><button id="phoneButton" title="Телефон">▣</button><button id="saveButton" title="Сохранить">↧</button></div>
  <div class="weapon-hud"><small>ВЫБРАНО ОРУЖИЕ</small><strong id="weaponName">Без оружия</strong><span id="ammoText">Кулаки · ∞</span></div>
@@ -479,7 +479,7 @@ function createCar(x,z,yaw,color,opts){
   return door;
  }
  const doors=[makeDoor(-1),makeDoor(1)];
- const car={group:g,x,z,yaw,speed:opts.speed||0,axis:opts.axis||'parked',dir:opts.dir||1,color,player:false,personal:!!opts.personal,police:!!opts.police,halfW:1.38,halfL:2.34,health:100,alive:true,doors};cars.push(car);return car;
+ const car={group:g,x,z,yaw,speed:opts.speed||0,axis:opts.axis||'parked',dir:opts.dir||1,color,player:false,personal:!!opts.personal,police:!!opts.police,halfW:1.38,halfL:2.34,health:100,alive:true,doors,cruiseSpeed:opts.speed||0,laneX:x,laneZ:z,steer:0,aiBlockedFor:0,impactCooldown:0,impactFlash:0,angularVelocity:0};cars.push(car);return car;
 }
 
 for(let i=0;i<5;i++){createCar(-100+i*45,-100,Math.PI/2,['#b7bcb8','#8e4038','#354a5c','#b9a15f','#526b5a'][i],{axis:'x',speed:5+Math.random()*3,dir:1});createCar(-100+i*45,0,-Math.PI/2,['#c3c4bd','#455d68','#a04a3f','#8c958d','#d0b779'][i],{axis:'x',speed:4+Math.random()*4,dir:-1})}
@@ -523,27 +523,89 @@ function movePlayer(dx,dz){
  }
  return {x:player.pos.x-beforeX,z:player.pos.z-beforeZ};
 }
+const impactEffects=[];
+function findVehicleBlocker(car,x,z,yaw){
+ const test={x,z,yaw,halfW:car.halfW,halfL:car.halfL};
+ for(const other of cars){if(other===car||!other.alive)continue;if(obbHit(test,carRect(other)))return{type:'vehicle',target:other,x:(x+other.x)/2,z:(z+other.z)/2}}
+ for(const npc of pedestrians){if(npc.alive&&circleOBBHit(npc.group.position.x,npc.group.position.z,.48,test))return{type:'person',target:npc,x:npc.group.position.x,z:npc.group.position.z}}
+ for(const solid of solids){if(obbHit(test,{...solid,halfW:solid.hx,halfL:solid.hz}))return{type:'solid',target:solid,x:THREE.MathUtils.clamp(x,solid.x-solid.hx,solid.x+solid.hx),z:THREE.MathUtils.clamp(z,solid.z-solid.hz,solid.z+solid.hz)}}
+ if(Math.abs(x)>WORLD.w/2-3||Math.abs(z)>WORLD.d/2-3)return{type:'boundary',target:null,x,z};
+ return null;
+}
+function spawnCollisionEffect(x,z,energy,nx,nz){
+ const amount=THREE.MathUtils.clamp(Math.round(7+energy*.55),8,22),positions=new Float32Array(amount*3),velocities=[];
+ const direction=new THREE.Vector3(nx||0,0,nz||1).normalize();
+ for(let i=0;i<amount;i++){
+  positions[i*3]=x+(Math.random()-.5)*.35;positions[i*3+1]=.35+Math.random()*.8;positions[i*3+2]=z+(Math.random()-.5)*.35;
+  const angle=Math.random()*Math.PI*2,speed=2+Math.random()*(2+energy*.18);
+  velocities.push(new THREE.Vector3(Math.cos(angle)*speed+direction.x*energy*.08,1.3+Math.random()*3,Math.sin(angle)*speed+direction.z*energy*.08));
+ }
+ const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
+ const sparks=new THREE.Points(geometry,new THREE.PointsMaterial({color:0xffbd66,size:.17,transparent:true,opacity:.98,depthWrite:false,blending:THREE.AdditiveBlending}));
+ scene.add(sparks);
+ const smoke=new THREE.Mesh(new THREE.SphereGeometry(.18,8,7),new THREE.MeshBasicMaterial({color:0x59605e,transparent:true,opacity:.34,depthWrite:false}));
+ smoke.position.set(x,.45,z);scene.add(smoke);
+ const life=THREE.MathUtils.clamp(.42+energy*.012,.55,1.05);
+ impactEffects.push({sparks,smoke,velocities,life,maxLife:life});
+}
+function updateImpactEffects(dt){
+ for(let i=impactEffects.length-1;i>=0;i--){
+  const fx=impactEffects[i];fx.life-=dt;
+  const attr=fx.sparks.geometry.attributes.position;
+  for(let j=0;j<fx.velocities.length;j++){
+   const v=fx.velocities[j];v.y-=8.5*dt;
+   attr.array[j*3]+=v.x*dt;attr.array[j*3+1]+=v.y*dt;attr.array[j*3+2]+=v.z*dt;
+   v.multiplyScalar(Math.exp(-dt*1.15));
+  }
+  attr.needsUpdate=true;fx.sparks.material.opacity=THREE.MathUtils.clamp(fx.life/fx.maxLife,0,1);
+  fx.smoke.position.y+=dt*.48;fx.smoke.scale.addScalar(dt*.7);fx.smoke.material.opacity=THREE.MathUtils.clamp(fx.life/fx.maxLife,0,1)*.24;
+  if(fx.life<=0){
+   scene.remove(fx.sparks,fx.smoke);fx.sparks.geometry.dispose();fx.sparks.material.dispose();fx.smoke.geometry.dispose();fx.smoke.material.dispose();impactEffects.splice(i,1);
+  }
+ }
+}
+function damageVehicleInternals(car,amount){
+ if(!car||amount<=0)return;
+ car.health=Math.max(0,car.health-amount);
+ car.engineWear=(car.engineWear||0)+amount;
+}
+function resolveVehicleImpact(car,attemptX,attemptZ,attemptYaw){
+ const blocker=findVehicleBlocker(car,attemptX,attemptZ,attemptYaw),now=performance.now();
+ if(!blocker)return;
+ const other=blocker.type==='vehicle'?blocker.target:null;
+ const relativeSpeed=Math.abs(car.speed)+(other?Math.abs(other.speed)*.42:0);
+ if(relativeSpeed>1.6&&now-(car.lastImpactAt||0)>520){
+  car.lastImpactAt=now;
+  const damage=THREE.MathUtils.clamp((relativeSpeed-1.1)*.82,1,32);
+  damageVehicleInternals(car,damage);
+  if(other){
+   damageVehicleInternals(other,Math.max(0,(relativeSpeed-2.2)*.48));
+   other.speed*=.42;other.angularVelocity=(other.angularVelocity||0)+(Math.random()-.5)*.22;
+   other.aiBlockedFor=0;
+  }
+  const nx=car.x-(other?other.x:blocker.x),nz=car.z-(other?other.z:blocker.z),len=Math.max(.01,Math.hypot(nx,nz));
+  spawnCollisionEffect(blocker.x,blocker.z,relativeSpeed,nx/len,nz/len);
+  if(car.player||other?.player)toast(car.health<25?'Сильное столкновение. Двигатель почти не тянет':'Столкновение! Машина получила внутренние повреждения');
+  if(car.player&&performance.now()-player.lastDamage>700){player.health=Math.max(0,player.health-Math.min(12,relativeSpeed*.12));player.lastDamage=performance.now()}
+  car.speed*=other?.speed<0?.22:.16;
+  car.angularVelocity=(car.angularVelocity||0)+(Math.random()-.5)*Math.min(.16,relativeSpeed*.004);
+ }
+ if(car.health<=0)car.speed*=Math.exp(-.7);
+}
 function moveCar(c,dx,dz,newYaw){
  const distance=Math.hypot(dx,dz),startYaw=c.yaw,turn=angleDelta(startYaw,newYaw);
- const steps=Math.max(1,Math.ceil(Math.max(distance/.24,Math.abs(turn)/.055)));
+ const steps=Math.max(1,Math.ceil(Math.max(distance/.2,Math.abs(turn)/.045)));
  let collided=false;
  for(let i=0;i<steps;i++){
   const t=(i+1)/steps,nx=c.x+dx/steps,nz=c.z+dz/steps,nyaw=startYaw+turn*t;
   if(!carBlocked(c,nx,nz,nyaw)){c.x=nx;c.z=nz;c.yaw=nyaw}
-  else{collided=true;break}
+  else{resolveVehicleImpact(c,nx,nz,nyaw);collided=true;break}
  }
- if(collided){
-  const impactSpeed=Math.abs(c.speed);c.speed*=.22;
-  if(impactSpeed>5){
-   c.health=Math.max(0,c.health-Math.max(4,impactSpeed*.72));
-   if(c.player&&performance.now()-player.lastDamage>700){player.health=Math.max(0,player.health-2);player.lastDamage=performance.now()}
-   toast(c.health<=0?'Автомобиль серьёзно повреждён':'Столкновение! Состояние автомобиля ухудшилось');
-  }
-  if(c.health<=0)c.speed=0;
- }
+ c.angularVelocity=(c.angularVelocity||0)*Math.exp(-dtSafe(.08)*0); // angular impulse decays in the vehicle update, not here
  c.group.position.set(c.x,.13,c.z);c.group.rotation.y=c.yaw;
  return !collided;
 }
+function dtSafe(value){return value}
 function nearPos(pos,p,r){return Math.hypot(pos.x-p.x,pos.z-p.z)<r}
 function getActiveMissionStep(){return player.mission===null?null:missions[player.mission].steps[player.stage]||null}
 function closestInteraction(){
@@ -670,7 +732,7 @@ function serviceVehicle(){
  if(nearPos(player.pos,shopPoints.garage,8)){
   if(car.health>=99){toast('Автомобиль не нуждается в ремонте');return}
   if(player.money<450){toast('Ремонт стоит 450 ₽');return}
-  player.money-=450;car.health=100;toast('Кузов и двигатель восстановлены · −450 ₽');updateHUD();syncSave();save(true);return
+  player.money-=450;car.health=100;toast('Двигатель и трансмиссия восстановлены · −450 ₽');updateHUD();syncSave();save(true);return
  }
  toast('Подъедь к АЗС или СТО, чтобы обслужить автомобиль');
 }
@@ -716,7 +778,7 @@ function updateHUD(){
  $('wanted').textContent='★'.repeat(player.wanted)+'☆'.repeat(5-player.wanted);
  $('healthBar').style.width=player.health+'%';$('healthText').textContent=Math.round(player.health)+'%';
  $('fuelHud').style.display=player.inCar?'flex':'none';$('fuelBar').style.width=player.fuel+'%';$('fuelText').textContent=Math.round(player.fuel)+'%';
- $('carHealthBar').style.width=(player.inCar?player.inCar.health:100)+'%';$('carHealthText').textContent=Math.round(player.inCar?player.inCar.health:100)+'%';
+ 
  $('missionStatus').textContent='Выполнено: '+player.done+' из '+missions.length;
  if(player.mission===null){
   if(player.done>=missions.length){$('missionLabel').textContent='ГЛАВА ЗАВЕРШЕНА';$('missionTitle').textContent='Город теперь твой';$('missionDesc').textContent='Первая глава пройдена. Документы связали пропавшие детали с городским автопарком.';$('missionReward').textContent='ГЛАВА 01 · ЗАВЕРШЕНА'}
@@ -822,7 +884,46 @@ function createBulletLine(a,b,color){const geo=new THREE.BufferGeometry().setFro
 const raycaster=new THREE.Raycaster();
 function fireWeapon(){if(!started||paused||cinematic||shopOpen||phoneOpen||policeDialogOpen)return;if(player.inCar){toast('Выйди из машины, чтобы стрелять');return}const type=player.equipped;if(type==='unarmed'){toast('В магазине можно купить оружие');return}const w=weaponInfo[type],now=performance.now();if(now-player.lastShot<w.rate*1000)return;player.lastShot=now;if((player.ammo[type]||0)<=0){toast('Патроны закончились. Загляни в оружейный магазин.');return}player.ammo[type]--;let hitAny=false;const shots=type==='shotgun'?5:1;for(let i=0;i<shots;i++){const direction=new THREE.Vector3();camera.getWorldDirection(direction);if(shots>1){direction.x+=(Math.random()-.5)*.11;direction.y+=(Math.random()-.5)*.08;direction.z+=(Math.random()-.5)*.11;direction.normalize()}raycaster.set(camera.position.clone(),direction);raycaster.far=w.range;const targets=pedestrians.filter(n=>n.alive).flatMap(n=>n.group.children);const hits=raycaster.intersectObjects(targets,false);const end=camera.position.clone().add(direction.clone().multiplyScalar(w.range));const wallDistance=nearestSolidDistance(camera.position,direction,w.range);if(hits.length&&hits[0].distance<wallDistance){const h=hits[0],npc=h.object.userData.npc;if(npc&&npc.alive){npc.hp-=w.damage;if(npc.hp<=0){npc.alive=false;scene.remove(npc.group);player.money+=npc.type==='enemy'?180:0;if(npc.type==='civilian')player.wanted=Math.min(5,player.wanted+2);else player.wanted=Math.max(1,player.wanted);toast(npc.type==='enemy'?'Противник выведен из строя':'Полиция получила вызов')}hitAny=true;end.copy(h.point)}}createBulletLine(camera.position.clone(),end,0xffd18a)}if(!hitAny&&type==='pistol')toast('Выстрел');updateHUD();syncSave();save(true)}
 canvas.addEventListener('pointerdown',e=>{if(e.button===0&&pointerLocked)fireWeapon()});$('touchFire').addEventListener('pointerdown',e=>{e.preventDefault();if(player.inCar)serviceVehicle();else fireWeapon()});
-function updateTraffic(dt){cars.forEach(c=>{if(c.player||c.police||c.axis==='parked'||!c.alive)return;if(c.axis==='x'){c.x+=c.dir*c.speed*dt;if(c.x>WORLD.w/2+6)c.x=-WORLD.w/2-6;if(c.x<-WORLD.w/2-6)c.x=WORLD.w/2+6;c.yaw=c.dir>0?-Math.PI/2:Math.PI/2}else{c.z+=c.dir*c.speed*dt;if(c.z>WORLD.d/2+6)c.z=-WORLD.d/2-6;if(c.z<-WORLD.d/2-6)c.z=WORLD.d/2+6;c.yaw=c.dir>0?Math.PI:0}c.group.position.set(c.x,.13,c.z);c.group.rotation.y=c.yaw})}
+function updateTraffic(dt){
+ for(const car of cars){
+  if(car.player||car.police||car.axis==='parked'||!car.alive)continue;
+  car.impactCooldown=Math.max(0,(car.impactCooldown||0)-dt);
+  const targetYaw=car.axis==='x'?(car.dir>0?-Math.PI/2:Math.PI/2):(car.dir>0?Math.PI:0);
+  let desiredYaw=targetYaw;
+  if(car.axis==='x'){
+   const laneError=car.laneZ-car.z;desiredYaw-=car.dir*THREE.MathUtils.clamp(laneError*.055,-.12,.12);
+  }else{
+   const laneError=car.laneX-car.x;desiredYaw+=car.dir*THREE.MathUtils.clamp(laneError*.055,-.12,.12);
+  }
+  car.yaw+=angleDelta(car.yaw,desiredYaw)*(1-Math.exp(-dt*2.4));
+  let targetSpeed=car.cruiseSpeed*(.32+.68*THREE.MathUtils.clamp(car.health/100,0,1));
+  let nearestGap=Infinity;
+  for(const other of cars){
+   if(other===car||!other.alive||other.axis!==car.axis)continue;
+   const sameLane=car.axis==='x'?Math.abs(other.laneZ-car.laneZ)<2.8:Math.abs(other.laneX-car.laneX)<2.8;
+   if(!sameLane)continue;
+   const gap=car.axis==='x'?(other.x-car.x)*car.dir:(other.z-car.z)*car.dir;
+   const lateral=car.axis==='x'?Math.abs(other.z-car.z):Math.abs(other.x-car.x);
+   if(gap>0&&gap<nearestGap&&lateral<3.5)nearestGap=gap;
+  }
+  if(nearestGap<10)targetSpeed=Math.min(targetSpeed,Math.max(0,(nearestGap-4.9)*1.05));
+  const engine=car.health/100,accel=targetSpeed>car.speed?2.8*(.25+.75*engine):7.8;
+  car.speed+=THREE.MathUtils.clamp(targetSpeed-car.speed,-accel*dt,accel*dt);
+  car.speed=Math.max(0,car.speed);
+  const forward=new THREE.Vector3(-Math.sin(car.yaw),0,-Math.cos(car.yaw));
+  const moved=moveCar(car,forward.x*car.speed*dt,forward.z*car.speed*dt,car.yaw);
+  if(!moved){car.aiBlockedFor=(car.aiBlockedFor||0)+dt;if(car.aiBlockedFor>1.3)car.speed=Math.max(0,car.speed-8*dt)}
+  else car.aiBlockedFor=Math.max(0,(car.aiBlockedFor||0)-dt*.8);
+  car.angularVelocity=THREE.MathUtils.clamp(car.angularVelocity||0,-.35,.35);
+  if(Math.abs(car.angularVelocity)>.001){car.yaw+=car.angularVelocity*dt;car.angularVelocity*=Math.exp(-dt*2.8);car.group.rotation.y=car.yaw}
+  if(car.axis==='x'&&((car.dir>0&&car.x>WORLD.w/2+6)||(car.dir<0&&car.x<-WORLD.w/2-6))||
+     car.axis==='z'&&((car.dir>0&&car.z>WORLD.d/2+6)||(car.dir<0&&car.z<-WORLD.d/2-6))){
+   car.x=car.axis==='x'?(car.dir>0?-WORLD.w/2-5:WORLD.w/2+5):car.x;
+   car.z=car.axis==='z'?(car.dir>0?-WORLD.d/2-5:WORLD.d/2+5):car.z;
+   car.speed=car.cruiseSpeed*.55;car.aiBlockedFor=0;car.group.position.set(car.x,.13,car.z);
+  }
+ }
+}
 function nearestGridValue(value,values){return values.reduce((best,current)=>Math.abs(current-value)<Math.abs(best-value)?current:best,values[0])}
 function findPoliceRoadPoint(pos){
  const choices=[];
@@ -979,28 +1080,22 @@ function updateVehicleMovement(dt){
  const c=player.inCar;
  const throttle=THREE.MathUtils.clamp((keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-mobileMove.y,-1,1);
  const steer=THREE.MathUtils.clamp((keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+mobileMove.x,-1,1);
- const handbrake=!!keys[' '];
- const maxForward=keys.shift?31:23,maxReverse=9.5;
+ const handbrake=!!keys[' '],condition=THREE.MathUtils.clamp(c.health/100,0,1),power=.28+.72*condition;
+ const maxForward=(keys.shift?31:23)*(.34+.66*condition),maxReverse=9.5*(.38+.62*condition);
  if(c.health<=0){c.speed*=Math.exp(-dt*2.8);if(Math.abs(c.speed)<.18)c.speed=0}
  else if(player.fuel<=0&&throttle>.05){c.speed=Math.max(0,c.speed-18*dt)}
  else if(throttle>.05){
   if(c.speed<-.15)c.speed=Math.min(0,c.speed+18*throttle*dt);
-  else c.speed=Math.min(maxForward,c.speed+(keys.shift?10.5:8.5)*throttle*dt);
+  else c.speed=Math.min(maxForward,c.speed+(keys.shift?10.5:8.5)*power*throttle*dt);
  }else if(throttle<-.05){
   if(c.speed>.15)c.speed=Math.max(0,c.speed-20*-throttle*dt);
-  else c.speed=Math.max(-maxReverse,c.speed-5.8*-throttle*dt);
- }else{
-  c.speed*=Math.exp(-dt*(handbrake?8.5:.48));
- }
- const steerBlend=1-Math.exp(-dt*8.5);
- c.steer=(c.steer||0)+(steer-(c.steer||0))*steerBlend;
- const speedFactor=THREE.MathUtils.clamp(Math.abs(c.speed)/5.2,0,1);
- const steeringGain=(handbrake?1.55:1.22)/(1+Math.abs(c.speed)*.018);
- const yaw=c.yaw-c.steer*dt*steeringGain*speedFactor*(c.speed<-.1?-1:1);
- const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
- const oldSpeed=c.speed;
- moveCar(c,forward.x*c.speed*dt,forward.z*c.speed*dt,yaw);
- if(Math.abs(oldSpeed)>0.1&&Math.abs(c.speed)<Math.abs(oldSpeed)*.4)c.speed=0;
+  else c.speed=Math.max(-maxReverse,c.speed-5.8*power*-throttle*dt);
+ }else c.speed*=Math.exp(-dt*(handbrake?8.5:.48));
+ const steerBlend=1-Math.exp(-dt*8.5);c.steer=(c.steer||0)+(steer-(c.steer||0))*steerBlend;
+ const speedFactor=THREE.MathUtils.clamp(Math.abs(c.speed)/5.2,0,1),steeringGain=(handbrake?1.55:1.22)*(.52+.48*condition)/(1+Math.abs(c.speed)*.018);
+ const yaw=c.yaw-c.steer*dt*steeringGain*speedFactor*(c.speed<-.1?-1:1),forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+ const oldSpeed=c.speed;moveCar(c,forward.x*c.speed*dt,forward.z*c.speed*dt,yaw);
+ if(Math.abs(oldSpeed)>.1&&Math.abs(c.speed)<Math.abs(oldSpeed)*.4)c.speed=0;
  player.pos.set(c.x,0,c.z);player.yaw=c.yaw;
  if(performance.now()-lastMouseLookTime>950)cameraYaw+=angleDelta(cameraYaw,-c.yaw)*(1-Math.exp(-dt*1.8));
  player.fuel=Math.max(0,player.fuel-Math.abs(c.speed)*dt*.012);
@@ -1043,7 +1138,7 @@ function updateGame(dt,now){
  if(player.health<=0){player.health=35;player.money=Math.max(0,player.money-500);player.pos.set(START_POS.x,0,START_POS.z);playerVelocity.set(0,0,0);if(player.inCar){player.inCar.player=false;player.inCar=null}toast('Ты очнулся в клинике. Списано 500 ₽');updateHUD();syncSave();save(true)}
 }
 function updateBullets(dt){for(let i=bullets.length-1;i>=0;i--){const b=bullets[i];b.life-=dt;if(b.life<=0){scene.remove(b.mesh);b.mesh.geometry.dispose();b.mesh.material.dispose();bullets.splice(i,1)}}}
-function animate(now){requestAnimationFrame(animate);const dt=Math.min(.04,(now-lastFrame)/1000||0);lastFrame=now;if(cinematic)updateCutscene(now);else if(started&&!paused)updateGame(dt,now);updateBullets(dt);renderer.render(scene,camera);updateMini()}
+function animate(now){requestAnimationFrame(animate);const dt=Math.min(.04,(now-lastFrame)/1000||0);lastFrame=now;if(cinematic)updateCutscene(now);else if(started&&!paused)updateGame(dt,now);updateBullets(dt);updateImpactEffects(dt);renderer.render(scene,camera);updateMini()}
 requestAnimationFrame(animate);
 function startGame(){if(started)return;started=true;$('startScreen').style.display='none';$('hud').style.display='block';$('mobileControls').style.display=(navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches)?'flex':'none';cameraYaw=-player.yaw;cameraPitch=.19;cameraDistance=7;cameraCurrentDistance=7;playerVelocity.set(0,0,0);playerGroup.position.set(player.pos.x,.14,player.pos.z);playerGroup.rotation.y=player.yaw;if(player.mission!==null)restoreMissionStage();setTargetMarker();updateHUD();
  const firstArrival=!saved.prologueSeen&&player.done===0&&player.mission===null&&nearPos(player.pos,shopPoints.mission,12);
