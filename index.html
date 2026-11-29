@@ -864,6 +864,7 @@ function updatePoliceOfficer(dt){
  if(!policeOfficer||!police)return;
  if(!policeOfficer.alive){removePoliceOfficer();police.state='approach';police.approach=findPoliceRoadPoint(player.pos);police.route=buildPoliceRoute(police,police.approach).slice(1);police.routeIndex=0;return}
  const p=policeOfficer.group.position,target=player.inCar?getDoorWorldPosition(player.inCar,-1,3.1):player.pos,d=Math.hypot(target.x-p.x,target.z-p.z);
+ if(d<10)police.chaseEngaged=true;
  if(police.state==='talk'&&d>5.8)police.state='officer_approach';
  if(d>18){
   removePoliceOfficer();police.state='approach';police.approach=findPoliceRoadPoint(player.pos);police.route=buildPoliceRoute(police,police.approach).slice(1);police.routeIndex=0;police.routeTarget={x:player.pos.x,z:player.pos.z};police.blockedTime=0;return;
