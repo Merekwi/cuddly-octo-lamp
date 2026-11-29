@@ -62,7 +62,7 @@
 
 @media(max-width:700px){.police-dialog-card{padding:18px}.police-dialog-card h2{font-size:21px}.police-dialog-card .modal-copy{font-size:12px}.police-choices button{font-size:12px}}
 .retail-panel{width:min(560px,100%);border-color:#ffffff28}.retail-panel h2{font-size:28px}.retail-panel .shop-grid{grid-template-columns:1fr 1fr}.retail-panel .shop-item{min-height:128px}@media(max-width:520px){.retail-panel .shop-grid{grid-template-columns:1fr}.retail-panel{padding:17px}}
-.struggle-card{width:min(440px,100%);border-color:#b9d1da55;background:linear-gradient(145deg,#26383d,#111a1d);text-align:center}.struggle-card h2{font-size:25px}.struggle-status{display:flex;align-items:center;justify-content:space-between;margin:18px 0 11px;padding:13px 15px;border:1px solid #ffffff20;border-radius:12px;background:#ffffff09}.struggle-status span{color:#bdc9c7;font-size:10px;font-weight:900;letter-spacing:.13em}.struggle-status strong{display:grid;place-items:center;min-width:55px;height:55px;border-radius:12px;background:#d9e7d6;color:#17221e;font-size:25px}.struggle-meter{height:9px;overflow:hidden;border-radius:9px;background:#ffffff1a}.struggle-meter span{display:block;width:0;height:100%;background:#c8f05a;transition:width .18s}.struggle-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px}.struggle-bottom span{color:#d8e2dd;font-size:11px;font-weight:800}.struggle-bottom button{width:auto;min-width:150px}.cut-controls{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px;margin-top:13px}.cut-controls span{font-size:8px;color:#aab8af;letter-spacing:.12em;margin-right:4px}.cut-controls button{border:1px solid #ffffff23;border-radius:6px;padding:6px 8px;background:#ffffff0b;color:#dfe8df;font-size:9px;font-weight:800}.cut-controls button.active{border-color:#c8f05a88;background:#c8f05a18;color:#dff4af}.cut-controls #skipCutInline{margin-left:7px;color:#c8f05a;border-color:#c8f05a55}.cut-caption{cursor:pointer}#strugglePanel{z-index:29}@media(max-width:520px){.struggle-bottom{flex-direction:column}.struggle-bottom button{width:100%;min-height:54px}.cut-controls{gap:4px}.cut-controls button{padding:7px 6px}}
+.struggle-card{width:min(440px,100%);border-color:#b9d1da55;background:linear-gradient(145deg,#26383d,#111a1d);text-align:center}.struggle-card h2{font-size:25px}.struggle-status{display:flex;align-items:center;justify-content:space-between;margin:18px 0 11px;padding:13px 15px;border:1px solid #ffffff20;border-radius:12px;background:#ffffff09}.struggle-status span{color:#bdc9c7;font-size:10px;font-weight:900;letter-spacing:.13em}.struggle-status strong{display:grid;place-items:center;min-width:55px;height:55px;border-radius:12px;background:#d9e7d6;color:#17221e;font-size:25px}.struggle-meter{height:9px;overflow:hidden;border-radius:9px;background:#ffffff1a}.struggle-meter span{display:block;width:0;height:100%;background:#c8f05a;transition:width .18s}.struggle-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px}.struggle-bottom span{color:#d8e2dd;font-size:11px;font-weight:800}.struggle-bottom button{width:auto;min-width:150px;pointer-events:auto;touch-action:manipulation}.struggle-card{pointer-events:auto}.cut-controls{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px;margin-top:13px}.cut-controls span{font-size:8px;color:#aab8af;letter-spacing:.12em;margin-right:4px}.cut-controls button{border:1px solid #ffffff23;border-radius:6px;padding:6px 8px;background:#ffffff0b;color:#dfe8df;font-size:9px;font-weight:800}.cut-controls button.active{border-color:#c8f05a88;background:#c8f05a18;color:#dff4af}.cut-controls #skipCutInline{margin-left:7px;color:#c8f05a;border-color:#c8f05a55}.cut-caption{cursor:pointer}#strugglePanel{z-index:29}@media(max-width:520px){.struggle-bottom{flex-direction:column}.struggle-bottom button{width:100%;min-height:54px}.cut-controls{gap:4px}.cut-controls button{padding:7px 6px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 </head>
@@ -107,6 +107,27 @@
   <div class="cut-progress"><span id="cutProgressBar"></span></div><div class="cut-controls"><span>СКОРОСТЬ ЧТЕНИЯ</span><button data-read-speed="0.75">0.75×</button><button data-read-speed="1">1×</button><button data-read-speed="1.35">1.35×</button><button data-read-speed="1.7">1.7×</button><button id="skipCutInline">ПРОПУСТИТЬ СЦЕНУ ↗</button></div>
  </div>
 </div>
+<script>
+(function(){
+ function showStartupFailure(message){
+  const root=document.getElementById('startScreen');
+  if(!root||root.dataset.failed==='1')return;
+  root.dataset.failed='1';root.style.display='flex';
+  const card=document.createElement('div');card.className='start-card';
+  const kicker=document.createElement('div');kicker.className='kicker';kicker.textContent='GTA MOSCOW STORY · ОШИБКА ЗАПУСКА';
+  const title=document.createElement('h2');title.textContent='Игра не запустилась';
+  const copy=document.createElement('p');copy.className='start-copy';copy.textContent=message||'Не удалось загрузить игровой модуль. Проверь подключение к интернету и поддержку WebGL.';
+  const reload=document.createElement('button');reload.className='primary';reload.textContent='ПЕРЕЗАГРУЗИТЬ ИГРУ';reload.addEventListener('click',()=>location.reload());
+  card.append(kicker,title,copy,reload);root.replaceChildren(card);
+ }
+ window.addEventListener('error',event=>{
+  if(event.target&&event.target!==window){showStartupFailure('Не загрузился ресурс игры: '+(event.target.src||event.target.href||'неизвестный файл'));return}
+  showStartupFailure(event.message||'Ошибка JavaScript при запуске игры.');
+ },true);
+ window.addEventListener('unhandledrejection',event=>showStartupFailure(String(event.reason&&event.reason.message||event.reason||'Ошибка загрузки игрового модуля.')));
+ window.setTimeout(()=>{if(!window.__GTA_MODULE_READY__)showStartupFailure('Игровой модуль не ответил. Проверь подключение к three.js и обнови страницу.');},18000);
+})();
+</script>
 <script type="module">
 import * as THREE from 'three';
 const $=id=>document.getElementById(id);
@@ -1623,6 +1644,11 @@ function updatePoliceOfficer(dt){
  if(d>38){
   removePoliceOfficer();police.state='approach';police.approach=null;police.routeTarget=null;police.blockedTime=0;return;
  }
+ if(playerStunnedUntil>now||policeOfficer.state==='close_arrest'){
+  if(d>2.8){police.state='officer_approach';moveNpcAgent(policeOfficer,player.pos.x,player.pos.z,8.4,dt)}
+  else arrestPlayerByPolice();
+  return;
+ }
  if(d<=2.75){startArrestStruggle();return}
  policeOfficer.patience=Math.max(0,(policeOfficer.patience??8.5)-dt);
  if(!policeOfficer.warnedOnce&&policeOfficer.patience<4.6){
@@ -1858,6 +1884,6 @@ $('touchInteract').addEventListener('pointerdown',e=>{e.preventDefault();interac
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight,false)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&started&&!paused&&!cinematic){paused=true;$('pauseScreen').style.display='flex';syncSave();save(true)}});
 setInterval(()=>{if(started&&!paused){syncSave();save(true)}},15000);
-ensureSafePlayerSpawn();playerGroup.position.set(player.pos.x,.14,player.pos.z);updateAtmosphere();updateHUD();if(player.mission!==null)setTargetMarker();refreshGun();cameraYaw=-player.yaw;updateThirdPersonCamera(1);</script>
+ensureSafePlayerSpawn();playerGroup.position.set(player.pos.x,.14,player.pos.z);updateAtmosphere();updateHUD();if(player.mission!==null)setTargetMarker();refreshGun();cameraYaw=-player.yaw;updateThirdPersonCamera(1);window.__GTA_MODULE_READY__=true;</script>
 </body>
 </html>
