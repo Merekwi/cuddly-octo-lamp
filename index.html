@@ -1006,7 +1006,7 @@ function updateTraffic(dt){
    const laneError=car.laneX-car.x;desiredYaw+=car.dir*THREE.MathUtils.clamp(laneError*.055,-.12,.12);
   }
   car.yaw+=angleDelta(car.yaw,desiredYaw)*(1-Math.exp(-dt*2.4));
-  let targetSpeed=car.cruiseSpeed*(.32+.68*THREE.MathUtils.clamp(car.health/100,0,1));
+  let targetSpeed=car.health<=0?0:car.cruiseSpeed*(.32+.68*THREE.MathUtils.clamp(car.health/100,0,1));
   let nearestGap=Infinity;
   for(const other of cars){
    if(other===car||!other.alive||other.axis!==car.axis)continue;
@@ -1026,10 +1026,10 @@ function updateTraffic(dt){
   else car.aiBlockedFor=Math.max(0,(car.aiBlockedFor||0)-dt*.8);
   car.angularVelocity=THREE.MathUtils.clamp(car.angularVelocity||0,-.35,.35);
   if(Math.abs(car.angularVelocity)>.001){car.yaw+=car.angularVelocity*dt;car.angularVelocity*=Math.exp(-dt*2.8);car.group.rotation.y=car.yaw}
-  if(car.axis==='x'&&((car.dir>0&&car.x>WORLD.w/2+6)||(car.dir<0&&car.x<-WORLD.w/2-6))||
-     car.axis==='z'&&((car.dir>0&&car.z>WORLD.d/2+6)||(car.dir<0&&car.z<-WORLD.d/2-6))){
-   car.x=car.axis==='x'?(car.dir>0?-WORLD.w/2-5:WORLD.w/2+5):car.x;
-   car.z=car.axis==='z'?(car.dir>0?-WORLD.d/2-5:WORLD.d/2+5):car.z;
+  if(car.axis==='x'&&((car.dir>0&&car.x>WORLD.w/2-7)||(car.dir<0&&car.x<-WORLD.w/2+7))||
+     car.axis==='z'&&((car.dir>0&&car.z>WORLD.d/2-7)||(car.dir<0&&car.z<-WORLD.d/2+7))){
+   car.x=car.axis==='x'?(car.dir>0?-WORLD.w/2+7:WORLD.w/2-7):car.x;
+   car.z=car.axis==='z'?(car.dir>0?-WORLD.d/2+7:WORLD.d/2-7):car.z;
    car.speed=car.cruiseSpeed*.55;car.aiBlockedFor=0;car.group.position.set(car.x,.13,car.z);
   }
  }
