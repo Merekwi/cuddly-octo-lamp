@@ -351,7 +351,15 @@ const POLICE_DISTRICTS=[
  {id:'Останкинский',label:'ОСТАНКИНСКИЙ ОВД',x:1250,z:-1750},
  {id:'Измайловский',label:'ИЗМАЙЛОВСКИЙ ОВД',x:2250,z:-1250},
  {id:'Чертановский',label:'ЧЕРТАНОВСКИЙ ОВД',x:1250,z:2750},
- {id:'Строгинский',label:'СТРОГИНСКИЙ ОВД',x:-3250,z:-1250}
+ {id:'Строгинский',label:'СТРОГИНСКИЙ ОВД',x:-3250,z:-1250},
+ {id:'Зеленоградский',label:'ЗЕЛЕНОГРАДСКИЙ ОВД',x:-21250,z:-16250},
+ {id:'Химкинский',label:'ХИМКИНСКИЙ ОВД',x:-6250,z:-18250},
+ {id:'Мытищинский',label:'МЫТИЩИНСКИЙ ОВД',x:6250,z:-18250},
+ {id:'Балашихинский',label:'БАЛАШИХИНСКИЙ ОВД',x:14250,z:-4250},
+ {id:'Подольский',label:'ПОДОЛЬСКИЙ ОВД',x:4750,z:17750},
+ {id:'Коммунарка',label:'КОММУНАРКА ОВД',x:-5250,z:10250},
+ {id:'Люберецкий',label:'ЛЮБЕРЕЦКИЙ ОВД',x:11750,z:3250},
+ {id:'Внуковский',label:'ВНУКОВСКИЙ ОВД',x:-14250,z:6250}
 ];
 function getPoliceDistrict(pos){let best=POLICE_DISTRICTS[0],distance=Infinity;for(const d of POLICE_DISTRICTS){const v=Math.hypot(pos.x-d.x,pos.z-d.z);if(v<distance){distance=v;best=d}}return best}
 function makePoliceStation(cx,cz,district){
@@ -2325,17 +2333,29 @@ function clearPoliceUnit(){
   if(!policeIntel)beginPoliceSearch('Ориентировка восстановлена',false);
   const known=policeIntel.lastKnown||policeIntel.crimeScene||player.pos;
   const localDistrict=getPoliceDistrict(known),target=findPoliceRoadPoint(known),active=activePoliceUnits(),options=[];
-  for(const x of WORLD.gridX)for(const z of WORLD.gridZ){
-   const d=Math.hypot(x-target.x,z-target.z);if(d<20||d>120)continue;
-   const candidateDistrict=getPoliceDistrict({x,z});
-   // One- and two-star incidents stay inside the precinct that received the call.
+  const offsets=[-110,-76,-48,48,76,110];
+  for(const offset of offsets){
+   const x=target.axis==='vertical'?target.x:THREE.MathUtils.clamp(target.x+offset,-WORLD.w/2+12,WORLD.w/2-12);
+   const z=target.axis==='vertical'?THREE.MathUtils.clamp(target.z+offset,-WORLD.d/2+12,WORLD.d/2-12):target.z;
+   const d=Math.hypot(x-target.x,z-target.z),candidateDistrict=getPoliceDistrict({x,z});
    if(player.wanted<=2&&candidateDistrict.id!==localDistrict.id)continue;
-   if(player.wanted>=3&&isBackup&&active.length>0&&candidateDistrict.id===localDistrict.id&&Math.random()<.55)continue;
+   if(player.wanted>=3&&isBackup&&active.length>0&&candidateDistrict.id===localDistrict.id)continue;
+   if(active.some(unit=>Math.hypot(unit.x-x,unit.z-z)<17))continue;
+   const yaw=target.axis==='vertical'?0:Math.PI/2,probe={x,z,yaw,halfW:1.38,halfL:2.34,alive:true};
+   if(!carBlocked(probe,x,z,yaw))options.push({x,z,d,district:candidateDistrict,yaw});
+  }
+  // At high alert, neighbouring precinct cars can stage at distant grid intersections.
+  const maxIntersectionDistance=player.wanted>=3?420:120;
+  for(const x of WORLD.gridX)for(const z of WORLD.gridZ){
+   const d=Math.hypot(x-target.x,z-target.z);if(d<20||d>maxIntersectionDistance)continue;
+   const candidateDistrict=getPoliceDistrict({x,z});
+   if(player.wanted<=2&&candidateDistrict.id!==localDistrict.id)continue;
+   if(player.wanted>=3&&isBackup&&active.length>0&&candidateDistrict.id===localDistrict.id)continue;
    if(active.some(unit=>Math.hypot(unit.x-x,unit.z-z)<17))continue;
    const probe={x,z,yaw:0,halfW:1.38,halfL:2.34,alive:true};
-   if(!carBlocked(probe,x,z,0))options.push({x,z,d,district:candidateDistrict});
+   if(!carBlocked(probe,x,z,0))options.push({x,z,d,district:candidateDistrict,yaw:0});
   }
-  const preferred=isBackup?(player.wanted<=2?48:76):36;
+  const preferred=isBackup?(player.wanted<=2?78:230):76;
   options.sort((a,b)=>Math.abs(a.d-preferred)-Math.abs(b.d-preferred));
   if(!options.length)return null;
   const start=options[0],route=buildPoliceRoute(start,target),next=route[1]||target,yaw=Math.atan2(-(next.x-start.x),-(next.z-start.z));
