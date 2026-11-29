@@ -1489,7 +1489,8 @@ function findPoliceRoadPoint(pos){
  if(!unit||!unit.alive)return;
  const distanceToPlayer=Math.hypot(player.pos.x-unit.x,player.pos.z-unit.z),playerSpeed=player.inCar?Math.abs(player.inCar.speed):playerVelocity.length();
  // Intercept on foot at controlled speed. Brake early, then creep into a safe position.
- if(isLead&&!player.inCar){
+ const deployRange=Math.max(15,(unit.speed*unit.speed)/18+9);
+ if(isLead&&!player.inCar&&distanceToPlayer<deployRange){
   const approachTarget=findPoliceRoadPoint(player.pos),desiredIntercept=Math.atan2(-(approachTarget.x-unit.x),-(approachTarget.z-unit.z));
   const deploySpeed=distanceToPlayer<7?0:Math.min(7.5,Math.max(1.8,(distanceToPlayer-4.8)*.72));
   const interceptPlan=planVehicleAvoidance(unit,desiredIntercept,4.2+Math.min(4,unit.speed*.25));
