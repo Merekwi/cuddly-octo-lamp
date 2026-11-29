@@ -62,6 +62,7 @@
 
 @media(max-width:700px){.police-dialog-card{padding:18px}.police-dialog-card h2{font-size:21px}.police-dialog-card .modal-copy{font-size:12px}.police-choices button{font-size:12px}}
 .retail-panel{width:min(560px,100%);border-color:#ffffff28}.retail-panel h2{font-size:28px}.retail-panel .shop-grid{grid-template-columns:1fr 1fr}.retail-panel .shop-item{min-height:128px}@media(max-width:520px){.retail-panel .shop-grid{grid-template-columns:1fr}.retail-panel{padding:17px}}
+.struggle-card{width:min(440px,100%);border-color:#b9d1da55;background:linear-gradient(145deg,#26383d,#111a1d);text-align:center}.struggle-card h2{font-size:25px}.struggle-status{display:flex;align-items:center;justify-content:space-between;margin:18px 0 11px;padding:13px 15px;border:1px solid #ffffff20;border-radius:12px;background:#ffffff09}.struggle-status span{color:#bdc9c7;font-size:10px;font-weight:900;letter-spacing:.13em}.struggle-status strong{display:grid;place-items:center;min-width:55px;height:55px;border-radius:12px;background:#d9e7d6;color:#17221e;font-size:25px}.struggle-meter{height:9px;overflow:hidden;border-radius:9px;background:#ffffff1a}.struggle-meter span{display:block;width:0;height:100%;background:#c8f05a;transition:width .18s}.struggle-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px}.struggle-bottom span{color:#d8e2dd;font-size:11px;font-weight:800}.struggle-bottom button{width:auto;min-width:150px}.cut-controls{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px;margin-top:13px}.cut-controls span{font-size:8px;color:#aab8af;letter-spacing:.12em;margin-right:4px}.cut-controls button{border:1px solid #ffffff23;border-radius:6px;padding:6px 8px;background:#ffffff0b;color:#dfe8df;font-size:9px;font-weight:800}.cut-controls button.active{border-color:#c8f05a88;background:#c8f05a18;color:#dff4af}.cut-controls #skipCutInline{margin-left:7px;color:#c8f05a;border-color:#c8f05a55}.cut-caption{cursor:pointer}#strugglePanel{z-index:29}@media(max-width:520px){.struggle-bottom{flex-direction:column}.struggle-bottom button{width:100%;min-height:54px}.cut-controls{gap:4px}.cut-controls button{padding:7px 6px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 </head>
@@ -93,6 +94,7 @@
 <div class="modal-screen" id="policeDialog"><div class="modal-card police-dialog-card"><div class="eyebrow">ТРЕБОВАНИЕ ОСТАНОВИТЬСЯ · ПАТРУЛЬ ДПС</div><div class="police-dialog-top"><div class="police-badge">ДПС</div><div><h2 id="policeDialogTitle">Требование полиции</h2><div class="police-dialog-sub" id="policeDialogSub">Патруль ДПС · прибыл на место</div></div></div><p class="modal-copy" id="policeDialogCopy">Полиция требует остановиться и держать руки на виду.</p><div class="police-choices"><button id="policeComply">Сдаться полиции<small id="policeFineText">Опустить оружие, поднять руки и выполнить требования сотрудников.</small></button><button id="policeRun">Не подчиниться и скрыться<small>Погоня продолжится. Уровень розыска повысится, диспетчер вызовет подкрепление.</small></button></div></div></div>
 <div class="modal-screen" id="mapPanel"><div class="modal-card map-card"><div class="map-head"><div><div class="eyebrow">НАВИГАТОР · МОСКВА</div><h2>Карта города</h2></div><button class="modal-action secondary" id="mapClose" style="width:auto;padding:10px 16px">Закрыть</button></div><div class="map-layout"><div><div class="map-canvas-wrap"><canvas id="worldMap" width="760" height="643" aria-label="Карта города. Нажми на улицу, чтобы построить маршрут"></canvas></div><div class="map-legend"><span><i class="map-dot" style="background:#c8f05a"></i>Ты</span><span><i class="map-dot" style="background:#ffbd59"></i>Цель миссии</span><span><i class="map-dot" style="background:#79b8ed"></i>Точка маршрута</span><span><i class="map-dot" style="background:#4d90d6"></i>Полиция</span><span><i class="map-dot" style="background:#169c75"></i>Магазины и сервисы</span></div></div><div class="map-side"><div class="map-info"><b id="mapRouteTitle">Маршрут не выбран</b><p id="mapRouteInfo">Нажми на улицу на карте, чтобы поставить точку назначения. Для активного задания маршрут строится автоматически.</p></div><button class="map-action primary-map" id="mapFollowMission">Следовать цели задания</button><button class="map-action" id="mapClearRoute">Сбросить точку назначения</button><div class="map-info"><b>Управление</b><p class="map-hint">Нажми на выбранную улицу. Навигатор построит путь по дорожной сети, а линия маршрута появится и на маленькой карте в HUD.</p></div></div></div></div></div>
 <div class="modal-screen" id="retailPanel"><div class="modal-card retail-panel"><div class="eyebrow" id="retailEyebrow">МАГАЗИН</div><h2 id="retailTitle">Магазин</h2><p class="modal-copy" id="retailCopy">Выбери покупку.</p><div class="shop-grid" id="retailOffers"></div><div class="modal-actions"><button class="modal-action secondary" id="closeRetail">Закрыть</button></div></div></div>
+<div class="modal-screen" id="strugglePanel"><div class="modal-card struggle-card"><div class="eyebrow">ЗАДЕРЖАНИЕ · СОПРОТИВЛЕНИЕ</div><h2>Пытаешься вырваться</h2><p class="modal-copy" id="struggleCopy">Полицейский пытается заломить тебе руки. Выполняй подсказки в нужный момент.</p><div class="struggle-status"><span id="struggleRound">ПОПЫТКА 1 / 4</span><strong id="strugglePrompt">A</strong></div><div class="struggle-meter"><span id="struggleProgress"></span></div><div class="struggle-bottom"><span id="struggleHint">Нажми A</span><button class="modal-action" id="struggleAction">ВЫРВАТЬСЯ</button></div></div></div>
 <div class="cinematic" id="cinematic">
  <div class="film-vignette"></div><div class="letter top"></div><div class="letter bottom"></div>
  <div class="cut-topline"><span><i></i> МОСКВА / ГЛАВА 01</span><b id="cutProgress">СЦЕНА 01 / 03</b></div>
@@ -102,7 +104,7 @@
   <div class="cut-rule"></div>
   <div class="cut-speaker" id="cutSpeaker">РАССКАЗЧИК</div>
   <strong id="cutText">Город постепенно просыпается...</strong>
-  <div class="cut-progress"><span id="cutProgressBar"></span></div>
+  <div class="cut-progress"><span id="cutProgressBar"></span></div><div class="cut-controls"><span>СКОРОСТЬ ЧТЕНИЯ</span><button data-read-speed="0.75">0.75×</button><button data-read-speed="1">1×</button><button data-read-speed="1.35">1.35×</button><button data-read-speed="1.7">1.7×</button><button id="skipCutInline">ПРОПУСТИТЬ СЦЕНУ ↗</button></div>
  </div>
 </div>
 <script type="module">
@@ -158,7 +160,7 @@ const mats={grass:new THREE.MeshStandardMaterial({map:cityTexture('grass',3,3),r
 ;
 const WORLD={w:260,d:220,gridX:[-120,-60,0,60,120],gridZ:[-100,-50,0,50,100],road:13};
 const solids=[],cars=[],pedestrians=[],markers=[],bullets=[];
-const keys={};const policeBackupUnits=[];let started=false,paused=false,gameTime=8.5,lastFrame=0,toastTimer=0,cinematic=null,shopOpen=false,phoneOpen=false,mapOpen=false,police=null,policeOfficer=null,policeDialogOpen=false,missionGuardsSpawned=false,policePursuitTime=0,policeBackupTravel=0,policeNextBackupAt=0,policeLastPlayerPos=null,policeBroadcastTimer=0,playerStunnedUntil=0,playerStunStartedAt=0,policeArresting=false;
+const keys={};const policeBackupUnits=[];let started=false,paused=false,gameTime=8.5,lastFrame=0,toastTimer=0,cinematic=null,shopOpen=false,phoneOpen=false,mapOpen=false,police=null,policeOfficer=null,policeDialogOpen=false,missionGuardsSpawned=false,policePursuitTime=0,policeBackupTravel=0,policeNextBackupAt=0,policeLastPlayerPos=null,policeBroadcastTimer=0,playerStunnedUntil=0,playerStunStartedAt=0,policeArresting=false,arrestStruggle=null,dialogueReadSpeed=Number(localStorage.getItem('gtaDialogueReadSpeed')||1);
 const saveKey='gtaMoscowStory3D_v1';
 const navigation={manualTarget:null,route:[],distance:0,label:'',key:'',lastStart:null,lastRepath:0};
 const weaponInfo={
@@ -872,7 +874,7 @@ function nearPos(pos,p,r){return Math.hypot(pos.x-p.x,pos.z-p.z)<r}
 function getActiveMissionStep(){return player.mission===null?null:missions[player.mission].steps[player.stage]||null}
 function closestInteraction(){
  if(player.inCar)return{label:Math.abs(player.inCar.speed)>.8?'Останови автомобиль, чтобы выйти · E':'E — выйти из автомобиля · R — сервис на АЗС/СТО',pos:player.pos,distance:0,action:'exit'};
- if(policeOfficer&&police&&police.state==='talk'&&Math.hypot(player.pos.x-policeOfficer.group.position.x,player.pos.z-policeOfficer.group.position.z)<4.5)return{label:'Поговорить с инспектором ДПС',pos:policeOfficer.group.position,distance:0,action:'police'};
+ 
  const options=[
   {label:'Открыть оружейный магазин',pos:shopPoints.weapon,action:'weapon'},
   {label:'Обратиться в клинику',pos:shopPoints.clinic,action:'clinic'}
@@ -901,13 +903,13 @@ function playCutscene(title,lines,done){
  const lineDurations=normalized.map(line=>{const words=(line.text.trim().match(/\S+/g)||[]).length;return THREE.MathUtils.clamp(2300+words/2.35*1000,5600,15500)}),lineStarts=[];let totalDuration=0;for(const d of lineDurations){lineStarts.push(totalDuration);totalDuration+=d}
  const p1=target.clone().add(new THREE.Vector3(15,9,19)),p2=target.clone().add(direction.clone().multiplyScalar(-8)).add(side.clone().multiplyScalar(3.5)).add(new THREE.Vector3(0,4.3,0)),p3=target.clone().add(side.clone().multiplyScalar(8)).add(direction.clone().multiplyScalar(5)).add(new THREE.Vector3(0,3.2,0));
  const look1=new THREE.Vector3(target.x,1.2,target.z),look2=new THREE.Vector3(target.x,1.65,target.z),look3=new THREE.Vector3(target.x,1.45,target.z),d1=totalDuration*.32,d2=totalDuration*.35,d3=totalDuration-d1-d2;
- cinematic={start:now,duration:totalDuration,lines:normalized,lineDurations,lineStarts,title,done,previousFov:camera.fov,paths:[{pos:p1,look:look1,duration:d1,fov:61},{pos:p2,look:look2,duration:d2,fov:56},{pos:p3,look:look3,duration:d3,fov:53}]};
+ cinematic={start:now,lastUpdate:now,virtualElapsed:0,readSpeed:dialogueReadSpeed,duration:totalDuration,lines:normalized,lineDurations,lineStarts,title,done,previousFov:camera.fov,paths:[{pos:p1,look:look1,duration:d1,fov:61},{pos:p2,look:look2,duration:d2,fov:56},{pos:p3,look:look3,duration:d3,fov:53}]};
  $('cinematic').classList.add('active');$('cutTitle').textContent=title;$('crosshair').style.display='none';$('cutSpeaker').textContent=normalized[0].speaker;$('cutText').textContent=normalized[0].text;$('cutLineNumber').textContent='01 / '+String(normalized.length).padStart(2,'0');$('cutProgress').textContent='СЦЕНА 01 / 03';$('cutProgressBar').style.transform='scaleX(0)';$('cutText').classList.remove('caption-enter');void $('cutText').offsetWidth;$('cutText').classList.add('caption-enter');
 }
 function finishCutscene(){if(!cinematic)return;const active=cinematic,fn=active.done;cinematic=null;$('cinematic').classList.remove('active');camera.fov=active.previousFov||66;camera.updateProjectionMatrix();if(fn)fn();if(started&&!paused){cameraYaw=-player.yaw;updateThirdPersonCamera(.25)}}
-$('skipCut').addEventListener('click',finishCutscene);
+$('skipCut').addEventListener('click',finishCutscene);setDialogueReadSpeed(dialogueReadSpeed);
 function updateCutscene(now){
- if(!cinematic)return;const elapsed=Math.max(0,now-cinematic.start),progress=THREE.MathUtils.clamp(elapsed/cinematic.duration,0,1);let time=elapsed,idx=0;while(idx<cinematic.paths.length-1&&time>cinematic.paths[idx].duration){time-=cinematic.paths[idx].duration;idx++}
+ if(!cinematic)return;const frameDelta=Math.min(100,Math.max(0,now-(cinematic.lastUpdate||now)));cinematic.lastUpdate=now;cinematic.virtualElapsed=(cinematic.virtualElapsed||0)+frameDelta*dialogueReadSpeed;const elapsed=cinematic.virtualElapsed,progress=THREE.MathUtils.clamp(elapsed/cinematic.duration,0,1);let time=elapsed,idx=0;while(idx<cinematic.paths.length-1&&time>cinematic.paths[idx].duration){time-=cinematic.paths[idx].duration;idx++}
  const path=cinematic.paths[idx],prev=idx===0?{pos:camera.position.clone(),look:player.pos.clone(),fov:cinematic.previousFov}:cinematic.paths[idx-1],t=THREE.MathUtils.clamp(time/path.duration,0,1),smooth=t*t*(3-2*t);
  camera.position.lerpVectors(prev.pos,path.pos,smooth);camera.fov=THREE.MathUtils.lerp(prev.fov||cinematic.previousFov,path.fov,smooth);camera.updateProjectionMatrix();camera.lookAt(new THREE.Vector3().lerpVectors(prev.look||player.pos,path.look,smooth));
  let li=cinematic.lineStarts.length-1;for(let i=0;i<cinematic.lineStarts.length;i++)if(elapsed<cinematic.lineStarts[i]+cinematic.lineDurations[i]){li=i;break}
@@ -1024,7 +1026,6 @@ function interact(){
  if(!started||paused||cinematic||policeDialogOpen||carjackState||carExitState)return;
  if(player.inCar){beginCarExit();return}
  const q=closestInteraction();if(!q){toast('Здесь пока нечего делать');return}
- if(q.action==='police'){openPoliceDialogue();return}
  if(q.action==='retail'){openRetailStore(q.store);return}
  if(q.action==='weapon'){openModal('weaponShop');return}
  if(q.action==='mission'){
@@ -1510,7 +1511,67 @@ function findPoliceRoadPoint(pos){
   if(!moveCar(unit,forward.x*unit.speed*dt,forward.z*unit.speed*dt,yaw))unit.blockedTime+=dt;
   else unit.blockedTime=Math.max(0,unit.blockedTime-dt*.7);
   if(Math.abs(unit.angularVelocity||0)>.001){unit.yaw+=unit.angularVelocity*dt;unit.angularVelocity*=Math.exp(-dt*2.8);unit.group.rotation.y=unit.yaw}
- }function policeForceExitVehicle(){
+ }function setDialogueReadSpeed(speed){
+ dialogueReadSpeed=THREE.MathUtils.clamp(Number(speed)||1,.65,1.9);
+ try{localStorage.setItem('gtaDialogueReadSpeed',String(dialogueReadSpeed))}catch(e){}
+ if(cinematic)cinematic.lastUpdate=performance.now();
+ document.querySelectorAll('[data-read-speed]').forEach(button=>button.classList.toggle('active',Number(button.getAttribute('data-read-speed'))===dialogueReadSpeed));
+}
+function updateStruggleUI(){
+ if(!arrestStruggle)return;const st=arrestStruggle;
+ $('struggleRound').textContent='ПОПЫТКА '+Math.min(st.round+1,st.total)+' / '+st.total;
+ $('strugglePrompt').textContent=st.key==='SPACE'?'SPACE':st.key;
+ $('struggleHint').textContent=st.key==='SPACE'?'Нажми ПРОБЕЛ или кнопку':'Нажми '+st.key+' или кнопку';
+ $('struggleProgress').style.width=(st.successes/st.total*100)+'%';
+ $('struggleCopy').textContent=st.successes>=2?'Полицейский теряет хватку. Ещё немного!':'Удерживайся на ногах и вырывайся из захвата!';
+}
+function startArrestStruggle(){
+ if(arrestStruggle||policeArresting||!policeOfficer)return;
+ if(player.inCar)policeForceExitVehicle();
+ playerStunnedUntil=0;playerVelocity.set(0,0,0);Object.keys(keys).forEach(k=>keys[k]=false);
+ arrestStruggle={round:0,total:4,successes:0,timeLeft:1.28,key:['A','D','SPACE'][Math.floor(Math.random()*3)],anim:0};
+ policeOfficer.state='struggle';police.state='struggle';
+ $('strugglePanel').style.display='flex';updateStruggleUI();
+ if(document.pointerLockElement===canvas)document.exitPointerLock();
+}
+function handleStruggleInput(value){
+ if(!arrestStruggle)return;const st=arrestStruggle;
+ const key=value==='button'?st.key:(value===' '||value==='space'?'SPACE':String(value).toUpperCase());
+ if(key===st.key)st.successes++;else st.successes=Math.max(0,st.successes-1);
+ st.round++;st.timeLeft=1.28;st.key=['A','D','SPACE'][(st.round*2+Math.floor(Math.random()*3))%3];
+ if(st.round>=st.total){
+  const success=st.successes>=3;$('strugglePanel').style.display='none';arrestStruggle=null;
+  if(success){
+   const awayX=player.pos.x-policeOfficer.group.position.x,awayZ=player.pos.z-policeOfficer.group.position.z,len=Math.max(.01,Math.hypot(awayX,awayZ));
+   playerVelocity.set(awayX/len*4.2,0,awayZ/len*4.2);player.pos.x+=awayX/len*1.6;player.pos.z+=awayZ/len*1.6;
+   policeOfficer.state='staggered';policeOfficer.staggerTimer=2.2;if(policeOfficer.weaponMesh)policeOfficer.weaponMesh.visible=false;police.state='officer_approach';
+   player.wanted=Math.max(1,player.wanted);toast('Ты вырвался из захвата! Полицейский потерял равновесие.');
+   updateHUD();syncSave();save(true);
+  }else arrestPlayerByPolice();
+  return;
+ }
+ updateStruggleUI();
+}
+function updateArrestStruggle(dt){
+ if(!arrestStruggle)return;
+ const st=arrestStruggle;st.timeLeft-=dt;st.anim+=dt;
+ if(policeOfficer&&policeOfficer.limbs){
+  const struggle=Math.sin(st.anim*15)*.55;
+  policeOfficer.limbs.arms[0].rotation.x=-.8+struggle;policeOfficer.limbs.arms[1].rotation.x=-.9-struggle;
+  policeOfficer.limbs.legs[0].rotation.x=-.22+struggle*.35;policeOfficer.limbs.legs[1].rotation.x=.22-struggle*.35;
+ }
+ if(playerLimbs){
+  const fight=Math.sin(st.anim*17)*.72;
+  playerLimbs.arms[0].rotation.x=-1.05+fight;playerLimbs.arms[1].rotation.x=-1.05-fight;
+  playerLimbs.legs[0].rotation.x=-.2-fight*.35;playerLimbs.legs[1].rotation.x=.2+fight*.35;torso.rotation.x=Math.sin(st.anim*17)*.16;
+ }
+ if(st.timeLeft<=0){
+  st.round++;st.timeLeft=1.28;st.key=['A','D','SPACE'][(st.round*2+Math.floor(Math.random()*3))%3];
+  if(st.round>=st.total){$('strugglePanel').style.display='none';arrestStruggle=null;arrestPlayerByPolice();return}
+  updateStruggleUI();
+ }
+}
+function policeForceExitVehicle(){
  if(!player.inCar)return;
  const car=player.inCar;
  const exits=[-1,1].map(side=>({side,pos:getDoorWorldPosition(car,side,2.65)})).filter(o=>!playerBlocked(o.pos.x,o.pos.z));
@@ -1558,51 +1619,47 @@ function arrestPlayerByPolice(){
 }
 function updatePoliceOfficer(dt){
  if(!policeOfficer||!police)return;
+ if(policeOfficer.state==='staggered'){
+  policeOfficer.staggerTimer-=dt;
+  if(policeOfficer.staggerTimer<=0){removePoliceOfficer();police.state='approach';police.routeTarget=null;policeNextBackupAt=Math.min(policeNextBackupAt,policePursuitTime+3)}
+  return;
+ }
+ if(arrestStruggle){updateArrestStruggle(dt);return}
  if(!policeOfficer.alive){removePoliceOfficer();police.state='approach';police.approach=null;return}
  const p=policeOfficer.group.position,target=player.inCar?getDoorWorldPosition(player.inCar,-1,3.1):player.pos,d=Math.hypot(target.x-p.x,target.z-p.z),now=performance.now();
- if(policeOfficer.state==='close_arrest'){
-  if(d>3.15){const moved=moveNpcAgent(policeOfficer,player.pos.x,player.pos.z,4.8,dt);policeOfficer.walk+=dt;const swing=Math.sin(policeOfficer.walk*8)*(moved?.28:.02);if(policeOfficer.limbs){policeOfficer.limbs.legs[0].rotation.x=swing;policeOfficer.limbs.legs[1].rotation.x=-swing}return}
-  arrestPlayerByPolice();return;
- }
- if(d>18){
+ if(d>38){
   removePoliceOfficer();police.state='approach';police.approach=null;police.routeTarget=null;police.blockedTime=0;return;
  }
+ if(d<=2.75){startArrestStruggle();return}
  policeOfficer.patience=Math.max(0,(policeOfficer.patience??8.5)-dt);
  if(!policeOfficer.warnedOnce&&policeOfficer.patience<4.6){
   policeOfficer.warnedOnce=true;toast('ПОЛИЦИЯ: Последнее предупреждение! Остановиться! Руки на виду!');
  }
- if(policeOfficer.patience>0){
-  if(d>2.8){
-   police.state='officer_approach';const moved=moveNpcAgent(policeOfficer,target.x,target.z,6.15,dt);
-   policeOfficer.walk+=dt;const swing=Math.sin(policeOfficer.walk*8)*(moved?.3:.02);
-   if(policeOfficer.limbs){policeOfficer.limbs.legs[0].rotation.x=swing;policeOfficer.limbs.legs[1].rotation.x=-swing;policeOfficer.limbs.arms[0].rotation.x=-swing*.8;policeOfficer.limbs.arms[1].rotation.x=swing*.8}
-   return;
-  }
-  police.state='talk';return;
+ if(d>2.75&&policeOfficer.patience>0){
+  police.state='officer_approach';const moved=moveNpcAgent(policeOfficer,target.x,target.z,6.35,dt);
+  policeOfficer.walk+=dt;const swing=Math.sin(policeOfficer.walk*8)*(moved?.31:.02);
+  if(policeOfficer.limbs){policeOfficer.limbs.legs[0].rotation.x=swing;policeOfficer.limbs.legs[1].rotation.x=-swing;policeOfficer.limbs.arms[0].rotation.x=-swing*.8;policeOfficer.limbs.arms[1].rotation.x=swing*.8}
+  return;
  }
  if(!policeOfficer.weaponMode){
   policeOfficer.weaponMode=(player.wanted>=4||now<(policeOfficer.underFireUntil||0))?'firearm':'taser';
-  policeOfficer.aimTime=0;policeOfficer.shotCooldown=0;policeOfficer.weaponMesh.visible=true;
+  policeOfficer.aimTime=0;policeOfficer.shotCooldown=0;if(policeOfficer.weaponMesh)policeOfficer.weaponMesh.visible=true;
   toast(policeOfficer.weaponMode==='taser'?'ПОЛИЦИЯ: Приказ проигнорирован. Применяю электрошокер!':'ПОЛИЦИЯ: Вооружённое сопротивление! Оружие на землю!');
  }
  if(d>16.5){
-  police.state='officer_approach';const moved=moveNpcAgent(policeOfficer,target.x,target.z,6.4,dt);
+  police.state='officer_approach';const moved=moveNpcAgent(policeOfficer,target.x,target.z,6.8,dt);
   policeOfficer.walk+=dt;const swing=Math.sin(policeOfficer.walk*8)*(moved?.3:.02);
-  if(policeOfficer.limbs){policeOfficer.limbs.legs[0].rotation.x=swing;policeOfficer.limbs.legs[1].rotation.x=-swing;policeOfficer.limbs.arms[0].rotation.x=-swing*.8;policeOfficer.limbs.arms[1].rotation.x=swing*.8}
+  if(policeOfficer.limbs){policeOfficer.limbs.legs[0].rotation.x=swing;policeOfficer.limbs.legs[1].rotation.x=-swing}
   return;
  }
  police.state='talk';policeOfficer.aimTime+=dt;policeOfficer.shotCooldown=Math.max(0,(policeOfficer.shotCooldown||0)-dt);
  if(policeOfficer.limbs){policeOfficer.limbs.arms[0].rotation.x=-1.15;policeOfficer.limbs.arms[1].rotation.x=-1.28}
  if(policeOfficer.aimTime<.68)return;
  if(policeOfficer.weaponMode==='taser'){
-  if(firePoliceTaser(policeOfficer)){policeOfficer.weaponMesh.visible=false;return}
-  const side=new THREE.Vector3(Math.cos(policeOfficer.group.rotation.y),0,-Math.sin(policeOfficer.group.rotation.y));
-  moveNpcAgent(policeOfficer,player.pos.x+side.x*2.8,player.pos.z+side.z*2.8,2.5,dt);
+  if(firePoliceTaser(policeOfficer)){if(policeOfficer.weaponMesh)policeOfficer.weaponMesh.visible=false;return}
   policeOfficer.aimTime=.15;return;
  }
- if(policeOfficer.shotCooldown<=0){
-  firePoliceShot(policeOfficer);policeOfficer.shotCooldown=1.12;policeOfficer.aimTime=.68;
- }
+ if(policeOfficer.shotCooldown<=0){firePoliceShot(policeOfficer);policeOfficer.shotCooldown=1.12;policeOfficer.aimTime=.68}
 }
 function wantedLogic(dt){
   if(player.wanted<=0){
@@ -1639,7 +1696,7 @@ function wantedLogic(dt){
     police.state='officer_approach';police.exitTimer=0;setDoorOpen(police,side,1);
     toast('ПОЛИЦИЯ: На землю! Руки за голову! Выполняйте приказ!');
    }
-  }else if(police.state==='officer_approach'||police.state==='talk'){
+  }else if(police.state==='officer_approach'||police.state==='talk'||police.state==='struggle'){
    police.exitTimer+=dt;if(police.exitTimer>.5&&policeOfficer)setDoorOpen(police,police.exitSide||-1,0);
    updatePoliceOfficer(dt);
   }
@@ -1671,7 +1728,11 @@ function wantedLogic(dt){
   updateHUD();syncSave();save(true);
  }
 }
-$('policeComply').addEventListener('click',()=>resolvePoliceDialogue('comply'));
+$('struggleAction').addEventListener('click',()=>handleStruggleInput('button'));
+ document.querySelectorAll('[data-read-speed]').forEach(button=>button.addEventListener('click',()=>setDialogueReadSpeed(Number(button.getAttribute('data-read-speed')))));
+ $('skipCutInline').addEventListener('click',finishCutscene);
+ $('cutText').addEventListener('click',finishCutscene);$('cutSpeaker').addEventListener('click',finishCutscene);
+ $('policeComply').addEventListener('click',()=>resolvePoliceDialogue('comply'));
  $('policeRun').addEventListener('click',()=>resolvePoliceDialogue('run'));
  function readMovementInput(){
  const forward=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-mobileMove.y;
@@ -1771,7 +1832,7 @@ function updateGame(dt,now){
  torso.rotation.x=-.035*moveBlend-(locomotion.sprint?.025:0);
  torso.rotation.z=-locomotion.strafe*.035*moveBlend;
  updateThirdPersonCamera(dt);updateMarkers(now);updatePrompt();if(now%350<dt*1000)updateHUD();
- if(player.health<=0){player.health=35;player.money=Math.max(0,player.money-500);player.pos.set(START_POS.x,0,START_POS.z);playerVelocity.set(0,0,0);if(player.inCar){player.inCar.player=false;player.inCar=null}toast('Ты очнулся в клинике. Списано 500 ₽');updateHUD();syncSave();save(true)}
+ if(player.health<=0){if(arrestStruggle){arrestStruggle=null;$('strugglePanel').style.display='none'}player.health=35;player.money=Math.max(0,player.money-500);player.pos.set(START_POS.x,0,START_POS.z);playerVelocity.set(0,0,0);if(player.inCar){player.inCar.player=false;player.inCar=null}toast('Ты очнулся в клинике. Списано 500 ₽');updateHUD();syncSave();save(true)}
 }
 function updateBullets(dt){for(let i=bullets.length-1;i>=0;i--){const b=bullets[i];b.life-=dt;if(b.life<=0){scene.remove(b.mesh);b.mesh.geometry.dispose();b.mesh.material.dispose();bullets.splice(i,1)}}}
 function animate(now){requestAnimationFrame(animate);const dt=Math.min(.04,(now-lastFrame)/1000||0);lastFrame=now;updateStoreAnimations(dt,now);if(cinematic)updateCutscene(now);else if(started&&!paused)updateGame(dt,now);updateBullets(dt);updateImpactEffects(dt);renderer.render(scene,camera);updateMini()}
@@ -1784,7 +1845,7 @@ function startGame(){if(started)return;started=true;$('startScreen').style.displ
 if(hasExistingSave){$('startButton').textContent='ПРОДОЛЖИТЬ ИГРУ ↗';$('startCopy').textContent=player.mission!==null?'Сохранение найдено. Текущее задание и его этап сохранены. Продолжай с того места, где остановился.':player.done>0?'Сохранение найдено. Твой прогресс, деньги и положение в городе восстановлены. История продолжается.':'Сохранение найдено. Ты вернёшься в город в той же точке, где закончил прошлый сеанс.';}
 $('startButton').addEventListener('click',startGame);$('resumeButton').addEventListener('click',()=>{paused=false;$('pauseScreen').style.display='none';requestGamePointerLock()});$('pauseSave').addEventListener('click',()=>{syncSave();save()});
 function togglePause(){if(!started||cinematic||shopOpen||phoneOpen||mapOpen||policeDialogOpen)return;paused=!paused;$('pauseScreen').style.display=paused?'flex':'none';if(paused){syncSave();save(true)}}
-function keyDown(e){const k=e.key.toLowerCase();if(policeDialogOpen){if(k==='escape')resolvePoliceDialogue('run');e.preventDefault();return}if(e.repeat&&k==='e')return;if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys[k]=true;if(k==='e')interact();if(k==='escape'){if(cinematic)finishCutscene();else togglePause()}if(k==='p'&&started&&!paused){updateHUD();openModal('phonePanel')}if(k==='r'&&player.inCar)serviceVehicle();if(k==='f')fireWeapon()}
+function keyDown(e){const k=e.key.toLowerCase();if(arrestStruggle){e.preventDefault();if(k==='escape')handleStruggleInput('wrong');else if(['a','d',' '].includes(k))handleStruggleInput(k);return}if(policeDialogOpen){if(k==='escape')resolvePoliceDialogue('run');e.preventDefault();return}if(e.repeat&&k==='e')return;if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys[k]=true;if(k==='e')interact();if(k==='escape'){if(cinematic)finishCutscene();else togglePause()}if(k==='p'&&started&&!paused){updateHUD();openModal('phonePanel')}if(k==='r'&&player.inCar)serviceVehicle();if(k==='f')fireWeapon()}
 function keyUp(e){keys[e.key.toLowerCase()]=false}
 addEventListener('keydown',keyDown);addEventListener('keyup',keyUp);addEventListener('blur',()=>{Object.keys(keys).forEach(k=>keys[k]=false);resetVirtualStick();touchLookPointer=null});
 document.querySelectorAll('[data-key]').forEach(btn=>{let activeKey=null;const down=e=>{e.preventDefault();activeKey=player.inCar?' ':'shift';keys[activeKey]=true;btn.classList.add('active')},up=e=>{e.preventDefault();if(activeKey!==null)keys[activeKey]=false;activeKey=null;btn.classList.remove('active')};btn.addEventListener('pointerdown',down);['pointerup','pointercancel','pointerleave'].forEach(ev=>btn.addEventListener(ev,up))});
