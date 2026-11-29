@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#101619">
+<meta name="description" content="GTA MOSCOW STORY — бесплатная браузерная игра в открытом городе. Исследуй Москву, управляй автомобилями и выполняй задания.">
+<title>GTA MOSCOW STORY</title>
+<style>
+:root{--bg:#101619;--panel:rgba(13,20,23,.88);--line:rgba(255,255,255,.11);--muted:#aab8b8;--white:#f4f3ec;--lime:#c8f05a;--orange:#ffbd59}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--white);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:none}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;background:#263b32}
+.vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 48%,rgba(0,0,0,.4) 100%);z-index:2}
+.hud{position:fixed;inset:0;z-index:5;pointer-events:none;display:none}
+.topbar{position:absolute;top:18px;left:20px;right:20px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1px solid var(--line);border-radius:13px;background:var(--panel);backdrop-filter:blur(12px);box-shadow:0 12px 30px #0003}
+.brand-mark{width:31px;height:31px;border-radius:9px;display:grid;place-items:center;background:var(--lime);color:#18201a;font-weight:1000;font-size:16px;letter-spacing:-2px;transform:skew(-7deg)}
+.brand-name{font-weight:900;letter-spacing:.08em;font-size:12px}.brand-sub{font-size:9px;color:var(--muted);letter-spacing:.15em;margin-top:2px}
+.stats{display:flex;gap:8px;align-items:center}.stat{padding:9px 13px;border:1px solid var(--line);border-radius:12px;background:var(--panel);backdrop-filter:blur(12px);min-width:100px}.stat small{display:block;color:var(--muted);font-size:9px;letter-spacing:.12em;text-transform:uppercase}.stat strong{font-size:16px;display:block;margin-top:2px;font-variant-numeric:tabular-nums}.cash strong{color:var(--lime)}
+.right-stack{position:absolute;right:20px;top:84px;display:flex;flex-direction:column;align-items:flex-end;gap:10px}.mapbox{width:174px;height:174px;border:1px solid #ffffff25;border-radius:15px;overflow:hidden;background:#121b1b;box-shadow:0 14px 35px #0006}.mapbox canvas{width:100%;height:100%;display:block}.district{padding:8px 11px;background:var(--panel);border:1px solid var(--line);border-radius:9px;font-size:10px;letter-spacing:.1em;color:#d4dfd8;text-transform:uppercase}
+.mission-card{position:absolute;left:20px;top:91px;width:min(295px,calc(100vw - 40px));padding:15px 16px 14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);backdrop-filter:blur(13px);box-shadow:0 15px 40px #0004}.eyebrow{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--lime);font-weight:800}.mission-card h3{margin:7px 0 5px;font-size:15px}.mission-card p{margin:0;color:#b8c2be;font-size:11px;line-height:1.55}.mission-foot{display:flex;justify-content:space-between;align-items:center;margin-top:11px;padding-top:10px;border-top:1px solid var(--line);font-size:10px;color:#aab6b0}.mission-reward{color:var(--orange);font-weight:800}
+.hint{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);padding:10px 15px;border:1px solid var(--line);border-radius:10px;background:var(--panel);backdrop-filter:blur(12px);font-size:11px;color:#dce4df;white-space:nowrap;box-shadow:0 10px 30px #0005}.key{display:inline-grid;place-items:center;min-width:21px;height:20px;padding:0 5px;margin:0 2px;border-radius:5px;border:1px solid #ffffff35;background:#ffffff13;color:var(--lime);font-weight:800;font-size:10px}
+.toast{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);padding:13px 18px;border:1px solid #ffffff2a;border-radius:12px;background:rgba(13,20,23,.94);font-weight:700;font-size:13px;opacity:0;transition:opacity .2s;white-space:nowrap}.toast.show{opacity:1}
+.start-screen,.pause-screen{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(120deg,rgba(6,12,14,.91),rgba(8,14,17,.66)),radial-gradient(circle at 70% 30%,#60764755,transparent 38%)}
+.start-card{width:min(720px,100%);padding:clamp(24px,5vw,52px);border:1px solid #ffffff1b;border-radius:24px;background:linear-gradient(145deg,rgba(26,37,35,.95),rgba(12,19,21,.96));box-shadow:0 35px 100px #0008;position:relative;overflow:hidden}
+.start-card:after{content:"МОСКВА";position:absolute;right:-20px;bottom:-45px;font-size:clamp(75px,15vw,150px);font-weight:1000;letter-spacing:-.08em;color:#ffffff06;pointer-events:none}
+.kicker{font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--lime);font-weight:800}.title{font-size:clamp(38px,8vw,76px);line-height:.91;letter-spacing:-.07em;font-weight:1000;margin:17px 0 13px}.title span{color:var(--lime)}.start-copy{max-width:470px;color:#bac6c0;font-size:14px;line-height:1.65;margin:0 0 25px}.start-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;position:relative;z-index:1}.primary{border:0;border-radius:10px;padding:14px 21px;background:var(--lime);color:#182017;font-weight:900;letter-spacing:.02em;cursor:pointer;box-shadow:0 8px 25px #c8f05a20}.primary:active{transform:translateY(1px)}.secondary{border:1px solid #ffffff24;border-radius:10px;padding:13px 17px;background:#ffffff0b;color:#e5ebe6;font-weight:700;cursor:pointer}.controls-copy{margin-top:24px;padding-top:18px;border-top:1px solid #ffffff17;display:flex;gap:24px;flex-wrap:wrap;color:#aebbb4;font-size:11px;line-height:1.8}.controls-copy b{color:#e8eee8}.tiny-note{font-size:10px;color:#84928a;margin-top:15px;position:relative;z-index:1}
+.pause-screen{display:none;background:rgba(3,8,10,.75);backdrop-filter:blur(9px)}.pause-card{width:min(380px,100%);padding:28px;border:1px solid var(--line);border-radius:18px;background:#111b1c}.pause-card h2{margin:0 0 6px;font-size:27px}.pause-card p{color:var(--muted);font-size:12px;line-height:1.5}.pause-actions{display:flex;gap:9px;margin-top:20px;flex-wrap:wrap}.pause-actions button{flex:1}
+.mobile-controls{position:fixed;z-index:6;left:16px;right:16px;bottom:15px;display:none;align-items:flex-end;justify-content:space-between;pointer-events:none}.dpad{display:grid;grid-template-columns:48px 48px 48px;grid-template-rows:48px 48px;gap:4px;pointer-events:auto}.touch-btn{border:1px solid #ffffff2a;border-radius:12px;background:#111c1dd9;color:white;font-size:18px;font-weight:800;backdrop-filter:blur(8px);touch-action:none;user-select:none}.touch-btn.active{background:#c8f05a;color:#182017}.dpad .up{grid-column:2}.dpad .left{grid-column:1;grid-row:2}.dpad .down{grid-column:2;grid-row:2}.dpad .right{grid-column:3;grid-row:2}.actions{display:flex;gap:8px;pointer-events:auto}.actions .touch-btn{width:59px;height:59px;font-size:12px}.actions .interact{background:#c8f05a;color:#182017;border:0}
+@media(max-width:700px){.topbar{top:10px;left:10px;right:10px}.brand{padding:8px 10px}.brand-mark{width:27px;height:27px}.brand-sub{display:none}.brand-name{font-size:10px}.stats{gap:5px}.stat{min-width:70px;padding:7px 9px}.stat strong{font-size:13px}.stat small{font-size:8px}.mission-card{top:65px;left:10px;width:210px;padding:10px 11px}.mission-card h3{font-size:12px;margin:5px 0}.mission-card p{font-size:10px}.mission-foot{margin-top:7px;padding-top:7px}.right-stack{top:65px;right:10px;gap:6px}.mapbox{width:112px;height:112px}.district{font-size:8px;padding:6px 8px}.hint{display:none}.mobile-controls{display:flex}.start-card{border-radius:17px}.start-copy{font-size:12px}.controls-copy{gap:10px;font-size:10px}.title{font-size:clamp(40px,12vw,65px)}}
+@media(hover:none) and (pointer:coarse){.mobile-controls{display:flex}}
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Игровой мир GTA Moscow Story"></canvas><div class="vignette"></div>
+<div class="hud" id="hud">
+  <div class="topbar">
+    <div class="brand"><div class="brand-mark">M</div><div><div class="brand-name">MOSCOW STORY</div><div class="brand-sub">OPEN CITY PROJECT</div></div></div>
+    <div class="stats"><div class="stat cash"><small>Баланс</small><strong id="money">2 500 ₽</strong></div><div class="stat"><small>Время</small><strong id="clock">08:30</strong></div><div class="stat"><small>Розыск</small><strong id="wanted">☆☆☆☆☆</strong></div></div>
+  </div>
+  <div class="mission-card"><div class="eyebrow" id="mission-label">ТВОЯ ИСТОРИЯ</div><h3 id="mission-title">Свободный город</h3><p id="mission-desc">Исследуй улицы Москвы. Первое задание ждёт у гаража.</p><div class="mission-foot"><span id="mission-status">Заданий выполнено: 0</span><span class="mission-reward" id="mission-reward">+ ₽ за работу</span></div></div>
+  <div class="right-stack"><div class="mapbox"><canvas id="minimap" width="220" height="220"></canvas></div><div class="district" id="district">ЮГО-ЗАПАД · МОСКВА</div></div>
+  <div class="hint"><span class="key">WASD</span> движение <span class="key">E</span> действие / авто <span class="key">SHIFT</span> бег <span class="key">ESC</span> пауза</div>
+  <div class="toast" id="toast"></div>
+</div>
+<div class="mobile-controls" id="mobileControls">
+  <div class="dpad"><button class="touch-btn up" data-key="w">▲</button><button class="touch-btn left" data-key="a">◀</button><button class="touch-btn down" data-key="s">▼</button><button class="touch-btn right" data-key="d">▶</button></div>
+  <div class="actions"><button class="touch-btn" data-key="shift">БЕГ</button><button class="touch-btn interact" id="touchInteract">E · ДЕЙСТВИЕ</button></div>
+</div>
+<div class="start-screen" id="startScreen"><div class="start-card"><div class="kicker">НЕОФИЦИАЛЬНЫЙ ФАН-ПРОЕКТ · БРАУЗЕРНАЯ ИГРА</div><div class="title">GTA<br><span>MOSCOW</span><br>STORY</div><p class="start-copy">Большой город, знакомые дворы и своя история. Исследуй Москву, садись за руль, выполняй поручения и зарабатывай первые деньги. Это только начало.</p><div class="start-row"><button class="primary" id="startButton">ВОЙТИ В ГОРОД ↗</button><button class="secondary" id="resetButton">Сбросить сохранение</button></div><div class="controls-copy"><div><b>⌨ КЛАВИАТУРА</b><br>WASD / стрелки — движение<br>E — сесть в авто / взаимодействие<br>Shift — ускорение · Esc — пауза</div><div><b>▣ ТЕЛЕФОН</b><br>Экранные кнопки для движения<br>Кнопка действия — взаимодействие<br>Игра автоматически сохраняет прогресс</div></div><div class="tiny-note">Прототип 0.1 · Игра работает прямо в браузере · Никаких покупок</div></div></div>
+<div class="pause-screen" id="pauseScreen"><div class="pause-card"><div class="eyebrow">МОСКВА НИКУДА НЕ УЕДЕТ</div><h2>Пауза</h2><p>Прогресс сохранён. Можно перевести дух перед следующей поездкой.</p><div class="pause-actions"><button class="primary" id="resumeButton">Продолжить</button><button class="secondary" id="pauseSave">Сохранить</button></div></div></div>
+<script>
+(function(){
+'use strict';
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const mini=document.getElementById('minimap'),mctx=mini.getContext('2d');
+const $=id=>document.getElementById(id);
+let W=innerWidth,H=innerHeight,dpr=Math.min(devicePixelRatio||1,2);
+function resize(){W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.floor(W*dpr);canvas.height=Math.floor(H*dpr);canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize);resize();
+const WORLD={w:3000,h:2400,rx:[0,600,1200,1800,2400,3000],ry:[0,480,960,1440,1920,2400],road:150};
+const keys={};let started=false,paused=false,last=0,gameTime=8.5,toastTimer=0;
+const saveKey='gtaMoscowStorySave_v1';
+const basePlayer={x:1140,y:800,angle:0,money:2500,done:0,mission:null,stage:0,inCar:null,wanted:0,wantedUntil:0};
+let player={...basePlayer};
+function load(){try{const s=JSON.parse(localStorage.getItem(saveKey)||'null');if(s){player={...basePlayer,...s,inCar:null};gameTime=Number(s.gameTime)||8.5}}catch(e){}}
+function save(){try{const copy={...player,inCar:null,gameTime};localStorage.setItem(saveKey,JSON.stringify(copy));showToast('Игра сохранена')}catch(e){showToast('Не удалось сохранить данные')}}
+load();
+function showToast(t){const el=$('toast');el.textContent=t;el.classList.add('show');toastTimer=2.2}
+const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const colors=['#b8b3a5','#c6b9a2','#9fa99e','#b9a69b','#8f9b9b','#d0c9b8','#aeb6ae'];
+let buildings=[],parks=[],trees=[];
+function makeCity(){
+  for(let ix=0;ix<WORLD.rx.length-1;ix++)for(let iy=0;iy<WORLD.ry.length-1;iy++){
+    const x0=WORLD.rx[ix]+WORLD.road/2+17,y0=WORLD.ry[iy]+WORLD.road/2+17,x1=WORLD.rx[ix+1]-WORLD.road/2-17,y1=WORLD.ry[iy+1]-WORLD.road/2-17;
+    if(ix===1&&iy===2){parks.push({x:x0,y:y0,w:x1-x0,h:y1-y0});for(let i=0;i<22;i++)trees.push({x:rand(x0+20,x1-20),y:rand(y0+20,y1-20),r:rand(8,14)});continue}
+    if(ix===3&&iy===1){buildings.push({x:x0+35,y:y0+35,w:x1-x0-70,h:y1-y0-70,color:'#777f7b',kind:'depot',name:'АВТОБАЗА'});continue}
+    const bw=(x1-x0-32)/2,bh=(y1-y0-32)/2;
+    for(let bx=0;bx<2;bx++)for(let by=0;by<2;by++){
+      const x=x0+bx*(bw+18)+rand(0,7),y=y0+by*(bh+18)+rand(0,7),w=bw-rand(6,18),h=bh-rand(6,18);
+      buildings.push({x,y,w,h,color:colors[(ix*5+iy*3+bx*2+by)%colors.length],kind:Math.random()>.7?'tower':'block',floors:Math.floor(rand(3,9))});
+    }
+  }
+}
+makeCity();
+const playerStart={x:1140,y:800};
+const missionBoard={x:1140,y:850};
+const missions=[
+ {name:'Первый заказ',desc:'Забери коробку у старого депо и отвези её к жилому кварталу.',pickup:{x:1800,y:1440},drop:{x:2400,y:960},reward:1800},
+ {name:'Таксист на районе',desc:'Подбери пассажира у парка и доставь его к Северному вокзалу.',pickup:{x:600,y:1440},drop:{x:2400,y:1920},reward:2400},
+ {name:'Ночная доставка',desc:'Забери документы в центре и отвези их на юго-запад города.',pickup:{x:1200,y:480},drop:{x:600,y:1920},reward:3200}
+];
+const cars=[];
+const carColors=['#c9d0ce','#a23d32','#273b4d','#c2a15d','#dedbd1','#4f6556','#31363e','#8d9ba4'];
+function addCar(x,y,angle,color,axis='h',speed=0){cars.push({x,y,angle,color,axis,speed,baseSpeed:speed,player:false,w:43,h:22})}
+for(let i=0;i<5;i++){addCar(180+i*490,480,0,carColors[i%carColors.length],'h',rand(36,65));addCar(400+i*490,960,Math.PI,carColors[(i+3)%carColors.length],'h',rand(32,56))}
+for(let i=0;i<4;i++){addCar(1200,170+i*510,Math.PI/2,carColors[(i+2)%carColors.length],'v',rand(30,52));addCar(1800,280+i*500,-Math.PI/2,carColors[(i+4)%carColors.length],'v',rand(34,58))}
+addCar(900,480,Math.PI/2,'#d7d4ca','v',0);addCar(1050,480,Math.PI/2,'#314e61','v',0);addCar(650,960,0,'#a13e32','h',0);
+let cam={x:player.x,y:player.y};
+function currentMission(){return missions[Math.min(player.done,missions.length-1)]}
+function activeTarget(){if(player.mission===null)return missionBoard;const m=currentMission();return player.stage===0?m.pickup:m.drop}
+function circleRect(cx,cy,r,rect){const x=clamp(cx,rect.x,rect.x+rect.w),y=clamp(cy,rect.y,rect.y+rect.h);return Math.hypot(cx-x,cy-y)<r}
+function blocked(x,y,r=12){for(const b of buildings)if(circleRect(x,y,r,b))return true;return false}
+function roundRect(c,x,y,w,h,r){c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
+function drawGround(){ctx.fillStyle='#536a52';ctx.fillRect(0,0,WORLD.w,WORLD.h);
+  for(let x=0;x<WORLD.w;x+=120)for(let y=0;y<WORLD.h;y+=120){ctx.fillStyle=((x/120+y/120)%2===0)?'#52694f':'#566e53';ctx.fillRect(x,y,120,120)}
+  parks.forEach(p=>{ctx.fillStyle='#62805c';ctx.fillRect(p.x,p.y,p.w,p.h);ctx.fillStyle='#8c9275';ctx.fillRect(p.x+p.w*.42,p.y+8,18,p.h-16);ctx.fillRect(p.x+8,p.y+p.h*.47,p.w-16,16);ctx.fillStyle='#9ca58a';ctx.fillRect(p.x+p.w*.25,p.y+p.h*.24,p.w*.5,4)});
+  WORLD.rx.forEach(x=>{ctx.fillStyle='#a9a99a';ctx.fillRect(x-WORLD.road/2-12,0,WORLD.road+24,WORLD.h);ctx.fillStyle='#343b3c';ctx.fillRect(x-WORLD.road/2,0,WORLD.road,WORLD.h);ctx.fillStyle='#727978';ctx.fillRect(x-2,0,4,WORLD.h);ctx.strokeStyle='#c7c7af';ctx.lineWidth=2;ctx.setLineDash([25,24]);ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,WORLD.h);ctx.stroke();ctx.setLineDash([])});
+  WORLD.ry.forEach(y=>{ctx.fillStyle='#a9a99a';ctx.fillRect(0,y-WORLD.road/2-12,WORLD.w,WORLD.road+24);ctx.fillStyle='#343b3c';ctx.fillRect(0,y-WORLD.road/2,WORLD.w,WORLD.road);ctx.fillStyle='#727978';ctx.fillRect(0,y-2,WORLD.w,4);ctx.strokeStyle='#c7c7af';ctx.lineWidth=2;ctx.setLineDash([25,24]);ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(WORLD.w,y);ctx.stroke();ctx.setLineDash([])});
+  WORLD.rx.forEach(x=>WORLD.ry.forEach(y=>{ctx.fillStyle='#b9bcb0';for(let i=0;i<5;i++){ctx.fillRect(x-WORLD.road/2+8+i*26,y-WORLD.road/2+5,13,5);ctx.fillRect(x-WORLD.road/2+8+i*26,y+WORLD.road/2-10,13,5)}for(let i=0;i<4;i++){ctx.fillRect(x-WORLD.road/2+5,y-WORLD.road/2+9+i*28,5,14);ctx.fillRect(x+WORLD.road/2-10,y-WORLD.road/2+9+i*28,5,14)}}));
+  trees.forEach(t=>{ctx.fillStyle='#2d4832';ctx.beginPath();ctx.arc(t.x+3,t.y+5,t.r,0,Math.PI*2);ctx.fill();ctx.fillStyle='#729365';ctx.beginPath();ctx.arc(t.x,t.y,t.r,0,Math.PI*2);ctx.fill();ctx.fillStyle='#91a77a';ctx.beginPath();ctx.arc(t.x-3,t.y-4,t.r*.48,0,Math.PI*2);ctx.fill()});
+}
+function drawBuildings(){for(const b of buildings){ctx.fillStyle='#25302c55';ctx.fillRect(b.x+7,b.y+9,b.w,b.h);ctx.fillStyle='#b8b9ad';ctx.fillRect(b.x-5,b.y-5,b.w+10,b.h+10);ctx.fillStyle=b.color;ctx.fillRect(b.x,b.y,b.w,b.h);ctx.fillStyle='#ffffff20';ctx.fillRect(b.x+4,b.y+4,b.w-8,5);ctx.fillStyle='#525e5b';ctx.fillRect(b.x+b.w*.43,b.y+b.h-15,12,15);
+  const cols=Math.max(2,Math.floor(b.w/24)),rows=Math.max(2,Math.floor(b.h/25));for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){ctx.fillStyle=(i+j)%3===0?'#d7d5b2':'#647a7b';ctx.fillRect(b.x+10+i*(b.w-20)/cols,b.y+13+j*(b.h-27)/rows,7,9)}
+  if(b.name){ctx.fillStyle='#e7e4d7';ctx.font='bold 11px sans-serif';ctx.fillText(b.name,b.x+15,b.y+24)}
+}}
+function drawCar(car){const sx=car.x-cam.x+W/2,sy=car.y-cam.y+H/2;if(sx<-70||sy<-70||sx>W+70||sy>H+70)return;ctx.save();ctx.translate(car.x,car.y);ctx.rotate(car.angle);ctx.fillStyle='#0007';roundRect(ctx,-car.w/2+2,-car.h/2+4,car.w,car.h,6);ctx.fillStyle=car.color;roundRect(ctx,-car.w/2,-car.h/2,car.w,car.h,6);ctx.fillStyle='#293d43';roundRect(ctx,-car.w*.13,-car.h*.39,car.w*.34,car.h*.78,4);ctx.fillStyle='#e9e4c9';ctx.fillRect(car.w*.35,-car.h*.34,4,5);ctx.fillRect(car.w*.35,car.h*.1,4,5);ctx.fillStyle='#9d3e37';ctx.fillRect(-car.w*.48,-car.h*.34,3,5);ctx.fillRect(-car.w*.48,car.h*.1,3,5);if(car.player){ctx.strokeStyle='#c8f05a';ctx.lineWidth=2;ctx.strokeRect(-car.w/2-3,-car.h/2-3,car.w+6,car.h+6)}ctx.restore()}
+function drawCharacter(){if(player.inCar)return;ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.angle);ctx.fillStyle='#0007';ctx.beginPath();ctx.ellipse(2,7,10,6,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#e8bd91';ctx.beginPath();ctx.arc(0,-6,5.5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#273e3a';roundRect(ctx,-6,-2,12,15,4);ctx.fillStyle='#c8f05a';ctx.fillRect(-5,1,10,4);ctx.fillStyle='#e6e2d4';ctx.fillRect(-5,11,4,5);ctx.fillRect(2,11,4,5);ctx.restore()}
+function drawMarker(pos,color,label){const sx=pos.x-cam.x+W/2,sy=pos.y-cam.y+H/2;if(sx<-80||sy<-80||sx>W+80||sy>H+80)return;const pulse=1+Math.sin(performance.now()/220)*.13;ctx.save();ctx.translate(pos.x,pos.y);ctx.fillStyle=color+'33';ctx.beginPath();ctx.arc(0,0,22*pulse,0,Math.PI*2);ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,13*pulse,0,Math.PI*2);ctx.stroke();ctx.fillStyle=color;ctx.beginPath();ctx.arc(0,0,5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText(label,0,-29);ctx.restore()}
+function drawWorld(){ctx.clearRect(0,0,W,H);ctx.save();ctx.translate(W/2-cam.x,H/2-cam.y);drawGround();drawBuildings();cars.forEach(drawCar);if(player.mission===null)drawMarker(missionBoard,'#c8f05a','РАБОТА');else drawMarker(activeTarget(),'#ffbd59',player.stage===0?'ЗАБРАТЬ':'ДОСТАВИТЬ');drawCharacter();ctx.restore()}
+function drawMini(){const s=mini.width/WORLD.w;mctx.fillStyle='#536a52';mctx.fillRect(0,0,mini.width,mini.height);parks.forEach(p=>{mctx.fillStyle='#719267';mctx.fillRect(p.x*s,p.y*s,p.w*s,p.h*s)});buildings.forEach(b=>{mctx.fillStyle='#a9ad9e';mctx.fillRect(b.x*s,b.y*s,b.w*s,b.h*s)});mctx.fillStyle='#343b3c';WORLD.rx.forEach(x=>mctx.fillRect((x-75)*s,0,150*s,220));WORLD.ry.forEach(y=>mctx.fillRect(0,(y-75)*s,220,150*s));const t=activeTarget();mctx.fillStyle='#ffbd59';mctx.beginPath();mctx.arc(t.x*s,t.y*s,4,0,Math.PI*2);mctx.fill();mctx.fillStyle='#c8f05a';mctx.beginPath();mctx.arc(player.x*s,player.y*s,4,0,Math.PI*2);mctx.fill();mctx.strokeStyle='#f7f2e7';mctx.lineWidth=1;mctx.strokeRect(0,0,220,220)}
+function updateHUD(){$('money').textContent=Math.round(player.money).toLocaleString('ru-RU')+' ₽';const hh=Math.floor(gameTime)%24,mm=Math.floor((gameTime%1)*60);$('clock').textContent=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');$('wanted').textContent='★'.repeat(player.wanted)+'☆'.repeat(5-player.wanted);$('mission-status').textContent='Заданий выполнено: '+player.done;
+ if(player.mission===null){$('mission-label').textContent='ТВОЯ ИСТОРИЯ';$('mission-title').textContent=player.done>=missions.length?'Город открыт':'Свободный город';$('mission-desc').textContent=player.done>=missions.length?'Все доступные задания пройдены. Исследуй город и катайся по Москве.':'Подъедь к отметке «РАБОТА» и нажми E, чтобы взять задание.';$('mission-reward').textContent=player.done>=missions.length?'МОСКВА ТВОЯ':'+ ₽ за работу'}else{const m=currentMission();$('mission-label').textContent='АКТИВНОЕ ЗАДАНИЕ · '+(player.done+1);$('mission-title').textContent=m.name;$('mission-desc').textContent=player.stage===0?'Забери груз в отмеченной точке. '+m.desc:'Теперь доставь груз в конечную точку.';$('mission-reward').textContent='+'+m.reward.toLocaleString('ru-RU')+' ₽'}
+ const d=player.x<1200?'ЮГО-ЗАПАД':player.x<1800?'ЦЕНТР':player.x<2400?'ВОСТОК':'СЕВЕРО-ВОСТОК';$('district').textContent=d+' · МОСКВА';}
+function near(a,b,r){return Math.hypot(a.x-b.x,a.y-b.y)<r}
+function interact(){if(!started||paused)return;if(player.inCar){const c=player.inCar;player.x=c.x+Math.cos(c.angle+Math.PI/2)*45;player.y=c.y+Math.sin(c.angle+Math.PI/2)*45;c.player=false;c.speed=0;player.inCar=null;showToast('Вы вышли из автомобиля');save();return}
+ let nearest=null,nd=66;for(const c of cars){const d=Math.hypot(player.x-c.x,player.y-c.y);if(d<nd){nearest=c;nd=d}}
+ if(nearest){player.inCar=nearest;nearest.player=true;nearest.speed=0;player.wanted=Math.max(player.wanted,1);player.wantedUntil=performance.now()+30000;showToast('Вы за рулём. Осторожнее на дорогах!');save();return}
+ if(player.mission===null&&near(player,missionBoard,95)){if(player.done>=missions.length){showToast('Новых заданий пока нет');return}player.mission=player.done;player.stage=0;showToast('Задание принято: '+currentMission().name);updateHUD();save();return}
+ if(player.mission!==null&&near(player,activeTarget(),72)){if(player.stage===0){player.stage=1;showToast('Груз получен. Отправляйся к точке доставки.')}else{const reward=currentMission().reward;player.money+=reward;player.done++;player.mission=null;player.stage=0;showToast('Заказ выполнен! +'+reward.toLocaleString('ru-RU')+' ₽')}updateHUD();save();return}
+ showToast('Поблизости нечего делать')}
+function update(dt){if(!started||paused)return;gameTime=(gameTime+dt*.035)%24;if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').classList.remove('show')}
+ if(player.wanted&&performance.now()>player.wantedUntil){player.wanted=0;showToast('Розыск снят')}
+ cars.forEach(c=>{if(c.player||c.speed===0)return;if(c.axis==='h'){c.x+=c.speed*dt;if(c.x>WORLD.w+40)c.x=-40;if(c.x<-40)c.x=WORLD.w+40}else{c.y+=c.speed*dt;if(c.y>WORLD.h+40)c.y=-40;if(c.y<-40)c.y=WORLD.h+40}});
+ if(player.inCar){const c=player.inCar,throttle=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),steer=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),speedLimit=keys.shift?260:190;c.speed=clamp((c.speed||0)+throttle*250*dt,-85,speedLimit);if(!throttle)c.speed*=Math.pow(.93,dt*60);c.angle+=steer*dt*(c.speed>=0?1:-1)*Math.min(2.8,Math.abs(c.speed)/45);const nx=clamp(c.x+Math.cos(c.angle)*c.speed*dt,12,WORLD.w-12),ny=clamp(c.y+Math.sin(c.angle)*c.speed*dt,12,WORLD.h-12);if(!blocked(nx,ny,20)){c.x=nx;c.y=ny}else c.speed*=-.2;player.x=c.x;player.y=c.y;player.angle=c.angle
+ }else{let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);const mag=Math.hypot(dx,dy)||1;dx/=mag;dy/=mag;const sp=keys.shift?205:132,nx=clamp(player.x+dx*sp*dt,12,WORLD.w-12),ny=clamp(player.y+dy*sp*dt,12,WORLD.h-12);if(!blocked(nx,player.y,10))player.x=nx;if(!blocked(player.x,ny,10))player.y=ny;if(dx||dy)player.angle=Math.atan2(dy,dx)}
+ cam.x+=(player.x-cam.x)*Math.min(1,dt*5);cam.y+=(player.y-cam.y)*Math.min(1,dt*5);cam.x=clamp(cam.x,W/2,WORLD.w-W/2);cam.y=clamp(cam.y,H/2,WORLD.h-H/2)}
+function frame(t){const dt=Math.min(.04,(t-last)/1000||0);last=t;update(dt);drawWorld();drawMini();if(started&&Math.floor(t/250)!==Math.floor((t-dt*1000)/250))updateHUD();requestAnimationFrame(frame)}requestAnimationFrame(frame);
+function keyDown(e){const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys[k]=true;if(k==='e')interact();if(k==='escape'&&started)togglePause()}
+function keyUp(e){keys[e.key.toLowerCase()]=false}
+addEventListener('keydown',keyDown);addEventListener('keyup',keyUp);addEventListener('blur',()=>Object.keys(keys).forEach(k=>keys[k]=false));
+document.querySelectorAll('[data-key]').forEach(btn=>{const k=btn.dataset.key,down=e=>{e.preventDefault();keys[k]=true;btn.classList.add('active')},up=e=>{e.preventDefault();keys[k]=false;btn.classList.remove('active')};btn.addEventListener('pointerdown',down);['pointerup','pointercancel','pointerleave'].forEach(n=>btn.addEventListener(n,up))});$('touchInteract').addEventListener('pointerdown',e=>{e.preventDefault();interact()});
+function togglePause(){paused=!paused;$('pauseScreen').style.display=paused?'flex':'none';if(paused)save()}
+$('startButton').addEventListener('click',()=>{started=true;$('startScreen').style.display='none';$('hud').style.display='block';$('mobileControls').style.display='';updateHUD();showToast('Добро пожаловать в Москву')});
+$('resumeButton').addEventListener('click',togglePause);$('pauseSave').addEventListener('click',save);$('resetButton').addEventListener('click',()=>{if(confirm('Удалить сохранение и начать с нуля?')){localStorage.removeItem(saveKey);player={...basePlayer};gameTime=8.5;updateHUD();showToast('Сохранение сброшено')}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&started&&!paused)togglePause()});
+updateHUD();
+})();
+</script>
+</body>
+</html>
