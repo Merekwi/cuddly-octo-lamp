@@ -1455,167 +1455,57 @@ function findPoliceRoadPoint(pos){
   unit.sirenMaterials.blue.emissiveIntensity=flash?.06:1.65;
  }
  function updatePoliceChaseCar(unit,dt,isLead){
-  if(!unit||!unit.alive)return;
-  const distanceToPlayer=Math.hypot(player.pos.x-unit.x,player.pos.z-unit.z);
-  const playerSpeed=player.inCar?Math.abs(player.inCar.speed):playerVelocity.length();
-  // Экипаж не высаживает офицера на ходу: сначала водитель или пешеход должен остановиться.
-  if(isLead&&distanceToPlayer<14&&(!player.inCar||playerSpeed<.75)){
-   unit.stopTime=(unit.stopTime||0)+dt;
-   unit.speed=Math.max(0,(unit.speed||0)-24*dt);
-   if(unit.speed>.18){
-    const brakingForward=new THREE.Vector3(-Math.sin(unit.yaw),0,-Math.cos(unit.yaw));
-    moveCar(unit,brakingForward.x*unit.speed*dt,brakingForward.z*unit.speed*dt,unit.yaw);
-   }
-   if(unit.stopTime>1.8){
-    unit.speed=0;unit.state='exiting';unit.exitTimer=0;unit.exitSide=-1;setDoorOpen(unit,-1,1);
-    if(policeBroadcastTimer<2)policeBroadcastTimer=2;
-   }
-   return;
+ if(!unit||!unit.alive)return;
+ const distanceToPlayer=Math.hypot(player.pos.x-unit.x,player.pos.z-unit.z),playerSpeed=player.inCar?Math.abs(player.inCar.speed):playerVelocity.length();
+ // On foot, the patrol brakes before reaching the suspect, then deploys the officer.
+ const deployRange=Math.max(12,(unit.speed*unit.speed)/15+5);
+ if(isLead&&!player.inCar&&distanceToPlayer<deployRange){
+  unit.speed=Math.max(0,(unit.speed||0)-48*dt);
+  const forward=new THREE.Vector3(-Math.sin(unit.yaw),0,-Math.cos(unit.yaw));
+  moveCar(unit,forward.x*unit.speed*dt,forward.z*unit.speed*dt,unit.yaw);
+  if(distanceToPlayer<7&&unit.speed<1.6){
+   unit.speed=0;unit.state='exiting';unit.exitTimer=0;unit.exitSide=-1;setDoorOpen(unit,-1,1);
+   policeBroadcastTimer=0;
   }
-  unit.stopTime=0;
-  const target=findPoliceRoadPoint(player.pos);
-  const targetShift=!unit.routeTarget||Math.hypot(player.pos.x-unit.routeTarget.x,player.pos.z-unit.routeTarget.z)>13;
-  const targetRoadShift=!unit.approach||Math.hypot(target.x-unit.approach.x,target.z-unit.approach.z)>9;
-  if(targetShift||targetRoadShift||unit.blockedTime>2.2||!unit.route||unit.routeIndex>=unit.route.length){
-   unit.approach=target;unit.route=buildPoliceRoute(unit,target).slice(1);unit.routeIndex=0;
-   unit.routeTarget={x:player.pos.x,z:player.pos.z};unit.blockedTime=0;
-  }
-  let wp=unit.route[unit.routeIndex];
-  if(!wp){
-   unit.speed=Math.max(0,(unit.speed||0)-18*dt);
-   if(isLead&&distanceToPlayer<14&&(!player.inCar||playerSpeed<.75)){
-    unit.stopTime=(unit.stopTime||0)+dt;
-    if(unit.stopTime>1.1){unit.state='exiting';unit.exitTimer=0;unit.exitSide=-1;setDoorOpen(unit,-1,1)}
-   }else if(player.inCar||playerSpeed>.75)unit.stopTime=0;
-   return;
-  }
-  let dx=wp.x-unit.x,dz=wp.z-unit.z,d=Math.hypot(dx,dz);
-  if(d<2.8){unit.routeIndex++;wp=unit.route[unit.routeIndex];if(!wp){
-   unit.speed=Math.max(0,(unit.speed||0)-18*dt);
-   if(isLead&&distanceToPlayer<14&&(!player.inCar||playerSpeed<.75)){
-    unit.stopTime=(unit.stopTime||0)+dt;
-    if(unit.stopTime>1.1){unit.state='exiting';unit.exitTimer=0;unit.exitSide=-1;setDoorOpen(unit,-1,1)}
-   }else if(player.inCar||playerSpeed>.75)unit.stopTime=0;
-   return;
-  }dx=wp.x-unit.x;dz=wp.z-unit.z;d=Math.hypot(dx,dz)}
-  if(d<.1)return;
-  const desired=Math.atan2(-dx,-dz),turn=Math.abs(angleDelta(unit.yaw,desired));
-  const yaw=unit.yaw+THREE.MathUtils.clamp(angleDelta(unit.yaw,desired),-3.15*dt,3.15*dt);
-  const condition=THREE.MathUtils.clamp(unit.health/100,0,1);
-  const cruise=player.inCar?Math.min(27,21+player.wanted*1.15):Math.min(22,17+player.wanted*.9);
-  const cornerFactor=1-THREE.MathUtils.clamp(turn/1.7,0,.42);
-  const targetSpeed=Math.min(cruise*cornerFactor*(.55+.45*condition),Math.max(7.5,d*1.12));
-  const currentSpeed=unit.speed||0;
-  unit.speed=THREE.MathUtils.clamp(currentSpeed+THREE.MathUtils.clamp(targetSpeed-currentSpeed,-22*dt,12*dt),0,cruise);
-  const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
-  if(!moveCar(unit,forward.x*unit.speed*dt,forward.z*unit.speed*dt,yaw))unit.blockedTime+=dt;
-  else unit.blockedTime=Math.max(0,unit.blockedTime-dt*.7);
-  if(Math.abs(unit.angularVelocity||0)>.001){unit.yaw+=unit.angularVelocity*dt;unit.angularVelocity*=Math.exp(-dt*2.8);unit.group.rotation.y=unit.yaw}
- }function setDialogueReadSpeed(speed){
- dialogueReadSpeed=THREE.MathUtils.clamp(Number(speed)||1,.65,1.9);
- try{localStorage.setItem('gtaDialogueReadSpeed',String(dialogueReadSpeed))}catch(e){}
- if(cinematic)cinematic.lastUpdate=performance.now();
- document.querySelectorAll('[data-read-speed]').forEach(button=>button.classList.toggle('active',Number(button.getAttribute('data-read-speed'))===dialogueReadSpeed));
-}
-function updateStruggleUI(){
- if(!arrestStruggle)return;const st=arrestStruggle;
- $('struggleRound').textContent='ПОПЫТКА '+Math.min(st.round+1,st.total)+' / '+st.total;
- $('strugglePrompt').textContent=st.key==='SPACE'?'SPACE':st.key;
- $('struggleHint').textContent=st.key==='SPACE'?'Нажми ПРОБЕЛ или кнопку':'Нажми '+st.key+' или кнопку';
- $('struggleProgress').style.width=(st.successes/st.total*100)+'%';
- $('struggleCopy').textContent=st.successes>=2?'Полицейский теряет хватку. Ещё немного!':'Удерживайся на ногах и вырывайся из захвата!';
-}
-function startArrestStruggle(){
- if(arrestStruggle||policeArresting||!policeOfficer)return;
- if(player.inCar)policeForceExitVehicle();
- playerStunnedUntil=0;playerVelocity.set(0,0,0);Object.keys(keys).forEach(k=>keys[k]=false);
- arrestStruggle={round:0,total:4,successes:0,timeLeft:1.28,key:['A','D','SPACE'][Math.floor(Math.random()*3)],anim:0};
- policeOfficer.state='struggle';police.state='struggle';
- $('strugglePanel').style.display='flex';updateStruggleUI();
- if(document.pointerLockElement===canvas)document.exitPointerLock();
-}
-function handleStruggleInput(value){
- if(!arrestStruggle)return;const st=arrestStruggle;
- const key=value==='button'?st.key:(value===' '||value==='space'?'SPACE':String(value).toUpperCase());
- if(key===st.key)st.successes++;else st.successes=Math.max(0,st.successes-1);
- st.round++;st.timeLeft=1.28;st.key=['A','D','SPACE'][(st.round*2+Math.floor(Math.random()*3))%3];
- if(st.round>=st.total){
-  const success=st.successes>=3;$('strugglePanel').style.display='none';arrestStruggle=null;
-  if(success){
-   const awayX=player.pos.x-policeOfficer.group.position.x,awayZ=player.pos.z-policeOfficer.group.position.z,len=Math.max(.01,Math.hypot(awayX,awayZ));
-   playerVelocity.set(awayX/len*4.2,0,awayZ/len*4.2);player.pos.x+=awayX/len*1.6;player.pos.z+=awayZ/len*1.6;
-   policeOfficer.state='staggered';policeOfficer.staggerTimer=2.2;if(policeOfficer.weaponMesh)policeOfficer.weaponMesh.visible=false;police.state='officer_approach';
-   player.wanted=Math.max(1,player.wanted);toast('Ты вырвался из захвата! Полицейский потерял равновесие.');
-   updateHUD();syncSave();save(true);
-  }else arrestPlayerByPolice();
   return;
  }
- updateStruggleUI();
-}
-function updateArrestStruggle(dt){
- if(!arrestStruggle)return;
- const st=arrestStruggle;st.timeLeft-=dt;st.anim+=dt;
- if(policeOfficer&&policeOfficer.limbs){
-  const struggle=Math.sin(st.anim*15)*.55;
-  policeOfficer.limbs.arms[0].rotation.x=-.8+struggle;policeOfficer.limbs.arms[1].rotation.x=-.9-struggle;
-  policeOfficer.limbs.legs[0].rotation.x=-.22+struggle*.35;policeOfficer.limbs.legs[1].rotation.x=.22-struggle*.35;
+ const target=findPoliceRoadPoint(player.pos);
+ const targetShift=!unit.routeTarget||Math.hypot(player.pos.x-unit.routeTarget.x,player.pos.z-unit.routeTarget.z)>8;
+ const roadShift=!unit.approach||Math.hypot(target.x-unit.approach.x,target.z-unit.approach.z)>5.5;
+ if(targetShift||roadShift||unit.blockedTime>1.3||!unit.route||unit.routeIndex>=unit.route.length){
+  unit.approach=target;unit.route=buildPoliceRoute(unit,target).slice(1);unit.routeIndex=0;
+  unit.routeTarget={x:player.pos.x,z:player.pos.z};unit.blockedTime=0;
  }
- if(playerLimbs){
-  const fight=Math.sin(st.anim*17)*.72;
-  playerLimbs.arms[0].rotation.x=-1.05+fight;playerLimbs.arms[1].rotation.x=-1.05-fight;
-  playerLimbs.legs[0].rotation.x=-.2-fight*.35;playerLimbs.legs[1].rotation.x=.2+fight*.35;torso.rotation.x=Math.sin(st.anim*17)*.16;
+ let wp=unit.route[unit.routeIndex];
+ if(wp&&Math.hypot(wp.x-unit.x,wp.z-unit.z)<3.1){unit.routeIndex++;wp=unit.route[unit.routeIndex]}
+ if(!wp){
+  const toPlayerX=player.pos.x-unit.x,toPlayerZ=player.pos.z-unit.z;
+  if(Math.hypot(toPlayerX,toPlayerZ)<8){unit.speed=Math.max(0,unit.speed-30*dt);return}
+  unit.routeClock=0;unit.blockedTime=(unit.blockedTime||0)+dt;
+  unit.speed=Math.max(0,unit.speed-23*dt);return;
  }
- if(st.timeLeft<=0){
-  st.round++;st.timeLeft=1.28;st.key=['A','D','SPACE'][(st.round*2+Math.floor(Math.random()*3))%3];
-  if(st.round>=st.total){$('strugglePanel').style.display='none';arrestStruggle=null;arrestPlayerByPolice();return}
-  updateStruggleUI();
+ const dx=wp.x-unit.x,dz=wp.z-unit.z,d=Math.hypot(dx,dz);
+ if(d<.1){unit.speed=Math.max(0,unit.speed-20*dt);return}
+ const desired=Math.atan2(-dx,-dz),maxSpeed=player.inCar?Math.min(26,20+player.wanted*1.35):Math.min(22,17+player.wanted);
+ const turn=Math.abs(angleDelta(unit.yaw,desired)),curveFactor=1-THREE.MathUtils.clamp(turn/1.6,0,.4);
+ let targetSpeed=Math.min(maxSpeed*curveFactor,Math.max(7,d*1.1));
+ const plan=planVehicleAvoidance(unit,desired,5.6+(unit.speed||0)*.78);
+ if(!plan){
+  unit.blockedTime=(unit.blockedTime||0)+dt;unit.speed=Math.max(0,(unit.speed||0)-34*dt);
+  if(unit.blockedTime>1.25){unit.routeClock=0;unit.routeTarget=null}
+  return;
  }
-}
-function policeForceExitVehicle(){
- if(!player.inCar)return;
- const car=player.inCar;
- const exits=[-1,1].map(side=>({side,pos:getDoorWorldPosition(car,side,2.65)})).filter(o=>!playerBlocked(o.pos.x,o.pos.z));
- exits.sort((a,b)=>Math.hypot(a.pos.x-player.pos.x,a.pos.z-player.pos.z)-Math.hypot(b.pos.x-player.pos.x,b.pos.z-player.pos.z));
- const chosen=exits[0]||{side:1,pos:getDoorWorldPosition(car,1,2.8)};
- car.speed=0;car.player=false;player.inCar=null;player.pos.set(chosen.pos.x,0,chosen.pos.z);player.yaw=car.yaw;cameraYaw=-car.yaw;setDoorOpen(car,chosen.side,0);
-}
-function firePoliceTaser(officer){
- if(!officer||!officer.alive)return false;
- const from=officer.group.position.clone().add(new THREE.Vector3(0,1.48,0));
- const target=player.pos.clone().add(new THREE.Vector3(0,1.05,0)),delta=target.clone().sub(from),distance=delta.length();
- if(distance>16.5||distance<.5)return false;
- const direction=delta.clone().normalize(),clearance=nearestSolidDistance(from,direction,distance,player.inCar);
- if(clearance<distance-.55)return false;
- createBulletLine(from,target,0x5bd8ff);
- const flash=new THREE.Mesh(new THREE.SphereGeometry(.22,8,8),new THREE.MeshBasicMaterial({color:0x6adfff,transparent:true,opacity:.95}));
- flash.position.copy(target);scene.add(flash);bullets.push({mesh:flash,life:.24});
- policeForceExitVehicle();playerVelocity.set(0,0,0);playerStunStartedAt=performance.now();playerStunnedUntil=playerStunStartedAt+3200;
- Object.keys(keys).forEach(k=>keys[k]=false);
- officer.state='close_arrest';officer.patience=0;
- toast('ПОПАДАНИЕ ТАЙЗЕРОМ · ты обездвижен');
- return true;
-}
-function firePoliceShot(officer){
- if(!officer||!officer.alive)return false;
- const from=officer.group.position.clone().add(new THREE.Vector3(0,1.48,0));
- const target=player.pos.clone().add(new THREE.Vector3(0,1.05,0)),delta=target.clone().sub(from),distance=delta.length();
- if(distance>24||distance<.5)return false;
- const direction=delta.clone().normalize(),clearance=nearestSolidDistance(from,direction,distance,player.inCar);
- if(clearance<distance-.55)return false;
- createBulletLine(from,target,0xffb05b);
- const damage=7+Math.floor(Math.random()*5);player.health=Math.max(0,player.health-damage);player.lastDamage=performance.now();
- toast('ПОЛИЦИЯ ОТКРЫЛА ОГОНЬ · −'+damage+' HP');updateHUD();return true;
-}
-function arrestPlayerByPolice(){
- if(policeArresting)return;
- policeArresting=true;const level=Math.max(1,player.wanted);
- policeForceExitVehicle();playerStunnedUntil=0;playerStunStartedAt=0;playerVelocity.set(0,0,0);
- player.wanted=0;player.health=Math.max(40,player.health);player.money=Math.max(0,player.money-(220+level*90));
- clearPoliceUnit();updateHUD();syncSave();save(true);
- playCutscene('ЗАДЕРЖАНИЕ ПОЛИЦИЕЙ',[
-  {speaker:'СОТРУДНИК ДПС',text:'Задержанный, руки за спину. Не сопротивляться. Оружие и документы будут оформлены отдельно.'},
-  {speaker:'РАССКАЗЧИК',text:'Тебя доставили в отделение, проверили по ориентировкам и оформили задержание. После нескольких часов тебя отпустили. Часть денег списана на штраф и административные расходы.'}
- ],()=>{policeArresting=false;toast('Задержание завершено · розыск снят')});
+ unit.blockedTime=Math.max(0,(unit.blockedTime||0)-dt);
+ const offsetPenalty=1-THREE.MathUtils.clamp(Math.abs(plan.offset)*.22,0,.48);
+ targetSpeed*=offsetPenalty;
+ const yaw=unit.yaw+THREE.MathUtils.clamp(angleDelta(unit.yaw,plan.yaw),-2.9*dt,2.9*dt);
+ const acceleration=targetSpeed>unit.speed?8.5:24;
+ unit.speed=THREE.MathUtils.clamp(unit.speed+THREE.MathUtils.clamp(targetSpeed-unit.speed,-acceleration*dt,acceleration*dt),0,maxSpeed);
+ const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+ if(!moveCar(unit,forward.x*unit.speed*dt,forward.z*unit.speed*dt,yaw)){
+  unit.blockedTime=(unit.blockedTime||0)+dt;unit.speed=Math.max(0,unit.speed-20*dt);
+ }
+ if(Math.abs(unit.angularVelocity||0)>.001){unit.yaw+=unit.angularVelocity*dt;unit.angularVelocity*=Math.exp(-dt*3);unit.group.rotation.y=unit.yaw}
 }
 function updatePoliceOfficer(dt){
  if(!policeOfficer||!police)return;
