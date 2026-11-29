@@ -723,11 +723,12 @@ for(const side of [-1,1]){
 }
 cylinder(.10,.12,.18,skinMat,0,1.86,0,playerGroup,10);
 const gunGroup=new THREE.Group();gunGroup.position.set(.56,1.45,-.18);playerGroup.add(gunGroup);gunGroup.visible=false;
-function refreshGun(){gunGroup.clear();const type=player.equipped;$('crosshair').style.display=type==='unarmed'?'none':'block';$('crosshair').classList.toggle('aiming',aiming);if(type==='unarmed'){gunGroup.visible=false;return}gunGroup.visible=true;const dark=material(0x20272a,.42),steel=material(0x777e7c,.32),grip=material(0x343b38,.9),wood=material(0x654b35,.8);if(type==='pistol'){box(.13,.15,.46,dark,0,.01,-.22,gunGroup);box(.105,.12,.19,steel,0,.105,-.2,gunGroup);box(.105,.28,.13,grip,0,-.16,-.02,gunGroup);box(.035,.035,.15,steel,0,.1,-.49,gunGroup)}else if(type==='shotgun'){box(.17,.17,.9,wood,0,0,-.3,gunGroup);box(.095,.095,.8,steel,0,.075,-.42,gunGroup);box(.12,.22,.24,grip,0,-.17,-.05,gunGroup);box(.1,.13,.34,wood,0,-.09,-.62,gunGroup)}else{box(.16,.18,.72,dark,0,.01,-.3,gunGroup);box(.11,.12,.25,steel,0,.12,-.25,gunGroup);box(.13,.27,.18,grip,0,-.17,-.03,gunGroup);box(.11,.28,.13,dark,0,-.16,-.39,gunGroup);box(.035,.045,.18,steel,0,.12,-.68,gunGroup)}gunGroup.position.set(aiming?.36:.56,aiming?1.52:1.45,aiming?-.12:-.18)}
+function refreshGun(){gunGroup.clear();const type=player.equipped;$('crosshair').style.display=type==='unarmed'?'none':'block';$('crosshair').classList.toggle('aiming',aiming);if(type==='unarmed'){gunGroup.visible=false;return}gunGroup.visible=true;const dark=material(0x20272a,.42),steel=material(0x777e7c,.32),grip=material(0x343b38,.9),wood=material(0x654b35,.8);if(type==='pistol'){box(.13,.15,.46,dark,0,.01,-.22,gunGroup);box(.105,.12,.19,steel,0,.105,-.2,gunGroup);box(.105,.28,.13,grip,0,-.16,-.02,gunGroup);box(.035,.035,.15,steel,0,.1,-.49,gunGroup)}else if(type==='shotgun'){box(.17,.17,.9,wood,0,0,-.3,gunGroup);box(.095,.095,.8,steel,0,.075,-.42,gunGroup);box(.12,.22,.24,grip,0,-.17,-.05,gunGroup);box(.1,.13,.34,wood,0,-.09,-.62,gunGroup)}else{box(.16,.18,.72,dark,0,.01,-.3,gunGroup);box(.11,.12,.25,steel,0,.12,-.25,gunGroup);box(.13,.27,.18,grip,0,-.17,-.03,gunGroup);box(.11,.28,.13,dark,0,-.16,-.39,gunGroup);box(.035,.045,.18,steel,0,.12,-.68,gunGroup)}gunGroup.position.set(aiming ? 0.36 : 0.56,aiming ? 1.52 : 1.45,aiming ? -0.12 : -0.18)}
 refreshGun();
 const playerVelocity=new THREE.Vector3();
 const mobileMove={x:0,y:0};
-let aiming=false;\nlet cameraYaw=-player.yaw,cameraPitch=.19,cameraDistance=6.4,cameraCurrentDistance=6.4,pointerLocked=false,carjackState=null,carExitState=null,lastMouseLookTime=0;
+let aiming=false;
+let cameraYaw=-player.yaw,cameraPitch=.19,cameraDistance=6.4,cameraCurrentDistance=6.4,pointerLocked=false,carjackState=null,carExitState=null,lastMouseLookTime=0;
 let walkPhase=0,moveBlend=0,cameraFocusInitialized=false,joystickPointer=null,touchLookPointer=null,touchLookLast={x:0,y:0};
 const cameraFocus=new THREE.Vector3(),cameraFocusTarget=new THREE.Vector3(),cameraGoal=new THREE.Vector3(),cameraDirection=new THREE.Vector3(),cameraRight=new THREE.Vector3(),cameraOffset=new THREE.Vector3();
 const cameraUp=new THREE.Vector3(0,1,0);
@@ -736,7 +737,7 @@ function setDoorOpen(car,side,amount){const door=car&&car.doors?(side<0?car.door
 function getDoorWorldPosition(car,side,distance){const offset=new THREE.Vector3(side*(distance||2.18),0,.05).applyAxisAngle(cameraUp,car.yaw);return new THREE.Vector3(car.x,0,car.z).add(offset)}
 function updateThirdPersonCamera(dt){
  const inVehicle=!!player.inCar;
- const desiredDistance=THREE.MathUtils.clamp(cameraDistance+(inVehicle?1.25:0),inVehicle?6.2:4.8,inVehicle?10.2:9.2);
+ const desiredDistance=aiming&&!inVehicle?2.85:THREE.MathUtils.clamp(cameraDistance+(inVehicle?1.25:0),inVehicle?6.2:4.8,inVehicle?10.2:9.2);
  cameraFocusTarget.set(player.pos.x,inVehicle?1.58:1.55,player.pos.z);
  if(!cameraFocusInitialized||dt>.25){cameraFocus.copy(cameraFocusTarget);cameraFocusInitialized=true}
  else cameraFocus.lerp(cameraFocusTarget,1-Math.exp(-dt*10.5));
