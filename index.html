@@ -183,6 +183,14 @@
  .weapon-hud strong{font-size:10px}.weapon-hud small,.weapon-hud span{font-size:7px}
  .prompt{bottom:132px;max-width:90vw;font-size:9px;padding:8px 10px}
 }
+
+.map-canvas-wrap{position:relative;touch-action:none}
+.map-canvas-wrap canvas{touch-action:none;cursor:grab}
+.map-zoom-controls{position:absolute;top:10px;right:10px;z-index:3;display:flex;align-items:center;gap:4px;padding:5px;border:1px solid #ffffff2a;border-radius:10px;background:rgba(10,17,18,.86);backdrop-filter:blur(12px);box-shadow:0 6px 20px #0006}
+.map-zoom-controls button{width:32px;height:31px;border:1px solid #ffffff24;border-radius:7px;background:#ffffff0b;color:#f1f3eb;font-size:19px;font-weight:800;line-height:1;cursor:pointer}
+.map-zoom-controls button:active{background:var(--lime);color:#182018}
+.map-zoom-controls span{min-width:42px;text-align:center;color:#e5eee4;font-size:10px;font-weight:850;font-variant-numeric:tabular-nums}
+@media(max-width:760px){.map-zoom-controls{top:6px;right:6px;gap:3px;padding:4px}.map-zoom-controls button{width:29px;height:29px;font-size:17px}.map-zoom-controls span{min-width:35px;font-size:9px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
@@ -2366,7 +2374,7 @@ function interact(){
  }
  if(q.action==='car'){beginCarEntry(q.pos);return}
 }
-function openModal(id){if(document.pointerLockElement===canvas)document.exitPointerLock();$(id).style.display='flex';shopOpen=id==='weaponShop'||id==='retailPanel';phoneOpen=id==='phonePanel';mapOpen=id==='mapPanel';if(mapOpen){refreshNavigation(true);updateNavigationUI()}updateHUD()}
+function openModal(id){if(document.pointerLockElement===canvas)document.exitPointerLock();$(id).style.display='flex';shopOpen=id==='weaponShop'||id==='retailPanel';phoneOpen=id==='phonePanel';mapOpen=id==='mapPanel';if(mapOpen){clampWorldMapView();refreshWorldMapCanvas();refreshNavigation(true);updateNavigationUI()}updateHUD()}
 function closeModal(id){$(id).style.display='none';if(id==='weaponShop'||id==='retailPanel')shopOpen=false;if(id==='phonePanel')phoneOpen=false;if(id==='mapPanel')mapOpen=false;if(id==='retailPanel')currentRetailStore=null}
 $('closeShop').addEventListener('click',()=>closeModal('weaponShop'));$('closePhone').addEventListener('click',()=>closeModal('phonePanel'));$('closeRetail').addEventListener('click',()=>closeModal('retailPanel'));
 function buyWeapon(type){const w=weaponInfo[type];if(player.weapons.includes(type)){player.equipped=type;refreshGun();toast(w.name+' выбрано');syncSave();save(true);updateHUD();return}if(player.money<w.price){toast('Не хватает '+(w.price-player.money).toLocaleString('ru-RU')+' ₽');return}player.money-=w.price;player.weapons.push(type);player.equipped=type;player.ammo[type]=(player.ammo[type]||0)+w.mag*2;refreshGun();updateHUD();syncSave();save(true);toast('Куплено: '+w.name)}
@@ -2545,13 +2553,14 @@ function updateNavigationUI(){
  $('mapRouteInfo').textContent=active?'До цели примерно '+(navigation.distance>=1000?(navigation.distance/1000).toFixed(2)+' км':Math.round(navigation.distance)+' м')+'. Линия маршрута показана на мини-карте.':'Нажми на улицу на карте, чтобы поставить точку назначения. Для активного задания маршрут строится автоматически.';
 }
 function mapClickToWorld(e,canvas){
- const rect=canvas.getBoundingClientRect(),px=(e.clientX-rect.left)/rect.width*canvas.width,pz=(e.clientY-rect.top)/rect.height*canvas.height,local=canvas===mini,viewW=local?720:WORLD.w,viewH=local?720:WORLD.d,left=local?player.pos.x-viewW/2:-WORLD.w/2,top=local?player.pos.z-viewH/2:-WORLD.d/2;
+ const rect=canvas.getBoundingClientRect(),px=(e.clientX-rect.left)/rect.width*canvas.width,pz=(e.clientY-rect.top)/rect.height*canvas.height,local=canvas===mini,viewW=local?720:mapOpen?WORLD.w/worldMapView.scale:WORLD.w,viewH=local?720:mapOpen?WORLD.d/worldMapView.scale:WORLD.d,left=local?player.pos.x-viewW/2:mapOpen?worldMapView.centerX-viewW/2:-WORLD.w/2,top=local?player.pos.z-viewH/2:mapOpen?worldMapView.centerZ-viewH/2:-WORLD.d/2;
  const x=left+px/canvas.width*viewW,z=top+pz/canvas.height*viewH;
  const nearest=cityMapPlaces.map(place=>({place,d:Math.hypot(x-place.x,z-place.z)})).sort((a,b)=>a.d-b.d)[0];
  if(nearest&&nearest.d<(local?24:45)){const p=nearest.place;setNavigationDestination(p.kind==='retail'?p.store.entry.x:p.x,p.kind==='retail'?p.store.entry.z:p.z,p.name);return}
  setNavigationDestination(x,z);
 }
 const OSM_MAP_CONFIG={lat:55.775,lon:37.65417,url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png'};
+const worldMapView={scale:1,centerX:0,centerZ:0};let mapDragState=null,mapSuppressClick=false;
 const osmTileCache=new Map(),osmTileQueue=[];let osmTileInflight=0;
 function osmTilePump(){
  while(osmTileInflight<2&&osmTileQueue.length){
@@ -2565,7 +2574,7 @@ function osmTilePump(){
  }
 }
 function drawOSMRaster(ctx,width,height,left,top,viewW,viewH){
- const zoom=viewW>10000?12:16,n=2**zoom,R=6378137,lat=OSM_MAP_CONFIG.lat*Math.PI/180;
+ const zoom=viewW>=14000?12:viewW>=7000?13:viewW>=3500?14:viewW>=1800?15:16,n=2**zoom,R=6378137,lat=OSM_MAP_CONFIG.lat*Math.PI/180;
  const originX=(OSM_MAP_CONFIG.lon+180)/360*n*256;
  const originY=(1-Math.asinh(Math.tan(lat))/Math.PI)/2*n*256;
  const ppm=256*n/(2*Math.PI*R*Math.cos(lat));
@@ -2594,7 +2603,7 @@ function drawOSMRaster(ctx,width,height,left,top,viewW,viewH){
  ctx.fillStyle='#f2f1e8';ctx.textAlign='right';ctx.textBaseline='middle';ctx.fillText(label,width-9,height-10);ctx.restore();
 }
 function drawMap(ctx,width,height,local=false){
- const viewW=local?720:WORLD.w,viewH=local?720:WORLD.d,left=local?player.pos.x-viewW/2:-WORLD.w/2,top=local?player.pos.z-viewH/2:-WORLD.d/2,sx=width/viewW,sz=height/viewH,mapX=x=>(x-left)*sx,mapZ=z=>(z-top)*sz;
+ const viewW=local?720:mapOpen?WORLD.w/worldMapView.scale:WORLD.w,viewH=local?720:mapOpen?WORLD.d/worldMapView.scale:WORLD.d,left=local?player.pos.x-viewW/2:mapOpen?worldMapView.centerX-viewW/2:-WORLD.w/2,top=local?player.pos.z-viewH/2:mapOpen?worldMapView.centerZ-viewH/2:-WORLD.d/2,sx=width/viewW,sz=height/viewH,mapX=x=>(x-left)*sx,mapZ=z=>(z-top)*sz;
  ctx.fillStyle='#a7a99b';ctx.fillRect(0,0,width,height);
  // Moskva River and Yauza.
  for(const path of [MOSCOW_RIVER_PATH,MOSCOW_YAUZA_PATH]){
@@ -2662,7 +2671,64 @@ function updateMini(now=performance.now()){
  if(performance.now()>nextNavigationUIAt){updateNavigationUI();nextNavigationUIAt=performance.now()+350}
 }
 mini.addEventListener('click',e=>mapClickToWorld(e,mini));
-$('worldMap').addEventListener('click',e=>mapClickToWorld(e,$('worldMap')));
+
+// Interactive world map: zoom to cursor, drag to pan, and center on the player.
+function clampWorldMapView(){
+ const spanX=WORLD.w/worldMapView.scale,spanZ=WORLD.d/worldMapView.scale;
+ if(spanX>=WORLD.w){worldMapView.centerX=0}else worldMapView.centerX=THREE.MathUtils.clamp(worldMapView.centerX,-WORLD.w/2+spanX/2,WORLD.w/2-spanX/2);
+ if(spanZ>=WORLD.d){worldMapView.centerZ=0}else worldMapView.centerZ=THREE.MathUtils.clamp(worldMapView.centerZ,-WORLD.d/2+spanZ/2,WORLD.d/2-spanZ/2);
+}
+function refreshWorldMapCanvas(){
+ const canvas=$('worldMap');if(!canvas||!mapOpen)return;
+ const ctx=canvas.getContext('2d');drawMap(ctx,canvas.width,canvas.height);
+ const label=$('mapScaleLabel');if(label)label.textContent='×'+worldMapView.scale.toFixed(1).replace('.',',');
+}
+function zoomWorldMap(nextScale,clientX,clientY){
+ const canvas=$('worldMap');if(!canvas)return;
+ const rect=canvas.getBoundingClientRect(),px=clientX===undefined?canvas.width/2:(clientX-rect.left)/rect.width*canvas.width,py=clientY===undefined?canvas.height/2:(clientY-rect.top)/rect.height*canvas.height;
+ const oldW=WORLD.w/worldMapView.scale,oldH=WORLD.d/worldMapView.scale,left=worldMapView.centerX-oldW/2,top=worldMapView.centerZ-oldH/2;
+ const anchorX=left+(px/canvas.width)*oldW,anchorZ=top+(py/canvas.height)*oldH;
+ worldMapView.scale=THREE.MathUtils.clamp(nextScale,1,8);
+ const newW=WORLD.w/worldMapView.scale,newH=WORLD.d/worldMapView.scale;
+ worldMapView.centerX=anchorX-(px/canvas.width-.5)*newW;
+ worldMapView.centerZ=anchorZ-(py/canvas.height-.5)*newH;
+ clampWorldMapView();refreshWorldMapCanvas();
+}
+const worldMapCanvas=$('worldMap');
+worldMapCanvas.addEventListener('pointerdown',e=>{
+ if(e.button!==0)return;
+ mapDragState={pointerId:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,moved:false};
+ worldMapCanvas.setPointerCapture(e.pointerId);worldMapCanvas.style.cursor='grabbing';
+});
+worldMapCanvas.addEventListener('pointermove',e=>{
+ if(!mapDragState||e.pointerId!==mapDragState.pointerId)return;
+ const rect=worldMapCanvas.getBoundingClientRect(),dx=e.clientX-mapDragState.lastX,dy=e.clientY-mapDragState.lastY;
+ mapDragState.lastX=e.clientX;mapDragState.lastY=e.clientY;
+ if(Math.hypot(e.clientX-mapDragState.x,e.clientY-mapDragState.y)>4){mapDragState.moved=true;mapSuppressClick=true}
+ if(!mapDragState.moved)return;
+ worldMapView.centerX-=dx/rect.width*(WORLD.w/worldMapView.scale);
+ worldMapView.centerZ-=dy/rect.height*(WORLD.d/worldMapView.scale);
+ clampWorldMapView();refreshWorldMapCanvas();
+});
+function endWorldMapDrag(e){
+ if(!mapDragState||e.pointerId!==mapDragState.pointerId)return;
+ if(mapDragState.moved)mapSuppressClick=true;
+ mapDragState=null;worldMapCanvas.style.cursor='grab';
+}
+worldMapCanvas.addEventListener('pointerup',endWorldMapDrag);
+worldMapCanvas.addEventListener('pointercancel',endWorldMapDrag);
+worldMapCanvas.addEventListener('wheel',e=>{
+ e.preventDefault();zoomWorldMap(worldMapView.scale*(e.deltaY<0?1.28:1/1.28),e.clientX,e.clientY);
+},{passive:false});
+$('mapZoomIn').addEventListener('click',()=>zoomWorldMap(worldMapView.scale*1.35));
+$('mapZoomOut').addEventListener('click',()=>zoomWorldMap(worldMapView.scale/1.35));
+$('mapCenterPlayer').addEventListener('click',()=>{
+ worldMapView.scale=Math.max(worldMapView.scale,2.4);worldMapView.centerX=player.pos.x;worldMapView.centerZ=player.pos.z;clampWorldMapView();refreshWorldMapCanvas();
+});
+$('mapResetView').addEventListener('click',()=>{
+ worldMapView.scale=1;worldMapView.centerX=0;worldMapView.centerZ=0;clampWorldMapView();refreshWorldMapCanvas();
+});
+$('worldMap').addEventListener('click',e=>{if(mapSuppressClick){mapSuppressClick=false;return}mapClickToWorld(e,$('worldMap'))});
 $('mapButton').addEventListener('click',()=>openModal('mapPanel'));
 $('mapClose').addEventListener('click',()=>closeModal('mapPanel'));
 $('mapClearRoute').addEventListener('click',clearNavigationDestination);
