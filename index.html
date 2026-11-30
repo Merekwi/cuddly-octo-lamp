@@ -271,10 +271,10 @@ const weaponInfo={
  smg:{name:'Пистолет-пулемёт',price:4200,damage:18,rate:.095,mag:30,range:48}
 };
 const START_POS={x:-91,z:-62,yaw:-Math.PI/2};
-const baseState={x:START_POS.x,z:START_POS.z,yaw:START_POS.yaw,money:2500,done:0,mission:null,stage:0,stageTime:0,health:100,fuel:100,carHealth:100,wanted:0,wantedIntel:null,ownedCar:false,weapons:['unarmed'],equipped:'unarmed',ammo:{pistol:36,shotgun:12,smg:90},lastShot:0,lastDamage:0,mapVersion:2,prologueSeen:false,orientationVersion:1,time:8.5};
+const baseState={x:START_POS.x,z:START_POS.z,yaw:START_POS.yaw,money:2500,done:0,mission:null,stage:0,stageTime:0,health:100,fuel:100,carHealth:100,wanted:0,wantedIntel:null,ownedCar:false,weapons:['unarmed'],equipped:'unarmed',ammo:{pistol:36,shotgun:12,smg:90},lastShot:0,lastDamage:0,mapVersion:3,prologueSeen:false,orientationVersion:1,time:8.5};
 let saved={...baseState,ammo:{...baseState.ammo}};
 let hasExistingSave=false;
-function loadSave(){try{const raw=localStorage.getItem(saveKey),s=JSON.parse(raw||'null');if(s&&typeof s==='object'){hasExistingSave=true;saved={...baseState,...s,ammo:{...baseState.ammo,...(s.ammo||{})},weapons:Array.isArray(s.weapons)?s.weapons:['unarmed']};saved.prologueSeen=s.prologueSeen===true||s.prologueSeen===undefined;if((s.orientationVersion||0)<1){saved.yaw=-saved.yaw;saved.orientationVersion=1;}if(!s.mapVersion||s.mapVersion<2||!Number.isFinite(saved.x)||!Number.isFinite(saved.z)){saved.x=START_POS.x;saved.z=START_POS.z;saved.yaw=START_POS.yaw;saved.mapVersion=2;}}}catch(e){saved={...baseState,ammo:{...baseState.ammo}}}}
+function loadSave(){try{const raw=localStorage.getItem(saveKey),s=JSON.parse(raw||'null');if(s&&typeof s==='object'){hasExistingSave=true;saved={...baseState,...s,ammo:{...baseState.ammo,...(s.ammo||{})},weapons:Array.isArray(s.weapons)?s.weapons:['unarmed']};saved.prologueSeen=s.prologueSeen===true||s.prologueSeen===undefined;if((s.orientationVersion||0)<1){saved.yaw=-saved.yaw;saved.orientationVersion=1;}if(!s.mapVersion||s.mapVersion<3||!Number.isFinite(saved.x)||!Number.isFinite(saved.z)){saved.x=START_POS.x;saved.z=START_POS.z;saved.yaw=START_POS.yaw;saved.mapVersion=3;}}}catch(e){saved={...baseState,ammo:{...baseState.ammo}}}}
 function save(silent){try{localStorage.setItem(saveKey,JSON.stringify(saved));if(!silent)toast('Игра сохранена')}catch(e){if(!silent)toast('Не удалось сохранить игру')}}
 loadSave();
 gameTime=Number.isFinite(saved.time)?THREE.MathUtils.clamp(saved.time,0,23.999):8.5;
@@ -367,62 +367,62 @@ const MOSCOW_BRIDGE_XS=WORLD.gridX.filter(x=>x>=-25200&&x<=25200&&(Math.abs(x)<=
 const MOSCOW_YAUZA_BRIDGES=[{x:9200,z:-15000},{x:5200,z:-7200},{x:2500,z:-3400},{x:1500,z:-1680},{x:1000,z:-580},{x:800,z:-360}];
 const MOSCOW_LANDMARK_CELLS={};
 const MOSCOW_CELL_FEATURES=[
- {kind:'moscowCity',x:-1250,z:-300,name:'МОСКВА-СИТИ'},
- {kind:'arbat',x:-300,z:-300,name:'АРБАТ'},
- {kind:'patriarchs',x:-500,z:-500,name:'ПАТРИАРШИЕ ПРУДЫ'},
- {kind:'kremlin',x:30,z:30,name:'КРЕМЛЬ'},
- {kind:'zaryadye',x:300,z:30,name:'ЗАРЯДЬЕ'},
- {kind:'vdnh',x:1250,z:-1250,name:'ВДНХ'},
- {kind:'gorky',x:150,z:700,name:'ПАРК ГОРЬКОГО'},
- {kind:'luzhniki',x:-500,z:900,name:'ЛУЖНИКИ'},
- {kind:'msu',x:-1250,z:1250,name:'МГУ · ВОРОБЬЁВЫ ГОРЫ'},
- {kind:'ostankino',x:1750,z:-2250,name:'ОСТАНКИНСКАЯ БАШНЯ'},
- {kind:'sokolniki',x:2250,z:-1750,name:'СОКОЛЬНИКИ'},
- {kind:'izmailovo',x:2750,z:-1250,name:'ИЗМАЙЛОВСКИЙ ПАРК'},
- {kind:'kolomenskoye',x:1750,z:2250,name:'КОЛОМЕНСКОЕ'},
- {kind:'tsaritsyno',x:2750,z:3250,name:'ЦАРИЦЫНО'},
- {kind:'strogino',x:-3250,z:-1250,name:'СТРОГИНО'},
- {kind:'krylatskoye',x:-2750,z:1250,name:'КРЫЛАТСКОЕ'}
+ {kind:'moscowCity',x:-7250,z:2750,name:'МОСКВА-СИТИ'},
+ {kind:'arbat',x:-3250,z:2750,name:'АРБАТ'},
+ {kind:'patriarchs',x:-3750,z:1250,name:'ПАТРИАРШИЕ ПРУДЫ'},
+ {kind:'kremlin',x:-2250,z:2750,name:'КРЕМЛЬ'},
+ {kind:'zaryadye',x:-1750,z:3250,name:'ЗАРЯДЬЕ'},
+ {kind:'vdnh',x:-1250,z:-5750,name:'ВДНХ'},
+ {kind:'gorky',x:-3250,z:5250,name:'ПАРК ГОРЬКОГО'},
+ {kind:'luzhniki',x:-6250,z:6750,name:'ЛУЖНИКИ'},
+ {kind:'msu',x:-7750,z:8250,name:'МГУ · ВОРОБЬЁВЫ ГОРЫ'},
+ {kind:'ostankino',x:-2250,z:-4750,name:'ОСТАНКИНСКАЯ БАШНЯ'},
+ {kind:'sokolniki',x:1750,z:-1750,name:'СОКОЛЬНИКИ'},
+ {kind:'izmailovo',x:9250,z:-2250,name:'ИЗМАЙЛОВСКИЙ ПАРК'},
+ {kind:'kolomenskoye',x:750,z:12000,name:'КОЛОМЕНСКОЕ'},
+ {kind:'tsaritsyno',x:1750,z:17750,name:'ЦАРИЦЫНО'},
+ {kind:'strogino',x:-15750,z:-2750,name:'СТРОГИНО'},
+ {kind:'krylatskoye',x:-15250,z:1250,name:'КРЫЛАТСКОЕ'}
 ];
 const MOSCOW_AREAS=[
- {name:'СТРОГИНО',x:-3250,z:-1250},{name:'ТУШИНО',x:-2750,z:-2750},
- {name:'КРЫЛАТСКОЕ',x:-2750,z:1250},{name:'ФИЛИ',x:-1750,z:250},
- {name:'ХОРОШЁВО-МНЁВНИКИ',x:-1750,z:-750},{name:'СОКОЛ',x:-750,z:-2250},
- {name:'САВЁЛОВСКИЙ',x:-250,z:-1750},{name:'СОКОЛЬНИКИ',x:2250,z:-1750},
- {name:'ИЗМАЙЛОВО',x:2750,z:-1250},{name:'ЛЕФОРТОВО',x:1250,z:-250},
- {name:'ЗАМОСКВОРЕЧЬЕ',x:750,z:750},{name:'ХАМОВНИКИ',x:-250,z:1250},
- {name:'ДАНИЛОВСКИЙ',x:1250,z:1750},{name:'КОЛОМЕНСКОЕ',x:1750,z:2250},
- {name:'ЧЕРТАНОВО',x:2750,z:3250},{name:'ЯСЕНЕВО',x:-750,z:3750},
- {name:'МАРЬИНО',x:3750,z:2750},{name:'ЛЮБЛИНО',x:3250,z:1750},
- {name:'ПЕРОВО',x:2750,z:250},{name:'МЕДВЕДКОВО',x:1750,z:-3750},
- {name:'СОЛНЦЕВО',x:-4750,z:-750},{name:'МИТИНО',x:-4250,z:-3250},
- {name:'РУБЛЁВО',x:-4750,z:1250},{name:'НЕКРАСОВКА',x:4750,z:2750},
- {name:'ЮЖНОЕ БУТОВО',x:-1250,z:4750},{name:'КУЗЬМИНКИ',x:4250,z:1250},
- {name:'ВЫХИНО',x:4250,z:750},{name:'СЕВЕРНОЕ МЕДВЕДКОВО',x:2750,z:-4250},
- {name:'ЗЕЛЕНОГРАД',x:-8500,z:-7500},{name:'КУРКИНО',x:-6500,z:-4500},
- {name:'МОСКОВСКИЙ',x:-7500,z:3500},{name:'ЩЕРБИНКА',x:-2500,z:7500},
- {name:'КОСИНО-УХТОМСКИЙ',x:7500,z:2500},{name:'НОВОКОСИНО',x:7500,z:500},
- {name:'КРАСНАЯ ПАХРА',x:6500,z:8500},{name:'ТРОИЦК',x:-7500,z:8500},
- {name:'ЗЕЛЕНОГРАД · КРЮКОВО',x:-21500,z:-16500},{name:'ХИМКИ',x:-6000,z:-18500},
- {name:'МЫТИЩИ',x:6500,z:-18500},{name:'БАЛАШИХА',x:14500,z:-4500},
- {name:'РЕУТОВ',x:7500,z:-1500},{name:'ЛЮБЕРЦЫ',x:11500,z:3000},
- {name:'ВИДНОЕ',x:6500,z:11000},{name:'ПОДОЛЬСК',x:5000,z:18000},
- {name:'КОММУНАРКА',x:-5500,z:10500},{name:'НОВАЯ МОСКВА',x:-9000,z:14000},
- {name:'СЕВЕРНЫЙ',x:2500,z:-20500},{name:'НЕКРАСОВКА',x:16000,z:6000},
- {name:'ВНУКОВО',x:-14000,z:6000},{name:'КРАСНОГОРСК',x:-15000,z:-7500}
+ {name:'СТРОГИНО',x:-15750,z:-2750},{name:'ТУШИНО',x:-11250,z:-7750},
+ {name:'КРЫЛАТСКОЕ',x:-15250,z:1250},{name:'ФИЛИ',x:-7750,z:2750},
+ {name:'ХОРОШЁВО-МНЁВНИКИ',x:-9750,z:-2250},{name:'СОКОЛ',x:-3750,z:-7250},
+ {name:'САВЁЛОВСКИЙ',x:-1750,z:-5750},{name:'СОКОЛЬНИКИ',x:1750,z:-1750},
+ {name:'ИЗМАЙЛОВО',x:9250,z:-2250},{name:'ЛЕФОРТОВО',x:3250,z:1750},
+ {name:'ЗАМОСКВОРЕЧЬЕ',x:-1250,z:3750},{name:'ХАМОВНИКИ',x:-3750,z:4750},
+ {name:'ДАНИЛОВСКИЙ',x:750,z:6750},{name:'КОЛОМЕНСКОЕ',x:750,z:12000},
+ {name:'ЧЕРТАНОВО',x:2250,z:14500},{name:'ЯСЕНЕВО',x:-3000,z:15000},
+ {name:'МАРЬИНО',x:7500,z:11000},{name:'ЛЮБЛИНО',x:4500,z:9000},
+ {name:'ПЕРОВО',x:6000,z:1000},{name:'МЕДВЕДКОВО',x:7500,z:-9000},
+ {name:'СОЛНЦЕВО',x:-14000,z:8000},{name:'МИТИНО',x:-15500,z:-10500},
+ {name:'РУБЛЁВО',x:-17500,z:-5000},{name:'НЕКРАСОВКА',x:14500,z:9000},
+ {name:'ЮЖНОЕ БУТОВО',x:-3500,z:18500},{name:'КУЗЬМИНКИ',x:6500,z:7000},
+ {name:'ВЫХИНО',x:9500,z:5000},{name:'СЕВЕРНОЕ МЕДВЕДКОВО',x:6500,z:-10000},
+ {name:'ЗЕЛЕНОГРАД',x:-24000,z:-18000},{name:'КУРКИНО',x:-17500,z:-14500},
+ {name:'МОСКОВСКИЙ',x:-8500,z:16000},{name:'ЩЕРБИНКА',x:-1000,z:21000},
+ {name:'КОСИНО-УХТОМСКИЙ',x:14500,z:4000},{name:'НОВОКОСИНО',x:12500,z:1500},
+ {name:'КРАСНАЯ ПАХРА',x:7500,z:20500},{name:'ТРОИЦК',x:-7500,z:22500},
+ {name:'ЗЕЛЕНОГРАД · КРЮКОВО',x:-24000,z:-18000},{name:'ХИМКИ',x:-5000,z:-13000},
+ {name:'МЫТИЩИ',x:5000,z:-10500},{name:'БАЛАШИХА',x:14000,z:-5000},
+ {name:'РЕУТОВ',x:9000,z:-500},{name:'ЛЮБЕРЦЫ',x:9000,z:3500},
+ {name:'ВИДНОЕ',x:3000,z:15000},{name:'ПОДОЛЬСК',x:3000,z:20500},
+ {name:'КОММУНАРКА',x:-4500,z:13000},{name:'НОВАЯ МОСКВА',x:-10000,z:17000},
+ {name:'СЕВЕРНЫЙ',x:5000,z:-17000},{name:'НЕКРАСОВКА',x:16000,z:5000},
+ {name:'ВНУКОВО',x:-15000,z:9500},{name:'КРАСНОГОРСК',x:-13000,z:-8000}
 ];
 const POLICE_DISTRICTS=[
- {id:'Пресненский',label:'ПРЕСНЕНСКИЙ ОВД',x:-900,z:-300},
- {id:'Тверской',label:'ТВЕРСКОЙ ОВД',x:-150,z:-500},
- {id:'Красносельский',label:'КРАСНОСЕЛЬСКИЙ ОВД',x:500,z:-900},
- {id:'Басманный',label:'БАСМАННЫЙ ОВД',x:700,z:-300},
- {id:'Дорогомилово',label:'ДОРОГОМИЛОВО ОВД',x:-900,z:300},
- {id:'Хамовники',label:'ХАМОВНИКИ ОВД',x:-150,z:900},
- {id:'Таганский',label:'ТАГАНСКИЙ ОВД',x:700,z:300},
- {id:'Останкинский',label:'ОСТАНКИНСКИЙ ОВД',x:1250,z:-1750},
- {id:'Измайловский',label:'ИЗМАЙЛОВСКИЙ ОВД',x:2250,z:-1250},
- {id:'Чертановский',label:'ЧЕРТАНОВСКИЙ ОВД',x:1250,z:2750},
- {id:'Строгинский',label:'СТРОГИНСКИЙ ОВД',x:-3250,z:-1250},
+ {id:'Пресненский',label:'ПРЕСНЕНСКИЙ ОВД',x:-8250,z:2750},
+ {id:'Тверской',label:'ТВЕРСКОЙ ОВД',x:-3250,z:-1250},
+ {id:'Красносельский',label:'КРАСНОСЕЛЬСКИЙ ОВД',x:-250,z:-1750},
+ {id:'Басманный',label:'БАСМАННЫЙ ОВД',x:2750,z:1750},
+ {id:'Дорогомилово',label:'ДОРОГОМИЛОВО ОВД',x:-8750,z:4750},
+ {id:'Хамовники',label:'ХАМОВНИКИ ОВД',x:-3750,z:4750},
+ {id:'Таганский',label:'ТАГАНСКИЙ ОВД',x:1250,z:3750},
+ {id:'Останкинский',label:'ОСТАНКИНСКИЙ ОВД',x:-2250,z:-4750},
+ {id:'Измайловский',label:'ИЗМАЙЛОВСКИЙ ОВД',x:9250,z:-2250},
+ {id:'Чертановский',label:'ЧЕРТАНОВСКИЙ ОВД',x:2250,z:14500},
+ {id:'Строгинский',label:'СТРОГИНСКИЙ ОВД',x:-15750,z:-2750},
  {id:'Зеленоградский',label:'ЗЕЛЕНОГРАДСКИЙ ОВД',x:-21250,z:-16250},
  {id:'Химкинский',label:'ХИМКИНСКИЙ ОВД',x:-6250,z:-18250},
  {id:'Мытищинский',label:'МЫТИЩИНСКИЙ ОВД',x:6250,z:-18250},
@@ -658,17 +658,17 @@ function riverBlocks(x,z){
 }
 const storeDoorAnimations=[];
 const brandedStores=[
- {id:'pyaterochka',brand:'ПЯТЁРОЧКА',x:-100,z:18,kind:'grocery',bg:'#e52b35',accent:'#27a35a',offers:[{name:'Вода 0,5 л',description:'Холодная вода из холодильника',price:35,health:5},{name:'Перекус',description:'Сэндвич и небольшой напиток',price:115,health:18},{name:'Аптечка',description:'Базовый набор первой помощи',price:280,health:38}]},
- {id:'magnit',brand:'МАГНИТ',x:-20,z:-68,kind:'grocery',bg:'#cf2632',accent:'#f3d35b',offers:[{name:'Минеральная вода',description:'Бутылка воды',price:40,health:6},{name:'Готовый обед',description:'Еда с собой',price:145,health:22},{name:'Аптечка',description:'Базовый набор первой помощи',price:290,health:38}]},
- {id:'vkusno',brand:'ВКУСНО — И ТОЧКА',x:20,z:-32,kind:'restaurant',bg:'#da1d36',accent:'#f4bf50',offers:[{name:'Бургер',description:'Горячий бургер',price:185,health:22},{name:'Комбо',description:'Бургер, картофель и напиток',price:295,health:36}]},
- {id:'ozon',brand:'OZON',x:40,z:82,kind:'parcel',bg:'#0757df',accent:'#83b4ff',offers:[{name:'Аптечка из заказа',description:'Компактный медицинский набор',price:330,health:42},{name:'Патроны ПМ',description:'24 патрона для пистолета',price:210,ammo:'pistol',amount:24}]},
- {id:'rigla',brand:'РИГЛА',x:80,z:68,kind:'pharmacy',bg:'#087e76',accent:'#b5e0c6',offers:[{name:'Бинты и антисептик',description:'Небольшая помощь при ранениях',price:170,health:20},{name:'Полная аптечка',description:'Расширенный набор первой помощи',price:420,health:55}]},
- {id:'mvideo',brand:'М.ВИДЕО',x:-40,z:68,kind:'electronics',bg:'#e53232',accent:'#f1bd56',offers:[{name:'Автомобильный набор',description:'Канистра и расходники для поездки',price:260,fuel:22},{name:'Пауэрбанк',description:'Компактный источник питания',price:160,health:8}]},
- {id:'sber',brand:'СБЕР',x:80,z:-82,kind:'bank',bg:'#159447',accent:'#d2f0d9',offers:[]},
- {id:'arms',brand:'ОРУЖЕЙНЫЙ',x:140,z:118,kind:'arms',bg:'#2c3437',accent:'#d7b66e',offers:[]},
- {id:'lukoil',brand:'ЛУКОЙЛ',x:160,z:132,kind:'gas',bg:'#d92f37',accent:'#f4f1eb',offers:[{name:'Канистра бензина',description:'Дополнительный запас топлива',price:220,fuel:20}]},
- {id:'fitservice',brand:'FIT SERVICE',x:-80,z:32,kind:'garage',bg:'#24292c',accent:'#f28a34',offers:[]},
- {id:'medsi',brand:'МЕДСИ',x:-80,z:-18,kind:'clinic',bg:'#147b79',accent:'#c5eee5',offers:[]}
+ {id:'pyaterochka',brand:'ПЯТЁРОЧКА',x:-110,z:326,kind:'grocery',bg:'#e52b35',accent:'#27a35a',offers:[{name:'Вода 0,5 л',description:'Холодная вода из холодильника',price:35,health:5},{name:'Перекус',description:'Сэндвич и небольшой напиток',price:115,health:18},{name:'Аптечка',description:'Базовый набор первой помощи',price:280,health:38}]},
+ {id:'magnit',brand:'МАГНИТ',x:-88,z:326,kind:'grocery',bg:'#cf2632',accent:'#f3d35b',offers:[{name:'Минеральная вода',description:'Бутылка воды',price:40,health:6},{name:'Готовый обед',description:'Еда с собой',price:145,health:22},{name:'Аптечка',description:'Базовый набор первой помощи',price:290,health:38}]},
+ {id:'vkusno',brand:'ВКУСНО — И ТОЧКА',x:-66,z:326,kind:'restaurant',bg:'#da1d36',accent:'#f4bf50',offers:[{name:'Бургер',description:'Горячий бургер',price:185,health:22},{name:'Комбо',description:'Бургер, картофель и напиток',price:295,health:36}]},
+ {id:'ozon',brand:'OZON',x:-44,z:326,kind:'parcel',bg:'#0757df',accent:'#83b4ff',offers:[{name:'Аптечка из заказа',description:'Компактный медицинский набор',price:330,health:42},{name:'Патроны ПМ',description:'24 патрона для пистолета',price:210,ammo:'pistol',amount:24}]},
+ {id:'rigla',brand:'РИГЛА',x:-22,z:326,kind:'pharmacy',bg:'#087e76',accent:'#b5e0c6',offers:[{name:'Бинты и антисептик',description:'Небольшая помощь при ранениях',price:170,health:20},{name:'Полная аптечка',description:'Расширенный набор первой помощи',price:420,health:55}]},
+ {id:'mvideo',brand:'М.ВИДЕО',x:0,z:326,kind:'electronics',bg:'#e53232',accent:'#f1bd56',offers:[{name:'Автомобильный набор',description:'Канистра и расходники для поездки',price:260,fuel:22},{name:'Пауэрбанк',description:'Компактный источник питания',price:160,health:8}]},
+ {id:'sber',brand:'СБЕР',x:22,z:326,kind:'bank',bg:'#159447',accent:'#d2f0d9',offers:[]},
+ {id:'arms',brand:'ОРУЖЕЙНЫЙ',x:44,z:326,kind:'arms',bg:'#2c3437',accent:'#d7b66e',offers:[]},
+ {id:'lukoil',brand:'ЛУКОЙЛ',x:66,z:326,kind:'gas',bg:'#d92f37',accent:'#f4f1eb',offers:[{name:'Канистра бензина',description:'Дополнительный запас топлива',price:220,fuel:20}]},
+ {id:'fitservice',brand:'FIT SERVICE',x:88,z:326,kind:'garage',bg:'#24292c',accent:'#f28a34',offers:[]},
+ {id:'medsi',brand:'МЕДСИ',x:110,z:326,kind:'clinic',bg:'#147b79',accent:'#c5eee5',offers:[]}
 ];
 // Store service coordinates exist before their visual sectors are streamed in.
 for(const store of brandedStores){
@@ -680,38 +680,170 @@ const citySectorCache=new Map(),citySectorQueue=[];
 let cityBuildGroup=null,lastCityStreamAt=0,cityBuildSerial=0;
 const rawSceneAdd=scene.add.bind(scene);
 scene.add=function(...objects){if(cityBuildGroup){cityBuildGroup.add(...objects);return this}rawSceneAdd(...objects);return this};
+
+const THREE_STATIONS_ZONE=Object.freeze({minX:-400,maxX:600,minZ:-1000,maxZ:400});
+function isThreeStationsCell(ix,iz){
+ return WORLD.gridX[ix]<THREE_STATIONS_ZONE.maxX&&WORLD.gridX[ix+1]>THREE_STATIONS_ZONE.minX&&WORLD.gridZ[iz]<THREE_STATIONS_ZONE.maxZ&&WORLD.gridZ[iz+1]>THREE_STATIONS_ZONE.minZ;
+}
+function addStationSign(parent,title,width,color,y,z){
+ const cv=document.createElement('canvas');cv.width=1200;cv.height=220;const c=cv.getContext('2d');
+ c.fillStyle='#182321';c.fillRect(0,0,1200,220);c.fillStyle=color;c.fillRect(0,0,18,220);c.fillStyle='#f4f0e4';c.textAlign='center';c.textBaseline='middle';c.font='900 76px Arial';c.fillText(title,610,112,1120);
+ const tex=new THREE.CanvasTexture(cv),mesh=new THREE.Mesh(new THREE.PlaneGeometry(width,Math.max(2.4,width*.18)),new THREE.MeshBasicMaterial({map:tex,toneMapped:false}));
+ mesh.position.set(0,y,z);parent.add(mesh);return mesh;
+}
+function addStationClock(parent,x,y,z,radius,faceColor,trimColor){
+ const rim=cylinder(radius,radius,.3,trimColor,x,y,z,parent,32);rim.rotation.x=Math.PI/2;
+ const face=cylinder(radius*.84,radius*.84,.34,faceColor,x,y,z+.08,parent,32);face.rotation.x=Math.PI/2;
+ box(.15,radius*1.05,.09,material(0x273331),x,y+radius*.1,z+.27,parent);
+ box(radius*.55,.12,.09,material(0x273331),x+radius*.19,y,z+.28,parent);
+ for(let i=0;i<12;i++){const a=i*Math.PI/6;box(.11,.38,.08,trimColor,x+Math.sin(a)*radius*.68,y+Math.cos(a)*radius*.68,z+.31,parent)}
+}
+function createRailTerminal(kind,cx,cz,w,d,facing){
+ const g=new THREE.Group();g.position.set(cx,0,cz);g.rotation.y=facing||0;scene.add(g);
+ const palette={
+  leningradsky:{wall:0xe7dfca,trim:0xb5a98e,lower:0xd2c6ad,roof:0x3b4744,glass:0x263d43,accent:0x31564e,gold:0xc6a86a},
+  yaroslavsky:{wall:0xe8dfc8,trim:0xf1e8d6,lower:0x9c4b3d,roof:0x283734,glass:0x243b42,accent:0x23604e,gold:0xc9a76b},
+  kazansky:{wall:0xd7bba1,trim:0xead9bd,lower:0x974a3d,roof:0x3b4944,glass:0x263d42,accent:0x496a60,gold:0xc39b59}
+ }[kind];
+ const wall=material(palette.wall),trim=material(palette.trim),lower=material(palette.lower),roof=material(palette.roof),glass=material(palette.glass),accent=material(palette.accent),gold=material(palette.gold),front=d/2;
+ box(w+4,.8,d+4,material(0x777b73),0,.4,0,g);box(w,12.8,d,wall,0,7.1,0,g);box(w+1.2,2.1,d+.8,lower,0,2.2,0,g);box(w+2,.7,d+2,trim,0,13.45,0,g);box(w+3,.42,d+3,roof,0,14.02,0,g);
+ const half=d*.48,rise=7.1,slope=Math.hypot(half,rise),angle=Math.atan2(rise,half);
+ const roofFront=box(w+5,.95,slope,roof,0,17.3,d*.24,g);roofFront.rotation.x=angle;
+ const roofRear=box(w+5,.95,slope,roof,0,17.3,-d*.24,g);roofRear.rotation.x=-angle;
+ box(w+5,.55,.7,trim,0,21,0,g);
+ for(const y of [4.05,10.6]){
+  box(w+.5,.42,.42,trim,0,y,front+.14,g);
+  for(let x=-w/2+8;x<w/2-5;x+=12)box(.42,2.8,.5,trim,x,y+1.45,front+.22,g);
+ }
+ for(let x=-w/2+11;x<=w/2-10;x+=12){
+  if(Math.abs(x)<9)continue;
+  box(2.8,4.1,.2,glass,x,6.6,front+.19,g);box(3.12,.22,.34,trim,x,8.75,front+.2,g);
+  box(.18,4.35,.3,trim,x-1.55,6.55,front+.22,g);box(.18,4.35,.3,trim,x+1.55,6.55,front+.22,g);box(2.9,.18,.3,trim,x,4.45,front+.22,g);
+ }
+ box(9.2,8.5,.3,glass,0,4.65,front+.28,g);box(10.1,.55,.55,trim,0,9,front+.24,g);
+ for(const x of [-5.2,5.2])cylinder(.42,.5,8.2,trim,x,4.65,front+.6,g,12);
+ box(14,.42,.7,trim,0,.75,front+.34,g);
+ const crest=new THREE.Mesh(new THREE.ConeGeometry(10,7.5,4),kind==='yaroslavsky'?lower:trim);crest.position.set(0,22,front*.45);crest.rotation.y=Math.PI/4;g.add(crest);
+ if(kind==='leningradsky'){
+  const tx=-w*.27;box(27,26,27,wall,tx,26,-3,g);box(31,1.1,31,trim,tx,39.1,-3,g);box(20,8,22,wall,tx,43.5,-3,g);
+  addStationClock(g,tx,43.3,9.05,2.5,material(0xf1e9d4),gold);
+  const spire=new THREE.Mesh(new THREE.ConeGeometry(8.8,18,8),roof);spire.position.set(tx,57,-3);g.add(spire);cylinder(.2,.2,2,gold,tx,66,-3,g,8);box(8,2.5,.4,accent,tx,31,11,g);
+ }else if(kind==='yaroslavsky'){
+  for(const tx of [-w*.32,0,w*.32]){
+   const roofTower=new THREE.Mesh(new THREE.ConeGeometry(10,18,4),roof);roofTower.position.set(tx,27,-2);roofTower.rotation.y=Math.PI/4;g.add(roofTower);
+   box(15,10,16,wall,tx,18,-2,g);box(17,.8,18,trim,tx,23,-2,g);
+  }
+  const tx=w*.34;box(22,28,23,lower,tx,27,-1,g);box(25,1.2,26,trim,tx,41,-1,g);box(17,8,19,wall,tx,45,-1,g);
+  addStationClock(g,tx,43,11.3,2.1,material(0xf2e8d5),gold);
+  const spire=new THREE.Mesh(new THREE.ConeGeometry(11,24,8),roof);spire.position.set(tx,61,-1);g.add(spire);
+  for(const x of [-w*.43,-w*.18,w*.1]){const gable=new THREE.Mesh(new THREE.ConeGeometry(13,13,4),roof);gable.position.set(x,18,front*.18);gable.rotation.y=Math.PI/4;gable.scale.set(1,1,.58);g.add(gable)}
+ }else{
+  const tx=w*.34;box(31,31,31,lower,tx,28,-2,g);box(36,1.4,36,trim,tx,44,-2,g);box(24,12,26,wall,tx,50,-2,g);
+  addStationClock(g,tx,50,14,3.1,material(0xf3e8d3),gold);
+  box(17,10,19,lower,tx,61,-2,g);const spire=new THREE.Mesh(new THREE.ConeGeometry(10,28,8),material(0x536d5c));spire.position.set(tx,80,-2);g.add(spire);
+  cylinder(.22,.22,2.8,gold,tx,95,-2,g,8);
+  for(const x of [-w*.34,-w*.12,w*.1]){const dome=new THREE.Mesh(new THREE.SphereGeometry(5,16,10,0,Math.PI*2,0,Math.PI/2),material(0x526c5a));dome.position.set(x,16,-4);dome.scale.y=1.45;g.add(dome);cylinder(.12,.12,2.2,gold,x,23,-4,g,8)}
+ }
+ const title=kind==='leningradsky'?'ЛЕНИНГРАДСКИЙ ВОКЗАЛ':kind==='yaroslavsky'?'ЯРОСЛАВСКИЙ ВОКЗАЛ':'КАЗАНСКИЙ ВОКЗАЛ';
+ addStationSign(g,title,Math.min(w*.58,82),palette.accent,12.2,front+.48);
+ for(let i=0;i<4;i++)box(w*.44+i*3,.26,2.8,trim,0,.18+i*.22,front+3.8+i*2.7,g);
+ addSolid(cx,cz,w+7,d+8,105);return g;
+}
+function createRailYard(){
+ const ballast=material(0x696d68),steel=material(0x424d4d,.48),sleeper=material(0x4b4035);
+ box(760,.16,700,ballast,180,.1,-650);
+ const trackXs=[-35,45,125,205,285,365,445],ties=[],dummy=new THREE.Object3D();
+ for(const x of trackXs){for(let z=-315;z>=-970;z-=7)ties.push({x,z});for(const dx of [-1.15,1.15])box(.28,.24,670,steel,x+dx,.25,-642.5)}
+ const tieMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(7,.17,.85),sleeper,ties.length);
+ ties.forEach((v,i)=>{dummy.position.set(v.x,.18,v.z);dummy.updateMatrix();tieMesh.setMatrixAt(i,dummy.matrix)});
+ tieMesh.instanceMatrix.needsUpdate=true;tieMesh.castShadow=false;tieMesh.receiveShadow=false;scene.add(tieMesh);
+ for(const x of [85,245,405]){
+  box(10,.55,630,material(0xb8b4a6),x,.36,-640);box(11,.16,630,material(0xddd7c7),x,.72,-640);
+  for(let z=-390;z>-940;z-=48){cylinder(.09,.12,8,material(0x4a5452),x-5.3,4.2,z,null,8);box(10.5,.16,.16,material(0x444c49),x,.24,z,null)}
+ }
+ box(500,.7,8,material(0x777d79),190,11.2,-455);box(500,7.5,.55,material(0x53615e),190,7.2,-459);
+ for(const x of [-55,435]){box(4,12,4,material(0x8c938a),x,6,-455);box(5,.7,5,material(0x384744),x,12.1,-455)}
+}
+function createLeningradskayaHotel(){
+ const g=new THREE.Group();g.position.set(-285,0,-675);scene.add(g);
+ const stone=material(0xd8cfb9),trim=material(0xa99a7c),roof=material(0x414947);
+ box(54,.8,45,material(0x777b73),0,.4,0,g);box(48,22,40,stone,0,11.6,0,g);box(36,23,31,stone,0,34.1,0,g);box(25,24,24,stone,0,57.4,0,g);
+ box(56,1.3,47,trim,0,23.1,0,g);box(43,1.2,36,trim,0,46.2,0,g);box(30,1.2,28,trim,0,69,0,g);box(13,16,13,stone,0,77,-1,g);
+ const spire=new THREE.Mesh(new THREE.ConeGeometry(7,21,8),roof);spire.position.set(0,95,-1);g.add(spire);cylinder(.2,.2,2.5,material(0xc9ab65),0,106,-1,g,8);
+ for(const y of [7,14,30,38,53,61,76])for(let x=-18;x<=18;x+=9){box(3.3,4,.2,material(0x52605d),x,y,20.18,g);box(3.7,.18,.35,trim,x,y+2.1,20.2,g)}
+ addSolid(-285,-675,58,50,112);
+}
+function createMetroEntrance(){
+ const g=new THREE.Group();g.position.set(-255,0,82);scene.add(g);
+ box(29,.8,18,material(0x777d76),0,.4,0,g);box(23,4.4,13,material(0xc6bca7),0,2.8,0,g);box(25,.7,15,material(0x4a5552),0,5.35,0,g);
+ for(const x of [-8.5,-4.2,4.2,8.5]){box(2.2,2.6,.28,material(0x263c40),x,2.55,6.7,g);box(2.5,.2,.45,material(0xe5ddc7),x,4,6.9,g)}
+ const cv=document.createElement('canvas');cv.width=800;cv.height=180;const c=cv.getContext('2d');c.fillStyle='#173e35';c.fillRect(0,0,800,180);c.fillStyle='#f5f0df';c.font='900 76px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText('МЕТРО · КОМСОМОЛЬСКАЯ',400,92);
+ const tex=new THREE.CanvasTexture(cv),sign=new THREE.Mesh(new THREE.PlaneGeometry(20,4),new THREE.MeshBasicMaterial({map:tex,toneMapped:false}));sign.position.set(0,5.55,7.2);g.add(sign);
+ box(11,.1,20,material(0x464e4c),0,.08,-13);for(let i=0;i<9;i++)box(10,.18,1.3,material(0x9e9d91),0,.25,-5-i*1.35,g);
+ addSolid(-255,82,30,19,7);
+}
+function createThreeStationsDistrict(){
+ box(1000,.18,1400,mats.paving,100,.09,-300);
+ const asphalt=mats.road,curb=mats.curb,white=mats.white;
+ for(const z of [-360,382]){
+  box(980,.15,25,asphalt,100,.13,z);box(980,.035,.22,mats.line,100,.225,z-5.2);box(980,.035,.22,mats.line,100,.225,z+5.2);
+  for(let x=-365;x<570;x+=34)box(12,.035,.24,white,x,.235,z);
+  for(const side of [-1,1])box(980,.18,8,curb,100,.16,z+side*18);
+ }
+ for(const x of [-365,565]){
+  box(25,.15,1360,asphalt,x,.13,-300);box(.22,.035,1360,mats.line,x-5.2,.225,-300);box(.22,.035,1360,mats.line,x+5.2,.225,-300);
+  for(const side of [-1,1])box(8,.18,1360,curb,x+side*18,.16,-300);
+ }
+ box(640,.08,360,material(0xbdb9ab),-5,.19,5);box(580,.045,304,material(0xcac5b7),-5,.255,5);
+ box(232,.38,38,curb,-75,.43,12);box(224,.34,30,mats.grass2,-75,.72,12);
+ for(let i=0;i<7;i++)createTree(-177+i*34,12,.68);
+ for(const x of [-155,-95,-35,25])createStreetBench(x,36,Math.PI);
+ cylinder(5.4,5.4,.65,material(0x9f9d8e),-75,.58,-58,null,32);cylinder(3.8,4.5,1.35,material(0x778d8b),-75,1.55,-58,null,32);cylinder(.45,.6,4.2,material(0xb5b7a8),-75,4.2,-58,null,20);sphere(1.15,material(0xb7b8a8),-75,6.7,-58,null);
+ createRailTerminal('leningradsky',35,-235,132,68,0);createRailTerminal('yaroslavsky',245,-205,128,68,0);createRailTerminal('kazansky',145,225,238,72,Math.PI);
+ createRailYard();createLeningradskayaHotel();createMetroEntrance();
+ box(106,.13,76,asphalt,462,.16,58);box(105,.035,.2,white,462,.24,21);box(105,.035,.2,white,462,.24,95);
+ for(const z of [34,57,80])box(1.2,.035,18,white,419,.245,z);
+ const shelter=new THREE.Group();shelter.position.set(495,0,10);scene.add(shelter);
+ box(24,.25,8,material(0x414d4b),0,.25,0,shelter);box(24,.2,8,material(0x8c9a91),0,3.8,0,shelter);
+ for(const x of [-11.3,11.3])box(.35,3.8,.35,material(0x56615d),x,1.95,0,shelter);
+ for(const x of [-7.5,0,7.5])box(7.2,3.2,.12,material(0x9db4b5),x,1.9,0,shelter);
+ box(12,.15,2.1,material(0x765e43),0,.85,1.5,shelter);
+ box(300,.12,26,mats.side,0,.2,350);box(300,.12,22,asphalt,0,.15,385);
+ box(300,.035,.22,white,0,.245,380);box(300,.035,.22,white,0,.245,390);
+ for(let i=0;i<11;i++){const x=-110+i*22;box(1.3,.14,24,curb,x,.2,350);if(i%2===0)createStreetLamp(x+10,356,Math.PI)}
+ for(const store of brandedStores){store.permanent=true;createRetailInterior(store)}
+ createSign('КОМСОМОЛЬСКАЯ ПЛОЩАДЬ',-18,145,'#e3c37b');
+}
+
 function makeCity(){
  groundPlane(WORLD.w,WORLD.d,mats.side,0,0);
  const xs=WORLD.gridX,zs=WORLD.gridZ;
  xs.forEach(x=>{
-  box(WORLD.road,.12,WORLD.d,mats.road,x,.08,0);
-  box(.14,.025,WORLD.d,mats.line,x-WORLD.road*.26,.155,0);
-  box(.14,.025,WORLD.d,mats.line,x+WORLD.road*.26,.155,0);
+  const addPart=(from,to)=>{const len=to-from;if(len<=0)return;const z=(from+to)/2;box(WORLD.road,.12,len,mats.road,x,.08,z);box(.14,.025,len,mats.line,x-WORLD.road*.26,.155,z);box(.14,.025,len,mats.line,x+WORLD.road*.26,.155,z)};
+  if(x>=THREE_STATIONS_ZONE.minX&&x<=THREE_STATIONS_ZONE.maxX){addPart(-WORLD.d/2,THREE_STATIONS_ZONE.minZ);addPart(THREE_STATIONS_ZONE.maxZ,WORLD.d/2)}else addPart(-WORLD.d/2,WORLD.d/2);
  });
  zs.forEach(z=>{
-  box(WORLD.w,.12,WORLD.road,mats.road,0,.08,z);
-  box(WORLD.w,.025,.14,mats.line,0,.155,z-WORLD.road*.26);
-  box(WORLD.w,.025,.14,mats.line,0,.155,z+WORLD.road*.26);
+  const addPart=(from,to)=>{const len=to-from;if(len<=0)return;const x=(from+to)/2;box(len,.12,WORLD.road,mats.road,x,.08,z);box(len,.025,.14,mats.line,x,.155,z-WORLD.road*.26);box(len,.025,.14,mats.line,x,.155,z+WORLD.road*.26)};
+  if(z>=THREE_STATIONS_ZONE.minZ&&z<=THREE_STATIONS_ZONE.maxZ){addPart(-WORLD.w/2,THREE_STATIONS_ZONE.minX);addPart(THREE_STATIONS_ZONE.maxX,WORLD.w/2)}else addPart(-WORLD.w/2,WORLD.w/2);
  });
  // Mark pedestrian crossings only around the dense inner city; one instanced mesh avoids thousands of draw calls.
  const crossingGeometry=new THREE.BoxGeometry(1,.035,1),crossings=[];
  const coreLines=xs.filter(x=>Math.abs(x)<=1000);
- for(const x of coreLines)for(const z of coreLines)for(const side of [-1,1])for(let i=0;i<5;i++){
+ for(const x of coreLines)for(const z of coreLines){if(x>=THREE_STATIONS_ZONE.minX&&x<=THREE_STATIONS_ZONE.maxX&&z>=THREE_STATIONS_ZONE.minZ&&z<=THREE_STATIONS_ZONE.maxZ)continue;for(const side of [-1,1])for(let i=0;i<5;i++){
   crossings.push({x:x+(i-2)*1.8,z:z+side*(WORLD.road/2+3.1),w:1.45,d:.58});
   crossings.push({x:x+side*(WORLD.road/2+3.1),z:z+(i-2)*1.8,w:.58,d:1.45});
- }
+ }}
  const crossMesh=new THREE.InstancedMesh(crossingGeometry,mats.white,crossings.length),dummy=new THREE.Object3D();
  crossings.forEach((v,i)=>{dummy.position.set(v.x,.17,v.z);dummy.scale.set(v.w,1,v.d);dummy.updateMatrix();crossMesh.setMatrixAt(i,dummy.matrix)});
  crossMesh.instanceMatrix.needsUpdate=true;crossMesh.castShadow=false;crossMesh.receiveShadow=false;scene.add(crossMesh);
- createMoscowRingRoads();
- createSign('МОСКВА · ЦЕНТР',-30,-150,'#d2bc83');
- createSign('ПЛОЩАДЬ ТРЁХ ВОКЗАЛОВ',-90,-68,'#e5bc73');
+ createMoscowRingRoads();createThreeStationsDistrict();
 }
 function createMoscowRingRoads(){
- const rings=[{r:285,w:13,label:'БУЛЬВАРНОЕ КОЛЬЦО'},{r:620,w:17,label:'САДОВОЕ КОЛЬЦО'},{r:2350,w:23,label:'ТРЕТЬЕ ТРАНСПОРТНОЕ КОЛЬЦО'},{r:21000,w:34,label:'МКАД'}];
+ const center={x:-2250,z:2750};
+ const rings=[{r:1350,w:18},{r:2900,w:22},{r:5600,w:28},{r:18000,w:38}];
  for(const item of rings){
-  const road=new THREE.Mesh(new THREE.RingGeometry(item.r-item.w/2,item.r+item.w/2,192),mats.road);road.rotation.x=-Math.PI/2;road.position.y=.095;road.receiveShadow=true;scene.add(road);
-  const marking=new THREE.Mesh(new THREE.RingGeometry(item.r-.32,item.r+.32,192),mats.line);marking.rotation.x=-Math.PI/2;marking.position.y=.16;scene.add(marking);
+  const road=new THREE.Mesh(new THREE.RingGeometry(item.r-item.w/2,item.r+item.w/2,256),mats.road);road.rotation.x=-Math.PI/2;road.position.set(center.x,.095,center.z);road.receiveShadow=true;scene.add(road);
+  const marking=new THREE.Mesh(new THREE.RingGeometry(item.r-.32,item.r+.32,256),mats.line);marking.rotation.x=-Math.PI/2;marking.position.set(center.x,.16,center.z);scene.add(marking);
  }
 }
 function cityCellCenter(ix,iz){return{x:(WORLD.gridX[ix]+WORLD.gridX[ix+1])*.5,z:(WORLD.gridZ[iz]+WORLD.gridZ[iz+1])*.5}}
@@ -765,6 +897,7 @@ function cityAreaTheme(x,z){
  return'neighbourhood';
 }
 function makeDetailedCityCell(cx,cz,bw,bd,ix,iz){
+ if(isThreeStationsCell(ix,iz))return;
  const legacyX=ix-MOSCOW_CORE_START,legacyZ=iz-MOSCOW_CORE_START;
  const isLegacyCore=legacyX>=0&&legacyX<6&&legacyZ>=0&&legacyZ<6;
  const feature=cityFeatureAt(cx,cz);
@@ -823,12 +956,13 @@ function buildCitySector(ix,iz,level){
  rawSceneAdd(group);cityBuildGroup=group;
  try{
   const c=cityCellCenter(ix,iz),bw=WORLD.gridX[ix+1]-WORLD.gridX[ix],bd=WORLD.gridZ[iz+1]-WORLD.gridZ[iz];
-  if(level==='far')makeDistantCityCell(c.x,c.z,bw,bd,ix,iz);
+  if(isThreeStationsCell(ix,iz)){}
+  else if(level==='far')makeDistantCityCell(c.x,c.z,bw,bd,ix,iz);
   else{
    makeDetailedCityCell(c.x,c.z,bw,bd,ix,iz);
    // Each loaded neighbourhood contributes a little traffic and pedestrian life.
    const legacyX=ix-MOSCOW_CORE_START,legacyZ=iz-MOSCOW_CORE_START,core=legacyX>=0&&legacyX<6&&legacyZ>=0&&legacyZ<6;
-   if(!core&&Math.abs(c.x)>500||!core&&Math.abs(c.z)>500){
+   if(!isThreeStationsCell(ix,iz)&&(!core&&Math.abs(c.x)>500||!core&&Math.abs(c.z)>500)){
     const seed=Math.abs(Math.sin(ix*71.7+iz*19.3)*10000);
     if(seed%3<1.6){
      const xLine=WORLD.gridX[ix]+WORLD.road*.34,zLine=WORLD.gridZ[iz]+WORLD.road*.34;
@@ -840,7 +974,7 @@ function buildCitySector(ix,iz,level){
     }
    }
   }
-  for(const store of brandedStores)if(store.group&&store.x>WORLD.gridX[ix]&&store.x<WORLD.gridX[ix+1]&&store.z>WORLD.gridZ[iz]&&store.z<WORLD.gridZ[iz+1])storeRefs.push(store);
+  for(const store of brandedStores)if(store.group&&!store.permanent&&store.x>WORLD.gridX[ix]&&store.x<WORLD.gridX[ix+1]&&store.z>WORLD.gridZ[iz]&&store.z<WORLD.gridZ[iz+1])storeRefs.push(store);
  }finally{cityBuildGroup=null}
  const sector={key,ix,iz,level,group,solids:solids.slice(solidStart),cars:cars.slice(carStart),pedestrians:pedestrians.slice(pedStart),storeRefs};
  citySectorCache.set(key,sector);return sector;
@@ -904,6 +1038,10 @@ shopPoints.gas={...serviceStores.gas.entry,label:'ЛУКОЙЛ · АЗС'};
 shopPoints.garage={...serviceStores.garage.entry,label:'FIT SERVICE'};
 shopPoints.clinic={...serviceStores.clinic.counter,label:'МЕДСИ'};
 const cityMapPlaces=[
+ {id:'station_len',name:'ЛЕНИНГРАДСКИЙ ВОКЗАЛ',x:35,z:-235,color:'#cdbf9e',kind:'station'},
+ {id:'station_yar',name:'ЯРОСЛАВСКИЙ ВОКЗАЛ',x:245,z:-205,color:'#9d4e3f',kind:'station'},
+ {id:'station_kaz',name:'КАЗАНСКИЙ ВОКЗАЛ',x:145,z:225,color:'#bd886f',kind:'station'},
+ {id:'metro',name:'МЕТРО · КОМСОМОЛЬСКАЯ',x:-255,z:82,color:'#4e9b87',kind:'station'},
  {id:'weapon',name:'ОРУЖЕЙНЫЙ',x:shopPoints.weapon.x,z:shopPoints.weapon.z,color:'#d2a550',kind:'service'},
  {id:'gas',name:'ЛУКОЙЛ · АЗС',x:shopPoints.gas.x,z:shopPoints.gas.z,color:'#df3c43',kind:'service'},
  {id:'garage',name:'FIT SERVICE',x:shopPoints.garage.x,z:shopPoints.garage.z,color:'#e34c42',kind:'service'},
@@ -2093,23 +2231,33 @@ function drawMap(ctx,width,height,local=false){
   ctx.beginPath();ctx.moveTo(mapX(path[0].x),mapZ(path[0].z));path.slice(1).forEach(p=>ctx.lineTo(mapX(p.x),mapZ(p.z)));ctx.strokeStyle='#39708a';ctx.lineWidth=Math.max(2,width*48/viewW);ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();
   ctx.beginPath();ctx.moveTo(mapX(path[0].x),mapZ(path[0].z));path.slice(1).forEach(p=>ctx.lineTo(mapX(p.x),mapZ(p.z)));ctx.strokeStyle='#6e9eae';ctx.lineWidth=Math.max(1,width*3/viewW);ctx.stroke();
  }
- // Boulevard, Garden and Third Transport Rings.
+ // Boulevard, Garden and Third Transport Rings are centred on the Kremlin.
  ctx.strokeStyle='#9c8b69';ctx.lineWidth=Math.max(1.3,width*18/viewW);ctx.setLineDash(local?[3,3]:[8,7]);
- for(const radius of [285,620,2350,21000]){ctx.beginPath();ctx.arc(mapX(0),mapZ(0),radius*sx,0,Math.PI*2);ctx.stroke()}ctx.setLineDash([]);
+ for(const radius of [1350,2900,5600,18000]){ctx.beginPath();ctx.arc(mapX(-2250),mapZ(2750),radius*sx,0,Math.PI*2);ctx.stroke()}ctx.setLineDash([]);
  MOSCOW_BRIDGE_XS.forEach(x=>{ctx.fillStyle='#8d918a';ctx.fillRect(mapX(x)-7*sx,mapZ(riverZAt(x))-13*sz,14*sx,26*sz)});
- // Major roads, local street grid and the Moscow urban edge.
- ctx.fillStyle='#454c4b';WORLD.gridX.forEach(x=>ctx.fillRect(mapX(x)-WORLD.road*sx/2,0,WORLD.road*sx,height));
- ctx.fillStyle='#454c4b';WORLD.gridZ.forEach(z=>ctx.fillRect(0,mapZ(z)-WORLD.road*sz/2,width,WORLD.road*sz));
+ // Major roads and the regular city grid stop at the hand-built station district.
+ const roadSegmentsForX=x=>x>=THREE_STATIONS_ZONE.minX&&x<=THREE_STATIONS_ZONE.maxX?[[-WORLD.d/2,THREE_STATIONS_ZONE.minZ],[THREE_STATIONS_ZONE.maxZ,WORLD.d/2]]:[[-WORLD.d/2,WORLD.d/2]];
+ const roadSegmentsForZ=z=>z>=THREE_STATIONS_ZONE.minZ&&z<=THREE_STATIONS_ZONE.maxZ?[[-WORLD.w/2,THREE_STATIONS_ZONE.minX],[THREE_STATIONS_ZONE.maxX,WORLD.w/2]]:[[-WORLD.w/2,WORLD.w/2]];
+ ctx.fillStyle='#454c4b';
+ WORLD.gridX.forEach(x=>roadSegmentsForX(x).forEach(([a,b])=>{const y1=mapZ(a),y2=mapZ(b);ctx.fillRect(mapX(x)-WORLD.road*sx/2,Math.min(y1,y2),WORLD.road*sx,Math.abs(y2-y1))}));
+ WORLD.gridZ.forEach(z=>roadSegmentsForZ(z).forEach(([a,b])=>{const x1=mapX(a),x2=mapX(b);ctx.fillRect(Math.min(x1,x2),mapZ(z)-WORLD.road*sz/2,Math.abs(x2-x1),WORLD.road*sz)}));
  ctx.strokeStyle='#cfcbbb';ctx.lineWidth=Math.max(.6,width/900);ctx.setLineDash([5*sx,5*sx]);
- WORLD.gridX.forEach(x=>{ctx.beginPath();ctx.moveTo(mapX(x),0);ctx.lineTo(mapX(x),height);ctx.stroke()});
- WORLD.gridZ.forEach(z=>{ctx.beginPath();ctx.moveTo(0,mapZ(z));ctx.lineTo(width,mapZ(z));ctx.stroke()});ctx.setLineDash([]);
+ WORLD.gridX.forEach(x=>roadSegmentsForX(x).forEach(([a,b])=>{ctx.beginPath();ctx.moveTo(mapX(x),mapZ(a));ctx.lineTo(mapX(x),mapZ(b));ctx.stroke()}));
+ WORLD.gridZ.forEach(z=>roadSegmentsForZ(z).forEach(([a,b])=>{ctx.beginPath();ctx.moveTo(mapX(a),mapZ(z));ctx.lineTo(mapX(b),mapZ(z));ctx.stroke()}));ctx.setLineDash([]);
+ // Komsomolskaya Square: rail yard, three separate terminal footprints, forecourt, taxi interchange and shops.
+ const rect=(x,z,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(mapX(x-w/2),mapZ(z-h/2),w*sx,h*sz)};
+ rect(100,-300,1000,1400,'#b9b5a8');rect(100,-360,980,25,'#454c4b');rect(100,382,980,25,'#454c4b');rect(-365,0,25,760,'#454c4b');rect(565,0,25,760,'#454c4b');
+ rect(-5,5,640,360,'#c9c4b5');rect(-75,12,232,38,'#748a62');
+ rect(35,-235,139,76,'#d8d0bd');rect(245,-205,135,76,'#b77d67');rect(145,225,245,80,'#b67e69');rect(-255,82,34,24,'#6c8a80');
+ ctx.strokeStyle='#424b49';ctx.lineWidth=Math.max(1,width*1.5/viewW);for(const tx of [-35,45,125,205,285,365,445]){ctx.beginPath();ctx.moveTo(mapX(tx),mapZ(-315));ctx.lineTo(mapX(tx),mapZ(-985));ctx.stroke()}
+ for(let i=0;i<11;i++)rect(-110+i*22,326,16,15,'#8d8980');
  // Parks and large green areas.
- const parkAreas=[{x:-2750,z:1250,w:850,h:700},{x:2250,z:-1750,w:720,h:680},{x:1750,z:2250,w:850,h:700},{x:2750,z:3250,w:700,h:700},{x:-3250,z:-1250,w:850,h:700}];
+ const parkAreas=[{x:-15250,z:1250,w:850,h:700},{x:1750,z:-1750,w:720,h:680},{x:750,z:12000,w:850,h:700},{x:1750,z:17750,w:700,h:700},{x:-15750,z:-2750,w:850,h:700}];
  for(const p of parkAreas){ctx.fillStyle='#70845f';ctx.fillRect(mapX(p.x-p.w/2),mapZ(p.z-p.h/2),p.w*sx,p.h*sz)}
  if(!local){
   ctx.textBaseline='middle';ctx.font='900 '+Math.max(8,width/60)+'px Arial';ctx.fillStyle='#315c40';
-  ctx.fillText('МОСКВА-СИТИ',mapX(-1250),mapZ(-300)-12);ctx.fillText('КРЕМЛЬ',mapX(30),mapZ(30)-15);ctx.fillText('ЗАРЯДЬЕ',mapX(300),mapZ(30)-12);
-  ctx.fillText('ВДНХ',mapX(1250),mapZ(-1250)-12);ctx.fillText('ЛУЖНИКИ',mapX(-500),mapZ(900)-12);ctx.fillText('МКАД',mapX(21000),mapZ(0));
+  ctx.fillText('МОСКВА-СИТИ',mapX(-7250),mapZ(2750)-12);ctx.fillText('КРЕМЛЬ',mapX(-2250),mapZ(2750)-15);ctx.fillText('ЗАРЯДЬЕ',mapX(-1750),mapZ(3250)-12);
+  ctx.fillText('ВДНХ',mapX(-1250),mapZ(-5750)-12);ctx.fillText('ЛУЖНИКИ',mapX(-6250),mapZ(6750)-12);ctx.fillText('МКАД',mapX(18000),mapZ(2750));
   MOSCOW_AREAS.forEach(area=>{ctx.fillStyle='#3f5047';ctx.font='800 '+Math.max(7,width/105)+'px Arial';ctx.fillText(area.name,mapX(area.x),mapZ(area.z))});
  }
  // Markers, current route and active police hardware.
