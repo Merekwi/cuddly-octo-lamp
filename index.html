@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#101619">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="GTA MOSCOW STORY — бесплатная 3D браузерная игра в открытом городе.">
 <title>GTA MOSCOW STORY</title>
 <style>
@@ -157,6 +158,31 @@
 .title{letter-spacing:-.085em}
 .mobile-controls .touch{border-radius:10px;background:rgba(13,22,23,.9);box-shadow:0 7px 22px #0007}
 @media(max-width:700px){.stat{min-width:54px}.brand{padding:6px 8px}.mission-card{width:195px}.right-stack{top:60px}.mapbox{width:100px;height:100px}.quick{top:170px}.vitals{top:170px}}
+
+/* Refined HUD hierarchy */
+.topbar{top:12px;left:16px;right:16px;align-items:center}
+.brand{padding:8px 11px;border-radius:10px}
+.stats{gap:6px}.stat{min-width:82px;padding:7px 10px;border-radius:9px}
+.mission-card{top:auto;bottom:18px;left:16px;width:280px;padding:12px 14px;border-radius:11px}
+.vitals{top:auto;bottom:148px;left:16px;padding:7px 9px;border-radius:9px}
+.right-stack{top:68px;right:16px;gap:7px}
+.mapbox{width:190px;height:190px;border-radius:12px}
+.quick{top:270px;right:16px;gap:6px}
+.weapon-hud{right:16px;bottom:18px;min-width:170px;padding:10px 12px;border-radius:10px}
+.modal-card{border-radius:14px}
+@media(max-width:700px){
+ .topbar{top:6px;left:6px;right:6px;gap:4px}
+ .brand{padding:6px 7px;gap:6px}.brand-mark{width:26px;height:26px}
+ .stats{gap:3px}.stat{min-width:50px;padding:5px}
+ .mission-card{top:58px;bottom:auto;left:6px;width:calc(100vw - 120px);max-width:205px;padding:8px 9px}
+ .mission-card h3{font-size:11px}.mission-card p{font-size:8.5px;line-height:1.35}
+ .vitals{top:167px;bottom:auto;left:6px;padding:5px 6px;font-size:8px}.track{width:42px}
+ .right-stack{top:58px;right:6px;gap:5px}.mapbox{width:106px;height:106px}
+ .quick{top:169px;right:6px;gap:4px}.quick button{width:34px;height:34px}
+ .weapon-hud{right:6px;bottom:142px;min-width:104px;padding:6px 7px}
+ .weapon-hud strong{font-size:10px}.weapon-hud small,.weapon-hud span{font-size:7px}
+ .prompt{bottom:132px;max-width:90vw;font-size:9px;padding:8px 10px}
+}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
@@ -2465,6 +2491,48 @@ function mapClickToWorld(e,canvas){
  if(nearest&&nearest.d<(local?24:45)){const p=nearest.place;setNavigationDestination(p.kind==='retail'?p.store.entry.x:p.x,p.kind==='retail'?p.store.entry.z:p.z,p.name);return}
  setNavigationDestination(x,z);
 }
+const OSM_MAP_CONFIG={lat:55.775,lon:37.65417,url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png'};
+const osmTileCache=new Map(),osmTileQueue=[];let osmTileInflight=0;
+function osmTilePump(){
+ while(osmTileInflight<2&&osmTileQueue.length){
+  const entry=osmTileQueue.shift();
+  if(entry.status!=='queued')continue;
+  if(!entry.visible){entry.status='idle';continue}
+  entry.status='loading';osmTileInflight++;
+  entry.image.onload=()=>{entry.status='loaded';osmTileInflight=Math.max(0,osmTileInflight-1);lastMiniRenderAt=0;osmTilePump()};
+  entry.image.onerror=()=>{entry.status='failed';osmTileInflight=Math.max(0,osmTileInflight-1);osmTilePump()};
+  entry.image.src=OSM_MAP_CONFIG.url.replace('{z}',entry.z).replace('{x}',entry.x).replace('{y}',entry.y);
+ }
+}
+function drawOSMRaster(ctx,width,height,left,top,viewW,viewH){
+ const zoom=viewW>10000?13:17,n=2**zoom,R=6378137,lat=OSM_MAP_CONFIG.lat*Math.PI/180;
+ const originX=(OSM_MAP_CONFIG.lon+180)/360*n*256;
+ const originY=(1-Math.asinh(Math.tan(lat))/Math.PI)/2*n*256;
+ const ppm=256*n/(2*Math.PI*R*Math.cos(lat));
+ const px0=originX+left*ppm,py0=originY+top*ppm,scaleX=width/viewW,scaleY=height/viewH;
+ const minX=Math.floor(px0/256),maxX=Math.floor((px0+viewW*ppm)/256);
+ const minY=Math.max(0,Math.floor(py0/256)),maxY=Math.min(n-1,Math.floor((py0+viewH*ppm)/256));
+ for(const item of osmTileCache.values())item.visible=false;
+ for(let ty=minY;ty<=maxY;ty++)for(let rawX=minX;rawX<=maxX;rawX++){
+  const tx=((rawX%n)+n)%n,key=zoom+'/'+tx+'/'+ty;let entry=osmTileCache.get(key);
+  if(!entry){entry={z:zoom,x:tx,y:ty,status:'idle',visible:true,lastUsed:performance.now(),image:new Image()};entry.image.referrerPolicy='strict-origin-when-cross-origin';entry.image.decoding='async';osmTileCache.set(key,entry)}
+  entry.visible=true;entry.lastUsed=performance.now();
+  if(entry.status==='idle'){entry.status='queued';osmTileQueue.push(entry)}
+  if(entry.status==='loaded'&&entry.image.naturalWidth){
+   const dx=(rawX*256-px0)*scaleX,dy=(ty*256-py0)*scaleY;
+   ctx.drawImage(entry.image,dx,dy,256*scaleX,256*scaleY);
+  }
+ }
+ osmTilePump();
+ if(osmTileCache.size>72){
+  const stale=[...osmTileCache.entries()].filter(([,v])=>!v.visible&&v.status!=='loading').sort((a,b)=>a[1].lastUsed-b[1].lastUsed);
+  while(osmTileCache.size>64&&stale.length){const [key]=stale.shift();osmTileCache.delete(key)}
+ }
+ ctx.save();ctx.font='700 '+Math.max(7,width/30)+'px Arial';
+ const label='© OpenStreetMap contributors · ODbL',tw=ctx.measureText(label).width+10;
+ ctx.fillStyle='rgba(12,20,22,.82)';ctx.fillRect(width-tw-4,height-18,tw,15);
+ ctx.fillStyle='#f2f1e8';ctx.textAlign='right';ctx.textBaseline='middle';ctx.fillText(label,width-9,height-10);ctx.restore();
+}
 function drawMap(ctx,width,height,local=false){
  const viewW=local?720:WORLD.w,viewH=local?720:WORLD.d,left=local?player.pos.x-viewW/2:-WORLD.w/2,top=local?player.pos.z-viewH/2:-WORLD.d/2,sx=width/viewW,sz=height/viewH,mapX=x=>(x-left)*sx,mapZ=z=>(z-top)*sz;
  ctx.fillStyle='#a7a99b';ctx.fillRect(0,0,width,height);
@@ -2496,6 +2564,7 @@ function drawMap(ctx,width,height,local=false){
  // Parks and large green areas.
  const parkAreas=[{x:-9250,z:1250,w:700,h:540},{x:1750,z:-1750,w:720,h:680},{x:750,z:8500,w:760,h:620},{x:1750,z:9500,w:700,h:600},{x:-9250,z:-2750,w:700,h:540}];
  for(const p of parkAreas){ctx.fillStyle='#70845f';ctx.fillRect(mapX(p.x-p.w/2),mapZ(p.z-p.h/2),p.w*sx,p.h*sz)}
+ drawOSMRaster(ctx,width,height,left,top,viewW,viewH);
  if(!local){
   ctx.textBaseline='middle';ctx.font='900 '+Math.max(8,width/60)+'px Arial';ctx.fillStyle='#315c40';
   ctx.fillText('МОСКВА-СИТИ',mapX(-7250),mapZ(2750)-12);ctx.fillText('КРЕМЛЬ',mapX(-2250),mapZ(2750)-15);ctx.fillText('ЗАРЯДЬЕ',mapX(-1750),mapZ(3250)-12);
