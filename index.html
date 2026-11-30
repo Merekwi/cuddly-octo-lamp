@@ -1620,26 +1620,21 @@ function createCar(x,z,yaw,color,opts){
  return car;
 }
 
-for(let i=0;i<5;i++){createCar(-100+i*45,-100,Math.PI/2,['#b7bcb8','#8e4038','#354a5c','#b9a15f','#526b5a'][i],{axis:'x',speed:9+Math.random()*5,dir:1});createCar(-100+i*45,0,-Math.PI/2,['#c3c4bd','#455d68','#a04a3f','#8c958d','#d0b779'][i],{axis:'x',speed:8+Math.random()*5,dir:-1})}
-for(let i=0;i<4;i++){createCar(-120,-82+i*52,0,['#9da9a1','#a84c40','#536d85','#c7b78e'][i],{axis:'z',speed:8+Math.random()*5,dir:1});createCar(60,-80+i*50,Math.PI,['#b2b4ad','#475d59','#b6a16c','#8d9496'][i],{axis:'z',speed:8+Math.random()*5,dir:-1})}
-// Parked cars sit parallel to the curb, outside junctions and crosswalks.
-createCar(-39,-5.08,Math.PI/2,'#d7d1c4',{});
-createCar(-24,-5.08,Math.PI/2,'#374f65',{});
-createCar(25,5.08,Math.PI/2,'#a34439',{});
-createCar(40,5.08,Math.PI/2,'#566d5c',{});
-createCar(54.92,-34,0,'#b7bcb8',{});
-createCar(65.08,31,Math.PI,'#8e4038',{});
-createCar(-65.08,-31,Math.PI,'#354a5c',{});
-createCar(-54.92,34,0,'#b9a15f',{});
-function makeParkingSlot(x,z,yaw){
- const slot=new THREE.Group();slot.position.set(x,.16,z);slot.rotation.y=yaw;scene.add(slot);
- box(.075,.025,5.7,mats.white,-1.49,0,0,slot);box(.075,.025,5.7,mats.white,1.49,0,0,slot);
- box(2.98,.025,.075,mats.white,0,0,-2.84,slot);box(2.98,.025,.075,mats.white,0,0,2.84,slot);
+// Traffic follows the approaches around Komsomolskaya Square. The pedestrian forecourt stays car-free.
+const stationTrafficColors=['#b7bcb8','#8e4038','#354a5c','#b9a15f','#526b5a','#c3c4bd','#455d68','#a04a3f'];
+for(let i=0;i<4;i++){
+ const x=-285+i*200,colorA=stationTrafficColors[i],colorB=stationTrafficColors[i+4];
+ createCar(x,-366,-Math.PI/2,colorA,{axis:'x',speed:8.5+Math.random()*3.5,dir:1});
+ createCar(x+60,-354,Math.PI/2,colorB,{axis:'x',speed:8+Math.random()*3.5,dir:-1});
+ createCar(x,376,-Math.PI/2,stationTrafficColors[(i+2)%stationTrafficColors.length],{axis:'x',speed:9+Math.random()*3,dir:1});
+ createCar(x+60,388,Math.PI/2,stationTrafficColors[(i+5)%stationTrafficColors.length],{axis:'x',speed:8+Math.random()*3,dir:-1});
 }
-makeParkingSlot(-39,-5.08,Math.PI/2);makeParkingSlot(-24,-5.08,Math.PI/2);
-makeParkingSlot(25,5.08,Math.PI/2);makeParkingSlot(40,5.08,Math.PI/2);
-makeParkingSlot(54.92,-34,0);makeParkingSlot(65.08,31,Math.PI);
-makeParkingSlot(-65.08,-31,Math.PI);makeParkingSlot(-54.92,34,0);
+for(const z of [-700,80]){
+ createCar(-371,z,Math.PI,stationTrafficColors[1],{axis:'z',speed:8+Math.random()*3,dir:1});
+ createCar(-359,z+70,0,stationTrafficColors[3],{axis:'z',speed:8+Math.random()*3,dir:-1});
+ createCar(559,z,Math.PI,stationTrafficColors[2],{axis:'z',speed:8+Math.random()*3,dir:1});
+ createCar(571,z+70,0,stationTrafficColors[6],{axis:'z',speed:8+Math.random()*3,dir:-1});
+}
 function circleRectHit(x,z,r,b){const qx=THREE.MathUtils.clamp(x,b.x-b.hx,b.x+b.hx),qz=THREE.MathUtils.clamp(z,b.z-b.hz,b.z+b.hz);return (x-qx)*(x-qx)+(z-qz)*(z-qz)<r*r}
 function circleOBBHit(x,z,r,c){const dx=x-c.x,dz=z-c.z,co=Math.cos(c.yaw),si=Math.sin(c.yaw),lx=dx*co-dz*si,lz=dx*si+dz*co,qx=THREE.MathUtils.clamp(lx,-c.halfW,c.halfW),qz=THREE.MathUtils.clamp(lz,-c.halfL,c.halfL);return (lx-qx)**2+(lz-qz)**2<r*r}
 function projRadius(hx,hz,yaw,ax,az){const ux=Math.cos(yaw),uz=-Math.sin(yaw),vx=Math.sin(yaw),vz=Math.cos(yaw);return hx*Math.abs(ax*ux+az*uz)+hz*Math.abs(ax*vx+az*vz)}
