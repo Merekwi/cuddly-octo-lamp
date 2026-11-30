@@ -1811,7 +1811,7 @@ function createCar(x,z,yaw,color,opts){
  profile.lineTo(L*.45,1.17);profile.lineTo(L*.78,1.1);profile.lineTo(L,.82);profile.lineTo(L,.48);profile.closePath();
  const bodyGeometry=new THREE.ExtrudeGeometry(profile,{depth:W,steps:1,bevelEnabled:true,bevelSegments:2,bevelSize:.035,bevelThickness:.035,curveSegments:5});
  bodyGeometry.translate(0,0,-W/2);
- const body=new THREE.Mesh(bodyGeometry,paint);body.rotation.y=Math.PI/2;body.castShadow=true;body.receiveShadow=true;g.add(body);
+ const body=new THREE.Mesh(bodyGeometry,paint);body.rotation.y=-Math.PI/2;body.castShadow=true;body.receiveShadow=true;g.add(body);
  // Separate side glass panels, black window surrounds and visible door shut-lines.
  for(const side of [-1,1]){
   const sideX=side*(W/2+.025);
