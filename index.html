@@ -67,6 +67,74 @@
 /* Версия 1.11: оружие, прицеливание и инвентарь */
 .weapon-hud{min-width:190px;padding:13px 15px;border-color:#c8f05a45;background:linear-gradient(145deg,#17211feF,#091112ee);box-shadow:0 16px 38px #0008;text-align:left}.weapon-hud:before{content:"LOADOUT";display:block;color:#c8f05a;font-size:8px;font-weight:950;letter-spacing:.22em;margin-bottom:5px}.weapon-hud button{display:block;margin-top:8px;padding:7px 10px;border:1px solid #c8f05a55;border-radius:7px;background:#c8f05a14;color:#eaf2df;font-size:9px;font-weight:900;letter-spacing:.08em;cursor:pointer;pointer-events:auto}.weapon-hud small{font-size:8px;letter-spacing:.18em}.weapon-hud strong{font-size:16px;letter-spacing:-.02em}.weapon-hud span{display:block;margin-top:5px;font-size:11px;color:#e4c98c;font-variant-numeric:tabular-nums}.crosshair{width:24px;height:24px;border:0;border-radius:0;box-shadow:none;transition:transform .12s}.crosshair:before,.crosshair:after{content:"";position:absolute;background:#f2f4e9;box-shadow:0 1px 3px #000}.crosshair:before{width:2px;height:24px;left:11px;top:0}.crosshair:after{height:2px;width:24px;left:0;top:11px}.crosshair.aiming{transform:translate(-50%,-50%) scale(.72)}.crosshair.aiming:before,.crosshair.aiming:after{background:#c8f05a}.inventory-card{width:min(680px,100%);background:linear-gradient(145deg,#202d29,#0d1517);border-color:#c8f05a35}.inventory-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.inventory-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.inventory-slot{position:relative;min-height:130px;padding:14px;border:1px solid #ffffff20;border-radius:12px;background:linear-gradient(145deg,#ffffff0d,#ffffff04);display:flex;flex-direction:column;justify-content:space-between}.inventory-slot.equipped{border-color:#c8f05a99;background:linear-gradient(145deg,#c8f05a18,#ffffff05)}.inventory-slot strong{font-size:14px}.inventory-slot small{color:#aebbb2;font-size:10px;line-height:1.5}.inventory-slot button{border:1px solid #ffffff2a;border-radius:8px;padding:9px;background:#ffffff0b;color:#f1f3eb;font-weight:850;font-size:10px;cursor:pointer}.inventory-slot.equipped button{background:var(--lime);color:#182017;border:0}.inventory-meta{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.inventory-meta span{padding:7px 9px;border:1px solid #ffffff18;border-radius:8px;background:#ffffff08;color:#c4cec5;font-size:10px}.aim-hint{position:absolute;right:18px;bottom:104px;color:#dce5da99;font-size:9px;letter-spacing:.08em;text-shadow:0 2px 6px #000}
 @media(max-width:700px){.weapon-hud{bottom:151px;min-width:126px;padding:8px 9px}.weapon-hud:before{font-size:7px}.weapon-hud strong{font-size:12px}.weapon-hud span{font-size:9px}.weapon-hud button{margin-top:5px;padding:6px 8px;font-size:8px}.aim-hint{display:none}.inventory-grid{grid-template-columns:1fr 1fr}.inventory-slot{min-height:120px;padding:10px}.inventory-slot strong{font-size:12px}}
+
+/* HUD refresh: compact hierarchy, less overlap, clearer touch controls. */
+.hud .topbar{top:13px;left:15px;right:15px;align-items:center;gap:10px}
+.hud .brand{padding:8px 11px;border-radius:12px;background:rgba(9,16,18,.82);backdrop-filter:blur(8px)}
+.hud .brand-mark{width:30px;height:30px;border-radius:8px}
+.hud .stats{gap:6px}
+.hud .stat{min-width:82px;padding:7px 10px;border-radius:10px;background:rgba(9,16,18,.82);backdrop-filter:blur(8px)}
+.hud .stat strong{font-size:14px}
+.hud .mission-card{top:72px;left:15px;width:min(320px,calc(100vw - 30px));padding:13px 15px 11px;border-radius:12px;background:rgba(9,16,18,.86);backdrop-filter:blur(8px)}
+.hud .mission-card h3{font-size:15px;margin:6px 0 4px}
+.hud .mission-card p{font-size:11px;line-height:1.42}
+.hud .mission-foot{margin-top:8px;padding-top:7px}
+.hud .vitals{top:204px;left:15px;padding:7px 9px;border-radius:9px;background:rgba(9,16,18,.82)}
+.hud .right-stack{top:72px;right:15px;gap:6px}
+.hud .mapbox{width:146px;height:146px;border-radius:12px;box-shadow:0 10px 24px #0005}
+.hud .district{font-size:8px;padding:6px 8px;letter-spacing:.08em}
+.hud .quick{top:242px;right:15px;gap:6px}
+.hud .quick button{width:38px;height:38px;border-radius:10px;background:rgba(9,16,18,.84);font-size:16px;backdrop-filter:blur(8px)}
+.hud .weapon-hud{right:15px;bottom:16px;min-width:170px;padding:11px 51px 11px 12px;border-radius:11px;background:rgba(9,16,18,.88);border-color:#c8f05a3b;backdrop-filter:blur(8px)}
+.hud .weapon-hud:before{font-size:7px;letter-spacing:.17em;margin-bottom:3px}
+.hud .weapon-hud strong{font-size:14px}
+.hud .weapon-hud span{font-size:10px;margin-top:3px}
+.hud .weapon-hud button{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:29px;height:29px;margin:0;padding:0;border:1px solid #c8f05a55;border-radius:50%;background:#c8f05a18;color:#eaf2df;font-size:10px;font-weight:950}
+.hud .weapon-hud button:active{background:var(--lime);color:#182017}
+.hud .car-condition{font-size:8px}
+.mobile-controls{bottom:calc(10px + env(safe-area-inset-bottom));left:10px;right:10px}
+.mobile-controls .move-stick{width:116px;height:116px}
+.mobile-controls .stick-knob{width:46px;height:46px;margin:-23px}
+.mobile-controls .touch-actions{gap:5px}
+.mobile-controls .touch-actions .touch{height:48px;min-width:48px;padding:0 7px;border-radius:10px;font-size:9px;background:rgba(13,21,22,.9);backdrop-filter:blur(6px)}
+.mobile-controls .touch-actions .fire{width:56px;height:56px;min-width:56px;border-radius:50%;font-size:11px;background:#a93e35}
+@media(max-width:700px){
+ .hud .topbar{top:7px;left:7px;right:7px;gap:5px}
+ .hud .brand{gap:6px;padding:6px 7px;border-radius:9px}
+ .hud .brand-mark{width:25px;height:25px;font-size:14px}
+ .hud .brand-name{font-size:8px;letter-spacing:.07em}
+ .hud .stats{gap:3px}
+ .hud .stat{min-width:53px;padding:5px 6px;border-radius:8px}
+ .hud .stat small{font-size:6px;letter-spacing:.07em}
+ .hud .stat strong{font-size:10px}
+ .hud .wanted-status{font-size:6px}
+ .hud .mission-card{top:57px;left:7px;width:calc(100vw - 132px);max-width:205px;padding:9px 10px 8px;border-radius:10px}
+ .hud .mission-card .eyebrow{font-size:7px}
+ .hud .mission-card h3{font-size:11px;margin:4px 0}
+ .hud .mission-card p{font-size:8px;line-height:1.35}
+ .hud .mission-foot{font-size:7px;margin-top:6px;padding-top:5px}
+ .hud .vitals{top:190px;left:7px;padding:6px 7px;gap:4px;font-size:7px}
+ .hud .track{width:39px;height:5px}
+ .hud .car-condition{display:none!important}
+ .hud .right-stack{top:57px;right:7px;gap:4px}
+ .hud .mapbox{width:103px;height:103px;border-radius:10px}
+ .hud .district{font-size:6px;padding:4px 5px}
+ .hud .nav-chip{max-width:103px;font-size:6px}
+ .hud .quick{top:185px;right:7px;gap:4px}
+ .hud .quick button{width:31px;height:31px;border-radius:8px;font-size:14px}
+ .hud .weapon-hud{right:7px;bottom:137px;min-width:132px;padding:7px 40px 7px 8px;border-radius:9px}
+ .hud .weapon-hud:before{font-size:6px;margin-bottom:2px}
+ .hud .weapon-hud strong{font-size:11px}
+ .hud .weapon-hud span{font-size:8px;margin-top:2px}
+ .hud .weapon-hud button{right:7px;width:25px;height:25px;font-size:9px}
+ .mobile-controls{bottom:calc(8px + env(safe-area-inset-bottom));left:8px;right:8px;gap:7px}
+ .mobile-controls .move-stick{width:105px;height:105px}
+ .mobile-controls .stick-knob{width:42px;height:42px;margin:-21px}
+ .mobile-controls .touch-actions{gap:4px}
+ .mobile-controls .touch-actions .touch{height:43px;min-width:43px;padding:0 5px;font-size:8px}
+ .mobile-controls .touch-actions .fire{width:50px;height:50px;min-width:50px;font-size:10px}
+ .hud .prompt{bottom:123px}
+}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
@@ -78,7 +146,7 @@
  <div class="vitals"><b>HP</b><div class="track"><div class="fill" id="healthBar"></div></div><span id="healthText">100%</span><span class="fuel-hud" id="fuelHud"><b>⛽</b><div class="track"><div class="fill fuel" id="fuelBar"></div></div><span id="fuelText">100%</span></span><span id="carCondition" class="car-condition" style="display:none">Кузов 100%</span></div>
  <div class="right-stack"><div class="mapbox"><canvas id="minimap" width="220" height="220" title="Нажми на карту, чтобы проложить маршрут"></canvas></div><div class="district" id="district">ЦЕНТР · МОСКВА</div><div class="nav-chip" id="navChip">НАВИГАТОР · МАРШРУТ НЕ ВЫБРАН</div></div>
  <div class="quick"><button id="mapButton" title="Навигатор">⌖</button><button id="phoneButton" title="Телефон">▣</button><button id="saveButton" title="Сохранить">↧</button><button id="inventoryButton" title="Инвентарь">▤</button></div>
- <div class="weapon-hud"><small>ВЫБРАНО ОРУЖИЕ</small><strong id="weaponName">Без оружия</strong><span id="ammoText">Кулаки · ∞</span><button id="holsterButton" type="button">УБРАТЬ ОРУЖИЕ</button></div>
+ <div class="weapon-hud"><small>ВЫБРАНО ОРУЖИЕ</small><strong id="weaponName">Без оружия</strong><span id="ammoText">Кулаки · ∞</span><button id="holsterButton" type="button">Q</button></div>
  <div class="crosshair" id="crosshair"></div><div class="aim-hint">ПКМ · ПРИЦЕЛИТЬСЯ　 I · ИНВЕНТАРЬ</div><div class="prompt" id="prompt"><span class="key">E</span><span id="promptText">Взаимодействовать</span></div><div class="toast" id="toast"></div>
 </div>
 <div class="mobile-controls" id="mobileControls">
@@ -254,7 +322,8 @@ function createBuilding(x,z,w,d,h,mi,label){
  for(let row=0;row<winRows;row++){const py=2.25+row*(h-2.6)/winRows;for(let col=0;col<cols;col++){const px=-w/2+(col+1)*w/(cols+1),pz=-d/2+(col+1)*d/(cols+1);putWindow(px,py,d/2+.035,0);putWindow(px,py,-d/2-.035,Math.PI);putWindow(w/2+.035,py,pz,Math.PI/2);putWindow(-w/2-.035,py,pz,-Math.PI/2)}}
  frames.count=wi;panes.count=wi;frames.instanceMatrix.needsUpdate=true;panes.instanceMatrix.needsUpdate=true;frames.castShadow=false;panes.castShadow=false;group.add(frames,panes);
   const balconyDecks=[],balconyRails=[],balconyPosts=[],airconUnits=[];
-  for(let row=0;row<winRows;row++)for(let col=0;col<cols;col++){const px=-w/2+(col+1)*w/(cols+1),py=2.25+row*(h-2.6)/winRows;if((row*3+col+mi)%5===0&&w>10){balconyDecks.push({x:px,y:py-.78,z:d/2+.42});balconyRails.push({x:px,y:py-.47,z:d/2+.81});balconyPosts.push({x:px-(ww+.58)*.46,y:py-.52,z:d/2+.81},{x:px+(ww+.58)*.46,y:py-.52,z:d/2+.81})}else if((row+col+mi)%3===1)airconUnits.push({x:px,y:py-.79,z:d/2+.27})}
+  const showFacadeExtras=!lowPowerDevice||mi%2===0;
+  if(showFacadeExtras)for(let row=0;row<winRows;row++)for(let col=0;col<cols;col++){const px=-w/2+(col+1)*w/(cols+1),py=2.25+row*(h-2.6)/winRows;if((row*3+col+mi)%5===0&&w>10){balconyDecks.push({x:px,y:py-.78,z:d/2+.42});balconyRails.push({x:px,y:py-.47,z:d/2+.81});balconyPosts.push({x:px-(ww+.58)*.46,y:py-.52,z:d/2+.81},{x:px+(ww+.58)*.46,y:py-.52,z:d/2+.81})}else if((row+col+mi)%3===1)airconUnits.push({x:px,y:py-.79,z:d/2+.27})}
   function addDetailBatch(geometry,mat,items){if(!items.length)return;const mesh=new THREE.InstancedMesh(geometry,mat,items.length),o=new THREE.Object3D();items.forEach((p,i)=>{o.position.set(p.x,p.y,p.z);o.updateMatrix();mesh.setMatrixAt(i,o.matrix)});mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=false;mesh.receiveShadow=true;group.add(mesh)}
   addDetailBatch(new THREE.BoxGeometry(ww+.72,.13,.82),trim,balconyDecks);addDetailBatch(new THREE.BoxGeometry(ww+.67,.055,.07),trim,balconyRails);addDetailBatch(new THREE.BoxGeometry(.055,.46,.055),metal,balconyPosts);addDetailBatch(new THREE.BoxGeometry(.65,.34,.34),metal,airconUnits);
  const floorStep=(h-2.6)/winRows;
@@ -740,7 +809,7 @@ function makeDetailedCityCell(cx,cz,bw,bd,ix,iz){
  }
  const treeCount=theme==='park'||theme==='green'?12:theme==='outer'?5:7;
  makeCityTreeCluster(cx,cz,treeCount,usableW*.42,usableD*.4,ix*3+iz);
- if(theme==='park'||theme==='green'){createStreetBench(cx-usableW*.16,cz+usableD*.18,.25);if((ix+iz)%2===0)createStreetLamp(cx+usableW*.42,cz-usableD*.38,Math.PI*.7)}else if(bw>45&&bd>45){createStreetLamp(cx-usableW*.43,cz+usableD*.41,Math.PI*.22);if(seed>.58)createStreetLamp(cx+usableW*.43,cz-usableD*.4,-Math.PI*.72)}
+ if(theme==='park'||theme==='green'){if(!lowPowerDevice||(ix+iz)%3===0)createStreetBench(cx-usableW*.16,cz+usableD*.18,.25);if((ix+iz)%2===0&&(!lowPowerDevice||(ix+iz)%3===0))createStreetLamp(cx+usableW*.42,cz-usableD*.38,Math.PI*.7)}else if(bw>45&&bd>45&&(!lowPowerDevice||(ix+iz)%3===0)){createStreetLamp(cx-usableW*.43,cz+usableD*.41,Math.PI*.22);if(seed>.58&&!lowPowerDevice)createStreetLamp(cx+usableW*.43,cz-usableD*.4,-Math.PI*.72)}
  if(theme==='residential'&&seed>.35){
   for(let k=-1;k<=1;k++){const x=cx+k*9;box(4,.25,2.4,material(0x8b8b7b),x,.22,cz+usableD*.35);box(.18,1.2,.18,material(0x444c4a),x-1.6,.7,cz+usableD*.35)}
  }
@@ -763,11 +832,11 @@ function buildCitySector(ix,iz,level){
     const seed=Math.abs(Math.sin(ix*71.7+iz*19.3)*10000);
     if(seed%3<1.6){
      const xLine=WORLD.gridX[ix]+WORLD.road*.34,zLine=WORLD.gridZ[iz]+WORLD.road*.34;
-     createCar(c.x,zLine,(seed%2)<1? -Math.PI/2:Math.PI/2,['#b7bcb8','#8e4038','#354a5c','#b9a15f'][Math.floor(seed)%4],{axis:'x',speed:8+(seed%6),dir:(seed%2)<1?1:-1});
+     createCar(c.x,zLine,(seed%2)<1? -Math.PI/2:Math.PI/2,['#b7bcb8','#8e4038','#354a5c','#b9a15f'][Math.floor(seed)%4],{axis:'x',speed:10+(seed%7),dir:(seed%2)<1?1:-1});
     }
     if(seed%4<1.3){
      const z= c.z+(seed%2?12:-12),x=c.x+(seed%3?16:-16);
-     if(!riverBlocks(x,z)&&Math.abs(x)<WORLD.w/2-30&&Math.abs(z)<WORLD.d/2-30){const npc=createPerson(x,z,'civilian');npc.walkSpeed=.85+(seed%7)*.12}
+     if(!riverBlocks(x,z)&&Math.abs(x)<WORLD.w/2-30&&Math.abs(z)<WORLD.d/2-30){const npc=createPerson(x,z,'civilian');npc.walkSpeed=1.3+(seed%7)*.16}
     }
    }
   }
@@ -794,21 +863,30 @@ function disposeCitySector(sector){
  geometries.forEach(g=>g.dispose());textures.forEach(t=>t.dispose());ownedMaterials.forEach(m=>m.dispose());sector.group.clear();
  citySectorCache.delete(sector.key);
 }
+function lowerGridIndex(values,target){
+ let low=0,high=values.length;
+ while(low<high){const mid=(low+high)>>1;if(values[mid]<target)low=mid+1;else high=mid}
+ return low;
+}
 function updateCityStreaming(force=false){
  if(!player||!player.pos)return;
  const now=performance.now();if(!force&&now-lastCityStreamAt<180)return;lastCityStreamAt=now;
  const fx=Math.sin(cameraYaw||0),fz=-Math.cos(cameraYaw||0),wanted=new Map(),queue=[];
- for(let ix=0;ix<WORLD.gridX.length-1;ix++)for(let iz=0;iz<WORLD.gridZ.length-1;iz++){
-  const c=cityCellCenter(ix,iz),dx=c.x-player.pos.x,dz=c.z-player.pos.z,dist=Math.hypot(dx,dz),dot=dist<1?1:(dx*fx+dz*fz)/dist;
-  const behind=dot<-.45&&dist>260;
-  let level=null;if(dist<125&&!behind)level='near';else if(dist<3300&&!behind&&dot>-.72)level='far';
-  const key=cityCellKey(ix,iz),sector=citySectorCache.get(key);
-  if(level)wanted.set(key,level);
-  if(sector&&(!level||sector.level!==level)){
-   disposeCitySector(sector);
-  }
-  if(level&&(!citySectorCache.has(key)||citySectorCache.get(key).level!==level))queue.push({ix,iz,level,dist});
+ const farLimit=lowPowerDevice?2450:3300,extent=farLimit+620;
+ const ix0=Math.max(0,lowerGridIndex(WORLD.gridX,player.pos.x-extent)-1);
+ const ix1=Math.min(WORLD.gridX.length-2,lowerGridIndex(WORLD.gridX,player.pos.x+extent));
+ const iz0=Math.max(0,lowerGridIndex(WORLD.gridZ,player.pos.z-extent)-1);
+ const iz1=Math.min(WORLD.gridZ.length-2,lowerGridIndex(WORLD.gridZ,player.pos.z+extent));
+ for(let ix=ix0;ix<=ix1;ix++)for(let iz=iz0;iz<=iz1;iz++){
+  const c=cityCellCenter(ix,iz),dx=c.x-player.pos.x,dz=c.z-player.pos.z,dist=Math.hypot(dx,dz);
+  if(dist>farLimit+360)continue;
+  const dot=dist<1?1:(dx*fx+dz*fz)/dist,behind=dot<-.45&&dist>260;
+  let level=null;
+  if(dist<125&&!behind)level='near';
+  else if(dist<farLimit&&!behind&&dot>-.72)level='far';
+  if(level){const key=cityCellKey(ix,iz);wanted.set(key,level);if(!citySectorCache.has(key)||citySectorCache.get(key).level!==level)queue.push({ix,iz,level,dist})}
  }
+ for(const [key,sector] of citySectorCache){const needed=wanted.get(key);if(!needed||needed!==sector.level)disposeCitySector(sector)}
  queue.sort((a,b)=>a.dist-b.dist);citySectorQueue.length=0;citySectorQueue.push(...queue);
  const allowance=force?1:(lowPowerDevice?1:3);
  for(let i=0;i<Math.min(allowance,citySectorQueue.length);i++){
@@ -1231,7 +1309,7 @@ function createPerson(x,z,type){
  cylinder(.11,.12,.2,skin,0,1.84,0,g,10);sphere(.245,skin,0,2.08,0,g);sphere(.245,hair,0,2.24,.035,g);addFaceFeatures(g,2.08,skin);
  for(const side of [-1,1]){const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.135,.48,4,8),pants);leg.position.set(side*.17,.58,0);leg.castShadow=true;g.add(leg);limbs.legs.push(leg);box(.28,.14,.42,shoe,side*.17,.12,-.045,g);const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.48,4,8),jacket);arm.position.set(side*.39,1.38,0);arm.rotation.z=side*-.13;arm.castShadow=true;g.add(arm);limbs.arms.push(arm);sphere(.105,skin,side*.4,1.08,0,g)}
  if(type==='contact')box(.7,.075,.42,material(0xceb978),0,1.86,0,g);let weaponMesh=null;if(type==='police'){box(.26,.16,.08,material(0xd9c67a),0,1.62,-.33,g);box(.16,.16,.08,material(0x263c52),-.2,1.45,-.34,g);weaponMesh=new THREE.Group();box(.12,.13,.52,material(0x202829),0,0,-.18,weaponMesh);box(.1,.28,.13,material(0x242b2b),0,-.13,.04,weaponMesh);sphere(.055,material(0x5ec9f4),0,.03,-.43,weaponMesh);weaponMesh.position.set(.5,1.42,-.25);weaponMesh.visible=false;g.add(weaponMesh)}
- const npc={group:g,x,z,type,hp:type==='enemy'?65:100,alive:true,body:torso,walk:Math.random()*6,limbs,weaponMesh,patience:type==='police'?8.5:undefined,homeX:x,homeZ:z,targetX:x,targetZ:z,state:type==='civilian'?'wander':type==='enemy'?'guard':'idle',think:1+Math.random()*3,wait:Math.random()*2,walkSpeed:type==='enemy'?1.7:1,lastAttack:0,missionGuard:false};
+ const npc={group:g,x,z,type,hp:type==='enemy'?65:100,alive:true,body:torso,walk:Math.random()*6,limbs,weaponMesh,patience:type==='police'?8.5:undefined,homeX:x,homeZ:z,targetX:x,targetZ:z,state:type==='civilian'?'wander':type==='enemy'?'guard':'idle',think:1+Math.random()*3,wait:Math.random()*2,walkSpeed:type==='enemy'?2.15:1.45,lastAttack:0,missionGuard:false};
  g.children.forEach(m=>m.userData.npc=npc);pedestrians.push(npc);return npc;
 }
 function createNameTag(text,x,z,color){const cv=document.createElement('canvas');cv.width=256;cv.height=72;const c=cv.getContext('2d');c.fillStyle='rgba(10,16,16,.88)';c.fillRect(4,4,248,64);c.strokeStyle=color;c.lineWidth=4;c.strokeRect(4,4,248,64);c.fillStyle='#f4f1e8';c.font='900 34px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText(text,128,37);const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));tag.position.set(x,3.1,z);tag.scale.set(3.2,.9,1);scene.add(tag);return tag}
@@ -1402,8 +1480,8 @@ function createCar(x,z,yaw,color,opts){
  return car;
 }
 
-for(let i=0;i<5;i++){createCar(-100+i*45,-100,Math.PI/2,['#b7bcb8','#8e4038','#354a5c','#b9a15f','#526b5a'][i],{axis:'x',speed:7+Math.random()*4,dir:1});createCar(-100+i*45,0,-Math.PI/2,['#c3c4bd','#455d68','#a04a3f','#8c958d','#d0b779'][i],{axis:'x',speed:6+Math.random()*4,dir:-1})}
-for(let i=0;i<4;i++){createCar(-120,-82+i*52,0,['#9da9a1','#a84c40','#536d85','#c7b78e'][i],{axis:'z',speed:6+Math.random()*4.5,dir:1});createCar(60,-80+i*50,Math.PI,['#b2b4ad','#475d59','#b6a16c','#8d9496'][i],{axis:'z',speed:6+Math.random()*4.5,dir:-1})}
+for(let i=0;i<5;i++){createCar(-100+i*45,-100,Math.PI/2,['#b7bcb8','#8e4038','#354a5c','#b9a15f','#526b5a'][i],{axis:'x',speed:9+Math.random()*5,dir:1});createCar(-100+i*45,0,-Math.PI/2,['#c3c4bd','#455d68','#a04a3f','#8c958d','#d0b779'][i],{axis:'x',speed:8+Math.random()*5,dir:-1})}
+for(let i=0;i<4;i++){createCar(-120,-82+i*52,0,['#9da9a1','#a84c40','#536d85','#c7b78e'][i],{axis:'z',speed:8+Math.random()*5,dir:1});createCar(60,-80+i*50,Math.PI,['#b2b4ad','#475d59','#b6a16c','#8d9496'][i],{axis:'z',speed:8+Math.random()*5,dir:-1})}
 // Parked cars sit parallel to the curb, outside junctions and crosswalks.
 createCar(-39,-5.08,Math.PI/2,'#d7d1c4',{});
 createCar(-24,-5.08,Math.PI/2,'#374f65',{});
@@ -2139,7 +2217,7 @@ function updatePedestrians(dt){
     if(n.think<=0||Math.hypot(n.targetX-n.group.position.x,n.targetZ-n.group.position.z)<1.2)chooseNpcTarget(n,true);
     n.walkSpeed=3.7;
    }else{
-    if(n.state==='flee'&&dist>17){n.state='wander';n.think=0;n.walkSpeed=1.05}
+    if(n.state==='flee'&&dist>17){n.state='wander';n.think=0;n.walkSpeed=1.5}
     if(n.state==='wander'&&(n.wait<=0)&&(n.think<=0||Math.hypot(n.targetX-n.group.position.x,n.targetZ-n.group.position.z)<.55)){
      n.wait=.65+Math.random()*1.35;chooseNpcTarget(n,false);
     }
@@ -2147,7 +2225,7 @@ function updatePedestrians(dt){
    if(n.state==='wander'||n.state==='flee')moving=moveNpcAgent(n,n.targetX,n.targetZ,n.walkSpeed||.82,dt);
   }else if(n.type==='enemy'){
    if(dist<15){
-    n.state='chase';moving=moveNpcAgent(n,player.pos.x,player.pos.z,2.5,dt);
+    n.state='chase';moving=moveNpcAgent(n,player.pos.x,player.pos.z,3.15,dt);
     if(!player.inCar&&dist<1.65&&performance.now()-n.lastAttack>1350){
      n.lastAttack=performance.now();player.health=Math.max(0,player.health-5);toast('Охранник ударил тебя · −5 HP');updateHUD();
     }
@@ -2156,7 +2234,7 @@ function updatePedestrians(dt){
     if(n.state==='guard'&&(n.think<=0||Math.hypot(n.targetX-n.group.position.x,n.targetZ-n.group.position.z)<.55)){
      n.wait=.4+Math.random()*1.05;chooseNpcTarget(n,false);
     }
-    if(n.wait<=0)moving=moveNpcAgent(n,n.targetX,n.targetZ,.9,dt);
+    if(n.wait<=0)moving=moveNpcAgent(n,n.targetX,n.targetZ,1.25,dt);
    }
   }
   const swing=Math.sin(n.walk*(moving?7.2:2.2))*(moving?.28:.025);
@@ -2778,7 +2856,8 @@ $('struggleAction').addEventListener('click',()=>handleStruggleInput('button'));
  function readMovementInput(){
  const forward=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-mobileMove.y;
  const strafe=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+mobileMove.x;
- const length=Math.hypot(forward,strafe),scale=length>1?1/length:1;
+ const length=Math.hypot(forward,strafe);if(length<.0005)return{forward:0,strafe:0,length:0};
+ const scale=1/length;
  return {forward:forward*scale,strafe:strafe*scale,length:Math.min(1,length)};
 }
 function approachVector(current,target,maxDelta){
@@ -2794,10 +2873,10 @@ function updateOnFootMovement(dt){
  const desired=forward.multiplyScalar(input.forward).add(right.multiplyScalar(input.strafe));
  const moving=input.length>.025;
  const sprint=moving&&!!keys.shift;
- const maxSpeed=sprint?8:5.1;
+ const maxSpeed=sprint?9.6:6.2;
  const target=desired.multiplyScalar(maxSpeed*input.length);
  const directionDot=playerVelocity.lengthSq()>.05&&moving?(playerVelocity.x*target.x+playerVelocity.z*target.z)/(playerVelocity.length()*Math.max(.001,target.length())):1;
- const acceleration=moving?(directionDot<.15?31:20.5):24;
+ const acceleration=moving?(directionDot<.15?36:27):29;
  approachVector(playerVelocity,target,acceleration*dt);
  const moved=movePlayer(playerVelocity.x*dt,playerVelocity.z*dt);
  const blockedX=Math.abs(moved.x-playerVelocity.x*dt)>.002,blockedZ=Math.abs(moved.z-playerVelocity.z*dt)>.002;
@@ -2877,7 +2956,7 @@ function updateGame(dt,now){
  if(player.health<=0){if(arrestStruggle){arrestStruggle=null;$('strugglePanel').style.display='none'}player.health=35;player.money=Math.max(0,player.money-500);player.pos.set(START_POS.x,0,START_POS.z);playerVelocity.set(0,0,0);if(player.inCar){player.inCar.player=false;player.inCar=null}toast('Ты очнулся в клинике. Списано 500 ₽');updateHUD();syncSave();save(true)}
 }
 function updateBullets(dt){for(let i=bullets.length-1;i>=0;i--){const b=bullets[i];b.life-=dt;if(b.life<=0){scene.remove(b.mesh);b.mesh.geometry.dispose();b.mesh.material.dispose();bullets.splice(i,1)}}}
-function animate(now){requestAnimationFrame(animate);const dt=Math.min(.04,(now-lastFrame)/1000||0);lastFrame=now;updateStoreAnimations(dt,now);if(cinematic)updateCutscene(now);else if(started&&!paused)updateGame(dt,now);updateCityStreaming();updateBullets(dt);updateImpactEffects(dt);renderer.render(scene,camera);updateMini()}
+function animate(now){requestAnimationFrame(animate);const dt=Math.min(.08,(now-lastFrame)/1000||0);lastFrame=now;updateStoreAnimations(dt,now);if(cinematic)updateCutscene(now);else if(started&&!paused)updateGame(dt,now);updateCityStreaming();updateBullets(dt);updateImpactEffects(dt);renderer.render(scene,camera);updateMini()}
 requestAnimationFrame(animate);
 function restartGame(){if(!confirm('Начать новую игру с самого начала? Текущий прогресс будет удалён.'))return;try{localStorage.removeItem(saveKey)}catch(error){console.warn('Could not clear game save.',error)}location.reload()}
 function startGame(){if(started)return;started=true;$('startScreen').style.display='none';$('hud').style.display='block';$('mobileControls').style.display=(navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches)?'flex':'none';cameraYaw=-player.yaw;cameraPitch=.19;cameraDistance=7;cameraCurrentDistance=7;playerVelocity.set(0,0,0);playerGroup.position.set(player.pos.x,.14,player.pos.z);playerGroup.rotation.y=player.yaw;if(player.mission!==null)restoreMissionStage();setTargetMarker();updateHUD();
