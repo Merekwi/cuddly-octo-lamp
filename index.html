@@ -363,8 +363,10 @@ const MOSCOW_YAUZA_PATH=[
  {x:2100,z:-2700},{x:1750,z:-2050},{x:1400,z:-1400},{x:1100,z:-800},
  {x:850,z:-250},{x:700,z:250}
 ];
-const MOSCOW_BRIDGE_XS=WORLD.gridX.filter(x=>x>=-25200&&x<=25200&&(Math.abs(x)<=1000||Math.abs(x)%2000<1));
-const MOSCOW_YAUZA_BRIDGES=[{x:9200,z:-15000},{x:5200,z:-7200},{x:2500,z:-3400},{x:1500,z:-1680},{x:1000,z:-580},{x:800,z:-360}];
+const MOSCOW_BRIDGE_XS=WORLD.gridX.filter(x=>x>=-25200&&x<=25200&&(Math.abs(x)<=1000||Math.abs(x)%2000<1)).map(x=>x-2280);
+const MOSCOW_YAUZA_BRIDGES=[{x:9200,z:-15000},{x:5200,z:-7200},{x:2500,z:-3400},{x:1500,z:-1680},{x:1000,z:-580},{x:800,z:-360}].map(p=>({x:p.x-2280,z:p.z+2720}));
+for(const point of MOSCOW_RIVER_PATH){point.x-=2280;point.z+=2720}
+for(const point of MOSCOW_YAUZA_PATH){point.x-=2280;point.z+=2720}
 const MOSCOW_LANDMARK_CELLS={};
 const MOSCOW_CELL_FEATURES=[
  {kind:'moscowCity',x:-7250,z:2750,name:'МОСКВА-СИТИ'},
@@ -647,8 +649,8 @@ function pathDistanceToPoint(points,x,z){
  return best;
 }
 function riverBlocks(x,z){
- const mainPossible=x>=-25230&&x<=25230&&z>=150&&z<=2150;
- const yauzaPossible=x>=650&&x<=17550&&z>=-25230&&z<=275;
+ const mainPossible=x>=-27500&&x<=23100&&z>=2850&&z<=4850;
+ const yauzaPossible=x>=-1650&&x<=15300&&z>=-22500&&z<=3000;
  const main=mainPossible&&pathDistanceToPoint(MOSCOW_RIVER_PATH,x,z)<25.5;
  const yauza=yauzaPossible&&pathDistanceToPoint(MOSCOW_YAUZA_PATH,x,z)<14.5;
  if(!main&&!yauza)return false;
