@@ -541,6 +541,88 @@ function makeMoscowLandmark(kind,cx,cz){
   for(let i=0;i<8;i++){const x=cx-70+i*20;createTree(x,cz+92,.42)}
   return;
  }
+ if(kind==='redSquare'){
+  const paving=material(0xb9a98e),redWall=material(0xa94237),cream=material(0xe4d8c1),greenRoof=material(0x315e4b),goldDome=material(0xd0a345,.38);
+  box(218,.28,190,paving,cx,.14,cz);
+  // GUM occupies the eastern edge: a long arcaded facade facing the open square.
+  box(18,14,124,cream,cx+89,7,cz+2);box(21,.8,127,greenRoof,cx+89,14.4,cz+2);
+  for(let z=cz-55;z<=cz+59;z+=13){
+   box(.6,8,.7,material(0x8c806c),cx+78,4.2,z);
+   box(.7,8,.7,material(0x8c806c),cx+78,4.2,z+5);
+   box(.65,.55,9,cream,cx+78,8.4,z+2.5);
+   box(.25,4.6,4.8,material(0x6d7770),cx+78,10.8,z+2.5);
+  }
+  addSolid(cx+89,cz+2,20,126,15);
+  // Historical Museum closes the northern end of the square.
+  box(80,16,20,redWall,cx,8,cz-80);
+  box(82,1,22,cream,cx,16.5,cz-80);
+  for(let x=cx-34;x<=cx+34;x+=17){
+   box(2.4,6,.45,cream,x,6,cz-69);
+   box(3.1,.65,.6,cream,x,9.5,cz-69);
+  }
+  for(const x of [cx-31,cx,cx+31]){
+   const tower=new THREE.Mesh(new THREE.ConeGeometry(5.2,7,8),redWall);tower.position.set(x,20,cz-80);scene.add(tower);
+   const cap=new THREE.Mesh(new THREE.ConeGeometry(3.8,6,8),greenRoof);cap.position.set(x,26,cz-80);scene.add(cap);
+  }
+  addSolid(cx,cz-80,82,22,18);
+  // St Basil's Cathedral is at the southern end, with seven patterned onion domes.
+  const basilX=cx+62,basilZ=cz+55;
+  box(38,13,31,cream,basilX,6.5,basilZ);
+  box(41,.8,34,redWall,basilX,13.4,basilZ);
+  addSolid(basilX,basilZ,40,34,14);
+  const domes=[[-12,-10,0xc94739],[0,-12,0x2d8464],[12,-9,0x3e68a5],[-13,8,0xd1a33f],[0,10,0xc74a39],[13,8,0x3f815f],[0,-1,0xb7a04d]];
+  for(const [ox,oz,col] of domes){
+   const px=basilX+ox,pz=basilZ+oz;
+   box(7,8,7,material(0xa84538),px,18,pz);
+   cylinder(2.5,3.0,3.8,cream,px,23,pz,null,16);
+   const dome=new THREE.Mesh(new THREE.SphereGeometry(3.35,20,15,0,Math.PI*2,0,Math.PI/1.5),material(col));
+   dome.position.set(px,26,pz);dome.scale.y=1.35;scene.add(dome);
+   for(let band=0;band<3;band++){const stripe=new THREE.Mesh(new THREE.TorusGeometry(3.25,.12,6,24),goldDome);stripe.position.set(px,24.3+band*.6,pz);stripe.scale.y=1.08;scene.add(stripe)}
+   cylinder(.1,.1,2.1,goldDome,px,30.4,pz,null,8);
+   box(.13,1.0,.13,goldDome,px,32,pz);box(.75,.12,.13,goldDome,px,32.15,pz);
+  }
+  // Lenin's Mausoleum sits against the western Kremlin wall.
+  box(31,4,18,material(0x7d7770),cx-88,2,cz+25);
+  box(27,3,14,material(0x4b4d4a),cx-88,5.5,cz+25);
+  box(14,.6,19,material(0x3c3e3b),cx-88,7.3,cz+25);
+  addSolid(cx-88,cz+25,32,19,8);
+  createSign('КРАСНАЯ ПЛОЩАДЬ',cx,cz+91,'#e1c98b');
+  return;
+ }
+ if(kind==='christSavior'){
+  const whiteStone=material(0xe6e1d4),goldDome=material(0xc9a84e,.34),roof=material(0xd3c7b1);
+  box(88,.28,72,material(0x8a9b91),cx,.14,cz);
+  box(55,24,48,whiteStone,cx,12,cz);box(61,1.3,54,roof,cx,24.3,cz);
+  for(const side of [-1,1])for(let i=-1;i<=1;i++){
+   const x=cx+i*16,z=cz+side*25;
+   for(let y=4;y<22;y+=5)box(3.1,.22,.3,roof,x,y,z);
+  }
+  for(const x of [-1,1])for(const z of [-1,1]){
+   const bx=cx+x*22,bz=cz+z*19;
+   box(9,12,9,whiteStone,bx,30,bz);
+   const dome=new THREE.Mesh(new THREE.SphereGeometry(5.1,20,15,0,Math.PI*2,0,Math.PI/1.5),goldDome);dome.position.set(bx,38,bz);dome.scale.y=1.28;scene.add(dome);
+   cylinder(.12,.12,2.7,goldDome,bx,44,bz,null,8);addSolid(bx,bz,9,9,37);
+  }
+  box(23,20,22,whiteStone,cx,34,cz);
+  const mainDome=new THREE.Mesh(new THREE.SphereGeometry(10.2,24,18,0,Math.PI*2,0,Math.PI/1.5),goldDome);mainDome.position.set(cx,48,cz);mainDome.scale.y=1.25;scene.add(mainDome);
+  const cross=new THREE.Group();cross.position.set(cx,61,cz);scene.add(cross);cylinder(.13,.13,4,goldDome,0,0,0,cross,8);box(2.3,.13,.13,goldDome,0,.55,0,cross);
+  for(const x of [-1,1]){box(4,15,4,whiteStone,cx+x*33,7.5,cz+37);box(4.6,.6,4.6,roof,cx+x*33,15.2,cz+37)}
+  addSolid(cx,cz,58,50,24);return;
+ }
+ if(kind==='bolshoi'){
+  const theatreStone=material(0xe5dac7),shadow=material(0x776b5b),theatreRoof=material(0x404a48),goldStatue=material(0xc4a35d);
+  box(112,.25,60,material(0x85887e),cx,.12,cz);
+  box(82,17,34,theatreStone,cx,8.6,cz-2);box(86,1,38,theatreRoof,cx,17.4,cz-2);
+  for(let i=0;i<8;i++){
+   const x=cx-31+i*8.8,col=new THREE.Mesh(new THREE.CylinderGeometry(.72,.86,13,16),theatreStone);
+   col.position.set(x,8.2,cz+16);scene.add(col);
+   box(1.5,.38,1.5,shadow,x,14.9,cz+16);box(1.7,.32,1.7,shadow,x,1.7,cz+16);
+  }
+  box(85,1.1,7,theatreStone,cx,15.6,cz+16);
+  const pediment=new THREE.Mesh(new THREE.ConeGeometry(44,18,3),theatreStone);pediment.position.set(cx,25,cz+15);pediment.rotation.y=Math.PI;pediment.scale.set(1,.48,.24);scene.add(pediment);
+  for(let i=0;i<4;i++){const figure=new THREE.Mesh(new THREE.ConeGeometry(1.4,4,7),goldStatue);figure.position.set(cx-20+i*13,23,cz+14);scene.add(figure)}
+  addSolid(cx,cz-2,84,38,18);return;
+ }
  if(kind==='kremlin'){
   // The fortified ensemble is broad enough to read as the Kremlin from street level.
   box(142,.5,116,material(0xb1a38d),cx,.25,cz);
