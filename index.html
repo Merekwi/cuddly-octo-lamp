@@ -546,25 +546,30 @@ function makeMoscowLandmark(kind,cx,cz){
   addSolid(cx,cz-2,84,38,18);return;
  }
  if(kind==='kremlin'){
-  box(42,.5,34,material(0xb1a38d),cx,.25,cz);
-  // Red defensive walls with a recognizable triangular silhouette and crenellations.
-  const walls=[{x:0,z:-16,w:40,d:1.4},{x:-20,z:0,w:1.4,d:32},{x:20,z:0,w:1.4,d:32},{x:0,z:16,w:40,d:1.4}];
-  walls.forEach(w=>{box(w.w,6,w.d,brick,cx+w.x,3.2,cz+w.z);addSolid(cx+w.x,cz+w.z,w.w,w.d,6.5)});
-  for(const side of [-1,1])for(let i=0;i<12;i++){const x=cx-18+i*3.25;box(.62,.72,1.7,brick,x,6.55,cz+side*16)}
-  for(const x of [-19,19])for(const z of [-15,15]){
-   cylinder(2.25,2.6,8,brick,cx+x,4,cz+z,scene,12);const cap=new THREE.Mesh(new THREE.ConeGeometry(2.15,5,12),material(0x315b48));cap.position.set(cx+x,10.5,cz+z);scene.add(cap);cylinder(.18,.18,1.8,gold,cx+x,13.9,cz+z,scene,8);
+  // The fortified ensemble is broad enough to read as the Kremlin from street level.
+  box(142,.5,116,material(0xb1a38d),cx,.25,cz);
+  const walls=[{x:0,z:-55,w:132,d:3},{x:-66,z:0,w:3,d:108},{x:66,z:0,w:3,d:108},{x:0,z:55,w:132,d:3}];
+  walls.forEach(w=>{box(w.w,9,w.d,brick,cx+w.x,4.6,cz+w.z);addSolid(cx+w.x,cz+w.z,w.w,w.d,9.5)});
+  for(const side of [-1,1])for(let i=0;i<32;i++){const x=cx-64+i*4.12;box(.9,1.0,3.4,brick,x,9.55,cz+side*55)}
+  for(const side of [-1,1])for(let i=0;i<27;i++){const z=cz-52+i*4;box(3.4,1,.9,brick,cx+side*66,9.55,z)}
+  for(const [ox,oz] of [[-66,-55],[66,-55],[-66,55],[66,55]]){
+   cylinder(4.1,4.6,14,brick,cx+ox,7,cz+oz,null,16);
+   const cap=new THREE.Mesh(new THREE.ConeGeometry(4.2,8,12),material(0x315b48));cap.position.set(cx+ox,18,cz+oz);scene.add(cap);
+   cylinder(.22,.22,2.8,gold,cx+ox,23,cz+oz,null,8);
   }
-  // Spasskaya tower, clock face and ruby star.
-  box(5.3,13,5.2,brick,cx+8,7.5,cz+14.2);box(5.8,1.1,5.8,material(0xb99a6d),cx+8,14.2,cz+14.2);
-  const clock=cylinder(1.55,1.55,.22,material(0xe5dfc6),cx+8,10,cz+17.0,scene,32);clock.rotation.x=Math.PI/2;
-  const clockRim=cylinder(1.68,1.68,.16,gold,cx+8,10,cz+17.05,scene,32);clockRim.rotation.x=Math.PI/2;
-  const spire=new THREE.Mesh(new THREE.ConeGeometry(1.7,5.4,4),material(0x315844));spire.position.set(cx+8,18.2,cz+14.2);scene.add(spire);
-  const star=new THREE.Mesh(new THREE.OctahedronGeometry(1.05,0),material(0xc63832));star.position.set(cx+8,21,cz+14.2);scene.add(star);
-  // Cathedral domes and pale facades in the courtyard.
-  for(const [x,z] of [[-8,-5],[1,-6],[-1,5]]){
-   box(7,7,7,stone,cx+x,3.8,cz+z);box(7.5,.7,7.5,material(0xb7a98d),cx+x,7.3,cz+z);
-   const dome=new THREE.Mesh(new THREE.SphereGeometry(2.25,18,12,0,Math.PI*2,0,Math.PI/2),gold);dome.position.set(cx+x,7.7,cz+z);dome.scale.y=1.25;scene.add(dome);
-   cylinder(.12,.12,1.6,gold,cx+x,10.2,cz+z,scene,8);addSolid(cx+x,cz+z,7.5,7.5,9);
+  // Spasskaya Tower with a large clock, tent roof and star.
+  box(12,25,12,brick,cx+23,12.5,cz+47);box(14,2,14,material(0xb99a6d),cx+23,25.5,cz+47);
+  const clock=cylinder(3.4,3.4,.28,material(0xe5dfc6),cx+23,18,cz+53.2,null,32);clock.rotation.x=Math.PI/2;
+  const clockRim=cylinder(3.7,3.7,.2,gold,cx+23,18,cz+53.28,null,32);clockRim.rotation.x=Math.PI/2;
+  const spire=new THREE.Mesh(new THREE.ConeGeometry(4,12,4),material(0x315844));spire.position.set(cx+23,34,cz+47);scene.add(spire);
+  const star=new THREE.Mesh(new THREE.OctahedronGeometry(2.1,0),material(0xc63832));star.position.set(cx+23,42,cz+47);scene.add(star);
+  // Several separate cathedrals with gilded domes inside the walls.
+  const cathedrals=[[-32,-24,20,17],[-2,-20,22,19],[32,-23,18,20],[-25,15,17,15],[10,18,18,16]];
+  for(let i=0;i<cathedrals.length;i++){
+   const [ox,oz,h,w]=cathedrals[i],bx=cx+ox,bz=cz+oz;
+   box(w,h,w,stone,bx,h/2+.45,bz);box(w+1,.75,w+1,material(0xb7a98d),bx,h+.8,bz);
+   const dome=new THREE.Mesh(new THREE.SphereGeometry(w*.34,18,12,0,Math.PI*2,0,Math.PI/2),gold);dome.position.set(bx,h+1,bz);dome.scale.y=1.35;scene.add(dome);
+   cylinder(.13,.13,2.2,gold,bx,h+4,bz,null,8);addSolid(bx,bz,w,w,h+1);
   }
   return;
  }
