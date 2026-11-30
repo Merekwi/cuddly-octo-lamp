@@ -486,6 +486,10 @@ for(const f of MOSCOW_CELL_FEATURES){
  const compact={kolomenskoye:{x:1250,z:8500},tsaritsyno:{x:1750,z:9500},strogino:{x:-9250,z:-2750},krylatskoye:{x:-9250,z:1250}}[f.kind];
  if(compact)Object.assign(f,compact);
 }
+for(const area of MOSCOW_AREAS){
+ const compact={КОЛОМЕНСКОЕ:{x:1250,z:8500},ЦАРИЦЫНО:{x:1750,z:9500},СТРОГИНО:{x:-9250,z:-2750},КРЫЛАТСКОЕ:{x:-9250,z:1250}}[area.name];
+ if(compact)Object.assign(area,compact);
+}
 MOSCOW_AREAS.splice(0,MOSCOW_AREAS.length,...MOSCOW_AREAS.filter(a=>Math.abs(a.x)<=9800&&Math.abs(a.z)<=9800));
 POLICE_DISTRICTS.splice(0,POLICE_DISTRICTS.length,...POLICE_DISTRICTS.filter(d=>Math.abs(d.x)<=9800&&Math.abs(d.z)<=9800));
 MOSCOW_CELL_FEATURES.push({kind:'redSquare',x:-1750,z:2750,name:'КРАСНАЯ ПЛОЩАДЬ'},{kind:'christSavior',x:-3250,z:3750,name:'ХРАМ ХРИСТА СПАСИТЕЛЯ'},{kind:'bolshoi',x:-2250,z:1750,name:'БОЛЬШОЙ ТЕАТР'});
@@ -971,7 +975,7 @@ function makeCity(){
 }
 function createMoscowRingRoads(){
  const center={x:-2250,z:2750};
- const rings=[{r:1350,w:18},{r:2900,w:22},{r:5600,w:28},{r:9500,w:34}];
+ const rings=[{r:1350,w:18},{r:2900,w:22},{r:5600,w:28},{r:7200,w:32}];
  for(const item of rings){
   const road=new THREE.Mesh(new THREE.RingGeometry(item.r-item.w/2,item.r+item.w/2,256),mats.road);road.rotation.x=-Math.PI/2;road.position.set(center.x,.095,center.z);road.receiveShadow=true;scene.add(road);
   const marking=new THREE.Mesh(new THREE.RingGeometry(item.r-.32,item.r+.32,256),mats.line);marking.rotation.x=-Math.PI/2;marking.position.set(center.x,.16,center.z);scene.add(marking);
@@ -1698,7 +1702,7 @@ function createCar(x,z,yaw,color,opts){
  opts=opts||{};
  const g=new THREE.Group();g.position.set(x,.13,z);g.rotation.y=yaw;scene.add(g);
  const fleet=['sedan','hatchback','wagon','suv','taxi','van','sport','minibus'];
- const model=opts.model||(opts.police?'suv':fleet[(Math.abs(Math.floor(x*7+z*13))+cars.length*3)%fleet.length]);
+ const model=opts.model||(opts.police?'suv':opts.personal?'sedan':fleet[(Math.abs(Math.floor(x*7+z*13))+cars.length*3)%fleet.length]);
  const specs={
   sedan:{length:2.34,width:1.78,roof:1.57,ground:.43},
   hatchback:{length:2.18,width:1.73,roof:1.52,ground:.43},
@@ -1853,7 +1857,7 @@ function createCar(x,z,yaw,color,opts){
   return door;
  }
  const doors=[makeDoor(-1),makeDoor(1)];
- const car={group:g,x,z,yaw,speed:opts.speed||0,axis:opts.axis||'parked',dir:opts.dir||1,trafficId:cars.length,color,model,player:false,personal:!!opts.personal,police:!!opts.police,halfW:W/2+.38,halfL:L+.35,health:opts.personal?(Number.isFinite(Number(saved.carHealth))?THREE.MathUtils.clamp(Number(saved.carHealth),0,100):100):100,alive:true,doors,wheels,sirenMaterials,sirenPhase:Math.random()*Math.PI*2,cruiseSpeed:opts.speed||0,laneX:x,laneZ:z,steer:0,aiBlockedFor:0,impactCooldown:0,impactFlash:0,angularVelocity:0,driver:null,aiStolen:false};
+ const car={group:g,x,z,yaw,speed:opts.speed||0,axis:opts.axis||'parked',dir:opts.dir||1,trafficId:cars.length,color,model,player:false,personal:!!opts.personal,police:!!opts.police,halfW:W/2+.38,halfL:L+.12,health:opts.personal?(Number.isFinite(Number(saved.carHealth))?THREE.MathUtils.clamp(Number(saved.carHealth),0,100):100):100,alive:true,doors,wheels,sirenMaterials,sirenPhase:Math.random()*Math.PI*2,cruiseSpeed:opts.speed||0,laneX:x,laneZ:z,steer:0,aiBlockedFor:0,impactCooldown:0,impactFlash:0,angularVelocity:0,driver:null,aiStolen:false};
  cars.push(car);
  if(!opts.personal&&!opts.police){
   const driver=createPerson(x,z,'civilian');pedestrians.pop();scene.remove(driver.group);g.add(driver.group);
@@ -2480,7 +2484,7 @@ function osmTilePump(){
  }
 }
 function drawOSMRaster(ctx,width,height,left,top,viewW,viewH){
- const zoom=viewW>10000?13:17,n=2**zoom,R=6378137,lat=OSM_MAP_CONFIG.lat*Math.PI/180;
+ const zoom=viewW>10000?12:16,n=2**zoom,R=6378137,lat=OSM_MAP_CONFIG.lat*Math.PI/180;
  const originX=(OSM_MAP_CONFIG.lon+180)/360*n*256;
  const originY=(1-Math.asinh(Math.tan(lat))/Math.PI)/2*n*256;
  const ppm=256*n/(2*Math.PI*R*Math.cos(lat));
@@ -2518,7 +2522,7 @@ function drawMap(ctx,width,height,local=false){
  }
  // Boulevard, Garden and Third Transport Rings are centred on the Kremlin.
  ctx.strokeStyle='#9c8b69';ctx.lineWidth=Math.max(1.3,width*18/viewW);ctx.setLineDash(local?[3,3]:[8,7]);
- for(const radius of [1350,2900,5600,9500]){ctx.beginPath();ctx.arc(mapX(-2250),mapZ(2750),radius*sx,0,Math.PI*2);ctx.stroke()}ctx.setLineDash([]);
+ for(const radius of [1350,2900,5600,7200]){ctx.beginPath();ctx.arc(mapX(-2250),mapZ(2750),radius*sx,0,Math.PI*2);ctx.stroke()}ctx.setLineDash([]);
  MOSCOW_BRIDGE_XS.forEach(x=>{ctx.fillStyle='#8d918a';ctx.fillRect(mapX(x)-7*sx,mapZ(riverZAt(x))-13*sz,14*sx,26*sz)});
  // Major roads and the regular city grid stop at the hand-built station district.
  const roadSegmentsForX=x=>x>=THREE_STATIONS_ZONE.minX&&x<=THREE_STATIONS_ZONE.maxX?[[-WORLD.d/2,THREE_STATIONS_ZONE.minZ],[THREE_STATIONS_ZONE.maxZ,WORLD.d/2]]:[[-WORLD.d/2,WORLD.d/2]];
@@ -2543,7 +2547,7 @@ function drawMap(ctx,width,height,local=false){
  if(!local){
   ctx.textBaseline='middle';ctx.font='900 '+Math.max(8,width/60)+'px Arial';ctx.fillStyle='#315c40';
   ctx.fillText('МОСКВА-СИТИ',mapX(-7250),mapZ(2750)-12);ctx.fillText('КРЕМЛЬ',mapX(-2250),mapZ(2750)-15);ctx.fillText('ЗАРЯДЬЕ',mapX(-1750),mapZ(3250)-12);
-  ctx.fillText('ВДНХ',mapX(-1250),mapZ(-5750)-12);ctx.fillText('ЛУЖНИКИ',mapX(-6250),mapZ(6750)-12);ctx.fillText('МКАД',mapX(18000),mapZ(2750));
+  ctx.fillText('ВДНХ',mapX(-1250),mapZ(-5750)-12);ctx.fillText('ЛУЖНИКИ',mapX(-6250),mapZ(6750)-12);ctx.fillText('ВНЕШНИЙ ОБХОД',mapX(8500),mapZ(2750));
   MOSCOW_AREAS.forEach(area=>{ctx.fillStyle='#3f5047';ctx.font='800 '+Math.max(7,width/105)+'px Arial';ctx.fillText(area.name,mapX(area.x),mapZ(area.z))});
  }
  // Markers, current route and active police hardware.
