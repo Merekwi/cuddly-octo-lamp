@@ -1694,75 +1694,173 @@ function updateCarActions(dt){
  return false;
 }
 function createCar(x,z,yaw,color,opts){
- opts=opts||{};const g=new THREE.Group();g.position.set(x,.13,z);g.rotation.y=yaw;scene.add(g);
- const body=new THREE.MeshStandardMaterial({color,metalness:.48,roughness:.32}),paintDark=material(0x263033,.42),glass=new THREE.MeshStandardMaterial({color:0x243b46,metalness:.28,roughness:.18}),rubber=new THREE.MeshStandardMaterial({color:0x171a1b,roughness:.94}),chrome=new THREE.MeshStandardMaterial({color:0x9da5a4,metalness:.82,roughness:.24}),lamp=new THREE.MeshStandardMaterial({color:0xf4e7bd,emissive:0xbba16d,emissiveIntensity:.22,roughness:.22}),tail=new THREE.MeshStandardMaterial({color:0x9e2724,emissive:0x4c0805,emissiveIntensity:.25}),plate=material(0xdedbd0);
- const parts={body:[],dark:[],glass:[],chrome:[],lamp:[],tail:[],plate:[],red:[],blue:[],stripe:[],accent:[]};
- const add=(type,x,y,z,w,h,d,rx=0,ry=0,rz=0)=>parts[type].push({x,y,z,w,h,d,rx,ry,rz});
- function boxBatch(type,mat){
-  const list=parts[type];if(!list.length)return;
-  const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),mat,list.length),dummy=new THREE.Object3D();
-  list.forEach((p,i)=>{dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(p.rx,p.ry,p.rz);dummy.scale.set(p.w,p.h,p.d);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix)});
-  mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;mesh.receiveShadow=true;g.add(mesh);
+ opts=opts||{};
+ const g=new THREE.Group();g.position.set(x,.13,z);g.rotation.y=yaw;scene.add(g);
+ const fleet=['sedan','hatchback','wagon','suv','taxi','van','sport','minibus'];
+ const model=opts.model||(opts.police?'suv':fleet[(Math.abs(Math.floor(x*7+z*13))+cars.length*3)%fleet.length]);
+ const specs={
+  sedan:{length:2.34,width:1.78,roof:1.57,ground:.43},
+  hatchback:{length:2.18,width:1.73,roof:1.52,ground:.43},
+  wagon:{length:2.47,width:1.8,roof:1.62,ground:.44},
+  suv:{length:2.55,width:1.92,roof:1.88,ground:.5},
+  taxi:{length:2.35,width:1.82,roof:1.58,ground:.43},
+  van:{length:2.72,width:1.96,roof:2.0,ground:.5},
+  sport:{length:2.35,width:1.88,roof:1.39,ground:.39},
+  minibus:{length:2.85,width:2.02,roof:2.05,ground:.5}
+ }[model]||{length:2.34,width:1.78,roof:1.57,ground:.43};
+ const L=specs.length,W=specs.width,H=specs.roof;
+ const paint=new THREE.MeshPhysicalMaterial({color:color||0x68747a,metalness:.62,roughness:.27,clearcoat:.92,clearcoatRoughness:.22});
+ const trim=new THREE.MeshStandardMaterial({color:0x20282a,metalness:.38,roughness:.48});
+ const rubber=new THREE.MeshStandardMaterial({color:0x151819,roughness:.92});
+ const rim=new THREE.MeshStandardMaterial({color:0xaeb8b7,metalness:.88,roughness:.22});
+ const glass=new THREE.MeshPhysicalMaterial({color:0x203742,metalness:.24,roughness:.13,clearcoat:.8,transparent:true,opacity:.93,side:THREE.DoubleSide});
+ const chrome=new THREE.MeshStandardMaterial({color:0xb8c1be,metalness:.9,roughness:.2});
+ const lamp=new THREE.MeshStandardMaterial({color:0xf9edce,emissive:0xffe6a8,emissiveIntensity:.42,roughness:.2});
+ const redLamp=new THREE.MeshStandardMaterial({color:0xb92427,emissive:0x560709,emissiveIntensity:.4,roughness:.25});
+ // A bevelled extruded profile gives every vehicle its own hood, cabin and rear overhang.
+ const profile=new THREE.Shape();
+ profile.moveTo(-L,.43);profile.lineTo(-L*.98,.88);profile.lineTo(-L*.83,1.07);
+ profile.lineTo(-L*.53,1.13);profile.lineTo(-L*.33,H);profile.lineTo(L*.19,H);
+ profile.lineTo(L*.45,1.17);profile.lineTo(L*.78,1.1);profile.lineTo(L,.82);profile.lineTo(L,.48);profile.closePath();
+ const bodyGeometry=new THREE.ExtrudeGeometry(profile,{depth:W,steps:1,bevelEnabled:true,bevelSegments:2,bevelSize:.035,bevelThickness:.035,curveSegments:5});
+ bodyGeometry.translate(0,0,-W/2);
+ const body=new THREE.Mesh(bodyGeometry,paint);body.rotation.y=Math.PI/2;body.castShadow=true;body.receiveShadow=true;g.add(body);
+ // Separate side glass panels, black window surrounds and visible door shut-lines.
+ for(const side of [-1,1]){
+  const sideX=side*(W/2+.025);
+  box(.035,.43,.83,glass,sideX,1.39,-.56,g);
+  box(.035,.43,.7,glass,sideX,1.39,.45,g);
+  box(.055,.48,.07,trim,sideX,1.39,-1.03,g);
+  box(.055,.48,.07,trim,sideX,1.39,-.09,g);
+  box(.055,.48,.07,trim,sideX,1.39,.83,g);
+  box(.035,.035,L*.72,chrome,sideX,1.11,0,g);
+  box(.035,.035,L*.58,chrome,sideX,.59,0,g);
+  box(.14,.08,.23,trim,sideX*1.04,1.26,-.98,g);
+  box(.22,.045,.18,chrome,sideX*1.05,1.23,-.98,g);
+  box(.035,.65,.025,trim,sideX,.87,-.25,g);
+  box(.035,.65,.025,trim,sideX,.87,.65,g);
  }
- // One batch per material keeps the detailed body inexpensive to render.
- add('body',0,.78,0,2.12,.62,4.35);
- add('body',0,1.08,-1.54,2.02,.30,1.18);add('body',0,1.04,1.55,1.98,.27,.92);
- const model=opts.model||(['sedan','hatchback','suv','wagon','taxi','van'][(Math.abs(Math.floor(x*7+z*13))+cars.length*3)%6]);
- const roofDims=model==='van'?[1.78,.27,2.85,1.95]:model==='suv'?[1.76,.25,2.55,1.98]:model==='hatchback'?[1.62,.2,1.75,1.83]:model==='wagon'?[1.68,.2,2.65,1.84]:[1.68,.22,2.3,1.9];
- add('body',0,roofDims[3],-.05,roofDims[0],roofDims[1],roofDims[2]);
- if(model==='suv'||model==='van'){add('body',0,1.12,.02,2.16,.22,3.55);add('dark',0,2.12,-.05,1.4,.1,1.8)}
- if(model==='hatchback')add('body',0,1.2,1.55,1.94,.3,.78);
- if(model==='wagon')add('body',0,1.15,.85,1.94,.24,1.3);
- if(model==='van'){add('body',0,1.32,.15,2.04,.28,2.75);add('glass',0,1.68,1.53,1.55,.38,.07)}
+ // Slanted front and rear screens.
+ const windscreen=new THREE.Mesh(new THREE.PlaneGeometry(W*.78,.46),glass);
+ windscreen.position.set(0,1.36,-L*.35);windscreen.rotation.x=-.24;g.add(windscreen);
+ const rearScreen=new THREE.Mesh(new THREE.PlaneGeometry(W*.76,.4),glass);
+ rearScreen.position.set(0,1.34,L*.57);rearScreen.rotation.x=Math.PI+.2;g.add(rearScreen);
+ box(W*.58,.18,.72,trim,0,1.12,-.14,g);
+ // Bumpers, grille, license plates and separate head / tail lamp assemblies.
+ const frontZ=-L-.045,rearZ=L+.045;
+ box(W*.94,.18,.24,chrome,0,.54,frontZ,g);
+ box(W*.95,.18,.23,trim,0,.5,rearZ,g);
+ box(W*.47,.31,.06,trim,0,.84,frontZ-.035,g);
+ for(let i=0;i<5;i++)box(.035,.24,.065,chrome,(i-2)*.11,.84,frontZ-.07,g);
+ box(.58,.14,.05,material(0xdadbd3),0,.68,frontZ-.075,g);
+ box(.58,.14,.05,material(0xdadbd3),0,.68,rearZ+.075,g);
+ for(const side of [-1,1]){
+  box(.38,.17,.065,lamp,side*W*.33,.91,frontZ-.075,g);
+  box(.31,.18,.065,redLamp,side*W*.34,.9,rearZ+.045,g);
+  box(.16,.09,.07,chrome,side*W*.27,.66,frontZ-.06,g);
+  box(.18,.08,.07,chrome,side*W*.28,.66,rearZ+.06,g);
+  box(.07,.46,.12,trim,side*(W/2+.1),1.16,-.74,g);
+ }
+ // Sports coupe: low splitter and raised rear spoiler.
+ if(model==='sport'){
+  box(W*.82,.09,.34,trim,0,.54,frontZ-.13,g);
+  box(W*.9,.09,.2,trim,0,.66,rearZ+.13,g);
+  for(const side of [-1,1])box(.075,.52,.08,trim,side*W*.32,1.08,rearZ-.36,g);
+  box(W*.72,.09,.2,paint,0,1.54,rearZ-.34,g);
+ }
+ // Utility roof rails and taller body trim.
+ if(model==='suv'||model==='van'||model==='minibus'){
+  for(const side of [-1,1]){
+   box(.09,.08,L*.73,chrome,side*W*.48,H+.03,0,g);
+   box(.1,.26,.1,trim,side*W*.48,H-.02,-L*.25,g);
+   box(.1,.26,.1,trim,side*W*.48,H-.02,L*.25,g);
+  }
+  box(W*.88,.12,.08,trim,0,.72,frontZ-.02,g);
+ }
+ if(model==='hatchback')box(W*.7,.1,.16,trim,0,1.47,rearZ-.14,g);
+ if(model==='wagon')box(W*.72,.08,.14,chrome,0,H+.02,L*.18,g);
+ // A restrained pair of racing stripes on performance paint.
+ if(model==='sport'){
+  for(const side of [-1,1]){
+   box(.11,.025,L*.48,material(0xece9df),side*.17,1.48,-.08,g);
+   box(.07,.025,L*.4,material(0xece9df),side*.17,1.48,-1.72,g);
+  }
+ }
+ // Designed markings: taxi checks, delivery livery and police service graphics.
  if(model==='taxi'){
-  add('accent',0,1.97,-.12,.72,.08,.28);
-  for(const sx of [-1,1])for(let k=0;k<4;k++)add('stripe',sx*1.075,.94,-1.15+k*.7,.035,.23,.48);
+  const taxiYellow=new THREE.MeshStandardMaterial({color:0xf1c62b,metalness:.18,roughness:.48});
+  for(const side of [-1,1])for(let n=0;n<8;n++){
+   const z=-.93+n*.27;
+   box(.045,.18,.25,n%2===0?trim:taxiYellow,side*(W/2+.055),1.015,z,g);
+  }
+  const labelCanvas=document.createElement('canvas');labelCanvas.width=512;labelCanvas.height=128;
+  const lc=labelCanvas.getContext('2d');lc.fillStyle='#f2c92c';lc.fillRect(0,0,512,128);
+  lc.fillStyle='#171c1d';lc.font='900 48px Arial';lc.textAlign='center';lc.textBaseline='middle';lc.fillText('ТАКСИ · МОСКВА',256,65);
+  const decalMat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(labelCanvas),side:THREE.DoubleSide});
+  for(const side of [-1,1]){
+   const decal=new THREE.Mesh(new THREE.PlaneGeometry(1.05,.28),decalMat);
+   decal.position.set(side*(W/2+.061),1.29,.05);decal.rotation.y=side*Math.PI/2;g.add(decal);
+  }
+  box(.68,.16,.25,taxiYellow,0,H+.05,0,g);box(.42,.035,.12,trim,0,H+.15,0,g);
  }
- if(opts.livery==='sport'||model==='hatchback')for(const sx of [-1,1])add('stripe',sx*1.08,.82,0,.035,.13,2.55);
- if(model==='suv'||model==='wagon'||model==='van')for(const sx of [-.62,.62])add('chrome',sx,2.18,-.05,.08,.08,2.35);
- for(const sx of [-1,1]){
-  // Rear quarter of each side stays fixed; the front door is a separate hinged mesh.
-  add('body',sx*.82,1.1,.63,.075,.78,1.05);
-  add('glass',sx*.866,1.66,.63,.052,.39,.88);
-  add('body',sx*.87,1.52,-1.02,.07,.52,.055);add('body',sx*.87,1.52,.34,.07,.52,.055);
-  add('body',sx*.9,1.34,-.12,.08,.23,.1);
-  add('body',sx*1.02,1.48,-1.05,.23,.12,.22);add('body',sx*1.02,1.48,1.02,.23,.12,.22);
-  add('chrome',sx*1.065,1.05,-.45,.52,.07,.08);add('chrome',sx*1.065,1.05,.55,.52,.07,.08);add('chrome',sx*1.075,1.16,-.02,.32,.09,.08);
+ if(model==='van'||model==='minibus'){
+  const graphic=document.createElement('canvas');graphic.width=512;graphic.height=160;
+  const gc=graphic.getContext('2d');gc.fillStyle=model==='van'?'#f0a52e':'#236d83';gc.fillRect(0,0,512,160);
+  gc.fillStyle='#ffffff';gc.font='900 46px Arial';gc.textAlign='center';gc.textBaseline='middle';gc.fillText(model==='van'?'ДОСТАВКА':'ГОРОДСКОЙ МАРШРУТ',256,80);
+  const decalMat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(graphic),side:THREE.DoubleSide});
+  for(const side of [-1,1]){
+   const decal=new THREE.Mesh(new THREE.PlaneGeometry(1.5,.48),decalMat);
+   decal.position.set(side*(W/2+.04),1.12,.1);decal.rotation.y=side*Math.PI/2;g.add(decal);
+  }
  }
- add('glass',0,1.54,-1.12,1.42,.56,.08,-.28);add('glass',0,1.53,.94,1.38,.5,.08,.25);
- add('dark',0,1.38,-.12,.28,.18,.12);
- add('chrome',0,.61,-2.19,2.08,.16,.22);add('chrome',0,.61,2.19,2.08,.16,.22);
- add('dark',0,.79,-2.205,.86,.26,.08);
- for(let i=0;i<5;i++)add('chrome',(i-2)*.16,.79,-2.25,.07,.2,.035);
- for(const sx of [-1,1]){
-  add('lamp',sx*.69,.91,-2.22,.48,.27,.08);add('tail',sx*.72,.91,2.19,.42,.22,.075);add('dark',sx*.7,.63,2.2,.22,.09,.06);
+ let sirenMaterials=null;
+ if(opts.police){
+  for(const side of [-1,1]){
+   box(.05,.34,1.6,material(0x183a68),side*(W/2+.06),.98,.08,g);
+  }
+  const bar=new THREE.Group();bar.position.set(0,H+.12,-.05);g.add(bar);
+  box(.92,.12,.26,trim,0,0,0,bar);
+  const red=new THREE.MeshStandardMaterial({color:0xe33036,emissive:0x9b0505,emissiveIntensity:.8});
+  const blue=new THREE.MeshStandardMaterial({color:0x2764df,emissive:0x102eab,emissiveIntensity:.8});
+  box(.38,.18,.24,red,-.25,.1,0,bar);box(.38,.18,.24,blue,.25,.1,0,bar);
+  sirenMaterials={red,blue};
+  const labelCanvas=document.createElement('canvas');labelCanvas.width=512;labelCanvas.height=128;
+  const lc=labelCanvas.getContext('2d');lc.fillStyle='#173963';lc.fillRect(0,0,512,128);
+  lc.fillStyle='#ffffff';lc.font='900 48px Arial';lc.textAlign='center';lc.textBaseline='middle';lc.fillText('ПОЛИЦИЯ',256,65);
+  const decalMat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(labelCanvas),side:THREE.DoubleSide});
+  for(const side of [-1,1]){
+   const decal=new THREE.Mesh(new THREE.PlaneGeometry(1.15,.28),decalMat);
+   decal.position.set(side*(W/2+.065),1.3,.05);decal.rotation.y=side*Math.PI/2;g.add(decal);
+  }
  }
- add('plate',0,.73,-2.27,.64,.16,.055);add('plate',0,.73,2.27,.64,.16,.055);
- if(opts.police){add('dark',0,2.18,-.05,1.14,.15,.38);add('red',-.28,2.3,-.05,.42,.13,.25);add('blue',.28,2.3,-.05,.42,.13,.25);for(const sx of [-1,1])add('stripe',sx*1.08,1.03,0,.04,.32,2.8)}
- boxBatch('body',body);boxBatch('dark',paintDark);boxBatch('glass',glass);boxBatch('chrome',chrome);boxBatch('lamp',lamp);boxBatch('tail',tail);boxBatch('plate',plate);
- const stripeMat=new THREE.MeshStandardMaterial({color:opts.police?0xe8e8e4:(model==='taxi'?0x202323:(opts.livery==='sport'?0xe5e8e5:0xb6b8b2)),metalness:.28,roughness:.48});
- const accentMat=new THREE.MeshStandardMaterial({color:model==='taxi'?0xf1c52c:0x202a2b,metalness:.42,roughness:.38});
- boxBatch('stripe',stripeMat);boxBatch('accent',accentMat);
- if(model==='taxi'){box(.72,.18,.28,material(0xf1c52c),0,2.08,-.05,g);box(.54,.035,.08,material(0x202323),0,2.18,-.05,g)}
- if(model==='van')for(const sx of [-1,1])box(.045,.5,.75,glass,sx*1.02,1.55,.8,g);
- let sirenMaterials=null;if(opts.police){const redMat=new THREE.MeshStandardMaterial({color:0xd52e2e,emissive:0x9a0808,emissiveIntensity:.75}),blueMat=new THREE.MeshStandardMaterial({color:0x245bdd,emissive:0x061d9a,emissiveIntensity:.75});boxBatch('red',redMat);boxBatch('blue',blueMat);sirenMaterials={red:redMat,blue:blueMat}}
- function wheelBatch(radius,width,mat,offset){
-  const mesh=new THREE.InstancedMesh(new THREE.CylinderGeometry(radius,radius,width,20),mat,4),dummy=new THREE.Object3D();let i=0;
-  for(const sx of [-1,1])for(const sz of [-1,1]){dummy.position.set(sx*offset,.47,sz*1.39);dummy.rotation.set(0,0,Math.PI/2);dummy.updateMatrix();mesh.setMatrixAt(i++,dummy.matrix)}
-  mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;mesh.receiveShadow=true;g.add(mesh);
+ // Four independent wheels with rubber tyres, machined alloy rims, hubs and brake rings.
+ const wheels=[];
+ for(const side of [-1,1])for(const axle of [-1,1]){
+  const wheel=new THREE.Group();wheel.position.set(side*(W/2+.035),specs.ground,axle*L*.59);g.add(wheel);
+  const tyre=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.27,24,1),rubber);tyre.rotation.z=Math.PI/2;tyre.castShadow=true;wheel.add(tyre);
+  const alloy=new THREE.Mesh(new THREE.CylinderGeometry(.255,.255,.285,20,1),rim);alloy.rotation.z=Math.PI/2;wheel.add(alloy);
+  const hub=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.3,14),chrome);hub.rotation.z=Math.PI/2;wheel.add(hub);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.20,.025,6,20),chrome);ring.rotation.y=Math.PI/2;wheel.add(ring);
+  for(let bolt=0;bolt<5;bolt++){const a=bolt*Math.PI*2/5;const stud=new THREE.Mesh(new THREE.SphereGeometry(.025,6,5),trim);stud.position.set(0,Math.sin(a)*.15,Math.cos(a)*.15);wheel.add(stud)}
+  wheels.push(wheel);
  }
- wheelBatch(.43,.32,rubber,1.03);wheelBatch(.235,.34,chrome,1.205);wheelBatch(.09,.36,paintDark,1.225);
+ // Driver / passenger doors are real hinges and remain compatible with current interaction code.
  function makeDoor(side){
-  const door=new THREE.Group();door.position.set(side*.84,0,-1.03);g.add(door);
-  box(.075,.78,1.08,body,0,1.1,.54,door);
-  box(.052,.39,.9,glass,side*.012,1.66,.54,door);
-  box(.09,.045,.22,chrome,side*.045,1.34,.95,door);
-  box(.06,.055,.2,chrome,side*.04,1.36,.12,door);
+  const door=new THREE.Group();door.position.set(side*(W/2+.025),.72,-.18);g.add(door);
+  box(.05,.65,.96,paint,0,0,0,door);box(.055,.32,.78,glass,side*.008,.43,-.04,door);
+  box(.07,.045,.2,chrome,side*.04,.12,.28,door);
   return door;
  }
  const doors=[makeDoor(-1),makeDoor(1)];
- const car={group:g,x,z,yaw,speed:opts.speed||0,model,axis:opts.axis||'parked',dir:opts.dir||1,trafficId:cars.length,color,player:false,personal:!!opts.personal,police:!!opts.police,halfW:model==='van'?1.48:model==='suv'?1.45:1.38,halfL:model==='van'?2.65:model==='wagon'?2.48:2.34,health:opts.personal?(Number.isFinite(Number(saved.carHealth))?THREE.MathUtils.clamp(Number(saved.carHealth),0,100):100):100,alive:true,doors,sirenMaterials,sirenPhase:Math.random()*Math.PI*2,cruiseSpeed:opts.speed||0,laneX:x,laneZ:z,steer:0,aiBlockedFor:0,impactCooldown:0,impactFlash:0,angularVelocity:0,driver:null,aiStolen:false};cars.push(car);
- if(!opts.personal&&!opts.police){const driver=createPerson(x,z,'civilian');pedestrians.pop();scene.remove(driver.group);g.add(driver.group);driver.group.position.set(-.49,.22,.12);driver.group.rotation.y=0;driver.group.scale.set(.75,.75,.75);driver.type='driver';driver.inVehicle=true;driver.state='driving';driver.limbs.legs[0].rotation.x=1.04;driver.limbs.legs[1].rotation.x=1.04;driver.limbs.arms[0].rotation.x=-.28;driver.limbs.arms[1].rotation.x=-.28;car.driver=driver;}
+ const car={group:g,x,z,yaw,speed:opts.speed||0,axis:opts.axis||'parked',dir:opts.dir||1,trafficId:cars.length,color,model,player:false,personal:!!opts.personal,police:!!opts.police,halfW:W/2+.38,halfL:L+.35,health:opts.personal?(Number.isFinite(Number(saved.carHealth))?THREE.MathUtils.clamp(Number(saved.carHealth),0,100):100):100,alive:true,doors,wheels,sirenMaterials,sirenPhase:Math.random()*Math.PI*2,cruiseSpeed:opts.speed||0,laneX:x,laneZ:z,steer:0,aiBlockedFor:0,impactCooldown:0,impactFlash:0,angularVelocity:0,driver:null,aiStolen:false};
+ cars.push(car);
+ if(!opts.personal&&!opts.police){
+  const driver=createPerson(x,z,'civilian');pedestrians.pop();scene.remove(driver.group);g.add(driver.group);
+  driver.group.position.set(-.49,.22,.12);driver.group.rotation.y=0;driver.group.scale.set(.75,.75,.75);
+  driver.type='driver';driver.inVehicle=true;driver.state='driving';
+  driver.limbs.legs[0].rotation.x=1.04;driver.limbs.legs[1].rotation.x=1.04;
+  driver.limbs.arms[0].rotation.x=-.28;driver.limbs.arms[1].rotation.x=-.28;car.driver=driver;
+ }
  return car;
 }
 
@@ -2004,6 +2102,7 @@ function moveCar(c,dx,dz,newYaw){
   else{resolveVehicleImpact(c,nx,nz,nyaw);collided=true;break}
  }
  c.group.position.set(c.x,.13,c.z);c.group.rotation.y=c.yaw;
+ if(c.wheels&&distance>.0001){const spin=distance/.43*(Math.sign(dx||dz)||1);for(const wheel of c.wheels)wheel.rotation.x+=spin}
  return !collided;
 }
 function nearPos(pos,p,r){return Math.hypot(pos.x-p.x,pos.z-p.z)<r}
