@@ -1102,7 +1102,7 @@ function buildCitySector(ix,iz,level){
     const seed=Math.abs(Math.sin(ix*71.7+iz*19.3)*10000);
     if(seed%3<1.6){
      const xLine=WORLD.gridX[ix]+WORLD.road*.34,zLine=WORLD.gridZ[iz]+WORLD.road*.34;
-     createCar(c.x,zLine,(seed%2)<1? -Math.PI/2:Math.PI/2,['#b7bcb8','#8e4038','#354a5c','#b9a15f'][Math.floor(seed)%4],{axis:'x',speed:10+(seed%7),dir:(seed%2)<1?1:-1});
+     createCar(c.x,zLine,(seed%2)<1? -Math.PI/2:Math.PI/2,['#b7bcb8','#8e4038','#354a5c','#b9a15f','#526b5a','#c3c4bd','#455d68','#a04a3f','#e3dfd3','#353a3d','#c4a26c','#2b5266'][Math.floor(seed)%12],{axis:'x',speed:10+(seed%7),dir:(seed%2)<1?1:-1});
     }
     if(seed%4<1.3){
      const z= c.z+(seed%2?12:-12),x=c.x+(seed%3?16:-16);
