@@ -204,7 +204,7 @@
 <script type="module">
 import * as THREE from 'three';
 const $=id=>document.getElementById(id);
-const canvas=$('game3d'),mini=$('minimap'),mctx=mini.getContext('2d');
+const canvas=$('game3d'),mini=$('minimap'),mctx=mini.getContext('2d');canvas.tabIndex=0;canvas.setAttribute('aria-label','Игровой мир GTA MOSCOW STORY. Управление персонажем: WASD.');
 let renderer,scene,camera,clock;
 const lowPowerDevice=matchMedia('(pointer:coarse)').matches||innerWidth<760;
 try{
@@ -1366,7 +1366,7 @@ function requestGamePointerLock(){
  if(!started||cinematic||paused||shopOpen||phoneOpen||matchMedia('(pointer:coarse)').matches||document.pointerLockElement===canvas||!canvas.requestPointerLock)return;
  try{const result=canvas.requestPointerLock();if(result&&result.catch)result.catch(()=>toast('Не удалось захватить мышь. Кликни по игровому миру ещё раз.'))}catch(e){toast('Кликни по игровому миру, чтобы захватить мышь.')}
 }
-canvas.addEventListener('click',requestGamePointerLock);
+canvas.addEventListener('click',()=>{if(started&&!paused&&!cinematic)canvas.focus({preventScroll:true});requestGamePointerLock()});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('wheel',e=>{if(!started||paused||cinematic)return;e.preventDefault();cameraDistance=THREE.MathUtils.clamp(cameraDistance+Math.sign(e.deltaY)*.48,4.8,9.2)},{passive:false});
 canvas.addEventListener('pointerdown',e=>{
@@ -2959,7 +2959,7 @@ function updateBullets(dt){for(let i=bullets.length-1;i>=0;i--){const b=bullets[
 function animate(now){requestAnimationFrame(animate);const dt=Math.min(.08,(now-lastFrame)/1000||0);lastFrame=now;updateStoreAnimations(dt,now);if(cinematic)updateCutscene(now);else if(started&&!paused)updateGame(dt,now);updateCityStreaming();updateBullets(dt);updateImpactEffects(dt);renderer.render(scene,camera);updateMini()}
 requestAnimationFrame(animate);
 function restartGame(){if(!confirm('Начать новую игру с самого начала? Текущий прогресс будет удалён.'))return;try{localStorage.removeItem(saveKey)}catch(error){console.warn('Could not clear game save.',error)}location.reload()}
-function startGame(){if(started)return;started=true;$('startScreen').style.display='none';$('hud').style.display='block';$('mobileControls').style.display=(navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches)?'flex':'none';cameraYaw=-player.yaw;cameraPitch=.19;cameraDistance=7;cameraCurrentDistance=7;playerVelocity.set(0,0,0);playerGroup.position.set(player.pos.x,.14,player.pos.z);playerGroup.rotation.y=player.yaw;if(player.mission!==null)restoreMissionStage();setTargetMarker();updateHUD();
+function startGame(){if(started)return;started=true;$('startScreen').style.display='none';$('hud').style.display='block';$('mobileControls').style.display=(navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches)?'flex':'none';canvas.focus({preventScroll:true});cameraYaw=-player.yaw;cameraPitch=.19;cameraDistance=7;cameraCurrentDistance=7;playerVelocity.set(0,0,0);playerGroup.position.set(player.pos.x,.14,player.pos.z);playerGroup.rotation.y=player.yaw;if(player.mission!==null)restoreMissionStage();setTargetMarker();updateHUD();
  const firstArrival=!saved.prologueSeen&&player.done===0&&player.mission===null&&nearPos(player.pos,shopPoints.mission,12);
  if(firstArrival){saved.prologueSeen=true;syncSave();save(true);playCutscene('ПЕРВЫЕ ЧАСЫ В МОСКВЕ',[{speaker:'РАССКАЗЧИК · 06:17',text:'Поезд давно ушёл. Ты стоишь на привокзальной площади с рюкзаком, двумя с половиной тысячами рублей и адресом на обороте старого билета. Москва встречает тебя серым небом, запахом мокрого асфальта и шумом первых автобусов.'},{speaker:'РАССКАЗЧИК',text:'Ты приехал не за приключениями. Нужны работа, комната и возможность продержаться хотя бы до конца недели. Дома остались обещания, которые больше никто не собирается выполнять. В телефоне всего один контакт: Лёха.'},{speaker:'СООБЩЕНИЕ · ЛЁХА',text:'«Я у бокового входа, возле остановки. Куртка коричневая. Не бери такси, тут рядом. И не связывайся с парнями у чёрной машины, пока не поговорим».'},{speaker:'РАССКАЗЧИК',text:'В сообщении нет объяснений. Только точка на карте и имя человека, которого ты знаешь всего по нескольким телефонным разговорам. Рюкзак тяжёлый, денег немного, а город уже живёт своей жизнью.'}],()=>{toast('Лёха ждёт у вокзала. Подойди к нему и нажми E.')});}
  else{saved.prologueSeen=true;syncSave();save(true);if(player.mission!==null)toast(player.stage===0?'Задание восстановлено. Продолжай с отмеченной точки.':'Доставка восстановлена. Следуй к месту назначения.');else if(player.done===0)toast('История уже началась. Найди Лёху у привокзальной площади.');else if(player.done<missions.length)toast('Сохранение загружено. Лёха ждёт у вокзала.');else toast('Сохранение загружено. Основная история пройдена.');}
@@ -3000,7 +3000,7 @@ function keyUp(e){
  const fallback=String(e.key||'').toLowerCase();
  if(fallback!==k)keys[fallback]=false;
 }
-addEventListener('keydown',keyDown);addEventListener('keyup',keyUp);addEventListener('blur',()=>{Object.keys(keys).forEach(k=>keys[k]=false);resetVirtualStick();touchLookPointer=null});
+window.addEventListener('keydown',keyDown,{capture:true});window.addEventListener('keyup',keyUp,{capture:true});window.addEventListener('blur',()=>{Object.keys(keys).forEach(k=>keys[k]=false);resetVirtualStick();touchLookPointer=null});
 document.querySelectorAll('[data-key]').forEach(btn=>{let activeKey=null;const down=e=>{e.preventDefault();activeKey=player.inCar?' ':'shift';keys[activeKey]=true;btn.classList.add('active')},up=e=>{e.preventDefault();if(activeKey!==null)keys[activeKey]=false;activeKey=null;btn.classList.remove('active')};btn.addEventListener('pointerdown',down);['pointerup','pointercancel','pointerleave'].forEach(ev=>btn.addEventListener(ev,up))});
 const moveStick=$('moveStick'),stickKnob=$('stickKnob');
 function updateVirtualStick(e){
@@ -3018,6 +3018,6 @@ $('touchAim').addEventListener('pointerdown',e=>{e.preventDefault();if(!player.i
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight,false)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&started&&!paused&&!cinematic){paused=true;$('pauseScreen').style.display='flex';syncSave();save(true)}});
 setInterval(()=>{if(started&&!paused){syncSave();save(true)}},15000);
-ensureSafePlayerSpawn();playerGroup.position.set(player.pos.x,.14,player.pos.z);try{updateCityStreaming(true)}catch(error){console.error('Initial city sector load failed; continuing with streamed fallback.',error)}updateAtmosphere();updateHUD();if(player.mission!==null)setTargetMarker();refreshGun();cameraYaw=-player.yaw;updateThirdPersonCamera(1);window.__GTA_MODULE_READY__=true;</script>
+try{updateCityStreaming(true)}catch(error){console.error('Initial city sector load failed; continuing with streamed fallback.',error)}ensureSafePlayerSpawn();playerGroup.position.set(player.pos.x,.14,player.pos.z);updateAtmosphere();updateHUD();if(player.mission!==null)setTargetMarker();refreshGun();cameraYaw=-player.yaw;updateThirdPersonCamera(1);window.__GTA_MODULE_READY__=true;</script>
 </body>
 </html>
