@@ -140,7 +140,7 @@ const canvas=$('game3d'),mini=$('minimap'),mctx=mini.getContext('2d');
 let renderer,scene,camera,clock,composer=null,bokehPass=null;
 const lowPowerDevice=matchMedia('(pointer:coarse)').matches||innerWidth<760;
 try{
- renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance',precision:'highp'});
+ renderer=new THREE.WebGLRenderer({canvas,antialias:!lowPowerDevice,alpha:false,powerPreference:'high-performance',precision:'highp'});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,lowPowerDevice?1.05:1.45));renderer.setSize(innerWidth,innerHeight,false);
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.sortObjects=true;
@@ -148,18 +148,19 @@ try{
 scene=new THREE.Scene();scene.background=new THREE.Color(0x9aaeb5);scene.fog=new THREE.Fog(0x9aaeb5,300,4200);
 camera=new THREE.PerspectiveCamera(66,innerWidth/innerHeight,.1,32000);camera.position.set(0,18,28);
 if(!lowPowerDevice){
- try{
-  const [composerModule,renderModule,bokehModule,outputModule]=await Promise.all([
-   import('three/addons/postprocessing/EffectComposer.js'),
-   import('three/addons/postprocessing/RenderPass.js'),
-   import('three/addons/postprocessing/BokehPass.js'),
-   import('three/addons/postprocessing/OutputPass.js')
-  ]);
-  composer=new composerModule.EffectComposer(renderer);
-  composer.addPass(new renderModule.RenderPass(scene,camera));
-  bokehPass=new bokehModule.BokehPass(scene,camera,{focus:7.5,aperture:0.018,maxblur:0.006,width:innerWidth,height:innerHeight});
-  composer.addPass(bokehPass);composer.addPass(new outputModule.OutputPass());composer.setSize(innerWidth,innerHeight);
- }catch(e){composer=null;bokehPass=null;console.warn('Depth-of-field disabled; continuing with standard renderer.',e)}
+ Promise.all([
+  import('three/addons/postprocessing/EffectComposer.js'),
+  import('three/addons/postprocessing/RenderPass.js'),
+  import('three/addons/postprocessing/BokehPass.js'),
+  import('three/addons/postprocessing/OutputPass.js')
+ ]).then(([composerModule,renderModule,bokehModule,outputModule])=>{
+  if(!renderer||!scene||!camera)return;
+  const nextComposer=new composerModule.EffectComposer(renderer);
+  nextComposer.addPass(new renderModule.RenderPass(scene,camera));
+  const nextBokeh=new bokehModule.BokehPass(scene,camera,{focus:7.5,aperture:0.018,maxblur:0.006,width:innerWidth,height:innerHeight});
+  nextComposer.addPass(nextBokeh);nextComposer.addPass(new outputModule.OutputPass());nextComposer.setSize(innerWidth,innerHeight);
+  composer=nextComposer;bokehPass=nextBokeh;
+ }).catch(error=>{composer=null;bokehPass=null;console.warn('Depth-of-field unavailable; standard renderer remains active.',error)});
 }
 const hemi=new THREE.HemisphereLight(0xdfe8ee,0x394237,1.75);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xffe5c2,2.25);sun.position.set(-65,95,50);sun.target.position.set(0,0,0);scene.add(sun.target);sun.castShadow=true;sun.shadow.mapSize.set(matchMedia('(pointer:coarse)').matches?768:1024,matchMedia('(pointer:coarse)').matches?768:1024);sun.shadow.camera.left=-145;sun.shadow.camera.right=145;sun.shadow.camera.top=130;sun.shadow.camera.bottom=-130;sun.shadow.camera.near=1;sun.shadow.camera.far=260;sun.shadow.bias=-.00018;sun.shadow.normalBias=.035;sun.shadow.radius=4;scene.add(sun);
