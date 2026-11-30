@@ -1815,7 +1815,6 @@ function createCar(x,z,yaw,color,opts){
  // Separate side glass panels, black window surrounds and visible door shut-lines.
  for(const side of [-1,1]){
   const sideX=side*(W/2+.025);
-  box(.035,.43,.83,glass,sideX,1.39,-.56,g);
   box(.035,.43,.7,glass,sideX,1.39,.45,g);
   box(.055,.48,.07,trim,sideX,1.39,-1.03,g);
   box(.055,.48,.07,trim,sideX,1.39,-.09,g);
@@ -1923,7 +1922,7 @@ function createCar(x,z,yaw,color,opts){
  // Four independent wheels with rubber tyres, machined alloy rims, hubs and brake rings.
  const wheels=[];
  for(const side of [-1,1])for(const axle of [-1,1]){
-  const wheel=new THREE.Group();wheel.position.set(side*(W/2+.035),specs.ground,axle*L*.59);g.add(wheel);
+  const wheel=new THREE.Group();wheel.position.set(side*(W/2+.035),specs.ground-.13,axle*L*.59);g.add(wheel);
   const tyre=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.27,24,1),rubber);tyre.rotation.z=Math.PI/2;tyre.castShadow=true;wheel.add(tyre);
   const alloy=new THREE.Mesh(new THREE.CylinderGeometry(.255,.255,.285,20,1),rim);alloy.rotation.z=Math.PI/2;wheel.add(alloy);
   const hub=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.3,14),chrome);hub.rotation.z=Math.PI/2;wheel.add(hub);
