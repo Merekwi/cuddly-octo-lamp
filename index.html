@@ -752,20 +752,65 @@ function createRailTerminal(kind,cx,cz,w,d,facing){
  addSolid(cx,cz,w+7,d+8,105);return g;
 }
 function createRailYard(){
- const ballast=material(0x696d68),steel=material(0x424d4d,.48),sleeper=material(0x4b4035);
+ const ballast=material(0x696d68),steel=material(0x424d4d,.48),sleeper=material(0x4b4035),platform=material(0xb8b4a6),canopy=material(0x59625e);
  box(760,.16,700,ballast,180,.1,-650);
- const trackXs=[-35,45,125,205,285,365,445],ties=[],dummy=new THREE.Object3D();
- for(const x of trackXs){for(let z=-315;z>=-970;z-=7)ties.push({x,z});for(const dx of [-1.15,1.15])box(.28,.24,670,steel,x+dx,.25,-642.5)}
- const tieMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(7,.17,.85),sleeper,ties.length);
+ // Closely spaced paired tracks with island platforms between each pair.
+ const platformCenters=Array.from({length:12},(_,i)=>-140+i*40),trackXs=platformCenters.flatMap(x=>[x-5.5,x+5.5]);
+ const ties=[],dummy=new THREE.Object3D();
+ for(const x of trackXs){
+  for(let z=-390;z>=-890;z-=7)ties.push({x,z});
+  for(const dx of [-1.15,1.15])box(.28,.24,510,steel,x+dx,.25,-640);
+ }
+ const tieMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(6,.17,.85),sleeper,ties.length);
  ties.forEach((v,i)=>{dummy.position.set(v.x,.18,v.z);dummy.updateMatrix();tieMesh.setMatrixAt(i,dummy.matrix)});
  tieMesh.instanceMatrix.needsUpdate=true;tieMesh.castShadow=false;tieMesh.receiveShadow=false;scene.add(tieMesh);
- for(const x of [85,245,405]){
-  box(10,.55,630,material(0xb8b4a6),x,.36,-640);box(11,.16,630,material(0xddd7c7),x,.72,-640);
-  for(let z=-390;z>-940;z-=48){cylinder(.09,.12,8,material(0x4a5452),x-5.3,4.2,z,null,8);box(10.5,.16,.16,material(0x444c49),x,.24,z,null)}
+ for(const x of platformCenters){
+  box(8,.55,510,platform,x,.36,-640);
+  box(9,.16,510,material(0xddd7c7),x,.72,-640);
+  box(9.2,.12,510,material(0x747f79),x,.84,-640);
+  // Platform canopy and repeated columns along the passenger side.
+  box(9.5,.3,470,canopy,x,5.9,-640);
+  for(let z=-405;z>=-875;z-=42){
+   for(const side of [-1,1])box(.18,5.1,.18,material(0x46514d),x+side*4.35,3.1,z);
+   box(9.2,.12,.18,material(0x46514d),x,5.65,z);
+   box(9,.12,.16,material(0x444c49),x,.24,z);
+  }
+  // A simple bench and a departure board make the islands legible from street level.
+  box(3.4,.16,.55,material(0x765e43),x,1.0,-430);
+  box(.18,2.1,.18,material(0x444f4b),x-3.6,1.6,-440);
+  box(.18,2.1,.18,material(0x444f4b),x+3.6,1.6,-440);
+  box(7.2,.18,.2,material(0x283431),x,2.7,-440);
  }
- box(500,.7,8,material(0x777d79),190,11.2,-455);box(500,7.5,.55,material(0x53615e),190,7.2,-459);
+ // A stationary electric commuter train on one of the central tracks.
+ const train=new THREE.Group();train.position.set(14,0,0);scene.add(train);
+ const trainBody=material(0xd8d9d0),trainLower=material(0x28604e),trainRoof=material(0x424b48),trainGlass=new THREE.MeshStandardMaterial({color:0x29444b,metalness:.24,roughness:.24});
+ for(let car=0;car<4;car++){
+  const z=-520-car*29;
+  box(3.45,3.55,26,trainBody,0,2.35,z,train);
+  box(3.5,.72,26.1,trainLower,0,.92,z,train);
+  box(3.55,.25,26.2,trainRoof,0,4.22,z,train);
+  box(3.1,.12,25.7,material(0x343d3b),0,4.38,z,train);
+  for(let side of [-1,1]){
+   box(.08,1.25,22.3,trainGlass,side*1.76,2.85,z,train);
+   for(let k=0;k<5;k++){
+    box(.12,1.5,.16,material(0x68716b),side*1.82,2.85,z-10.4+k*5.2,train);
+   }
+   box(.12,2.45,1.45,trainLower,side*1.82,2.45,z+9.5,train);
+  }
+  box(2.4,.18,.16,material(0x78847c),0,1.35,z-12.8,train);
+ }
+ // The head car is marked with a destination panel and paired headlights.
+ box(3.4,1.2,.35,trainLower,0,2.25,-506.6,train);
+ box(2.5,.75,.12,trainGlass,0,3.05,-506.82,train);
+ for(const x of [-1.05,1.05])sphere(.16,material(0xf0e4b7),x,1.95,-506.9,train);
+ const board=document.createElement('canvas');board.width=640;board.height=120;const bc=board.getContext('2d');bc.fillStyle='#1d493c';bc.fillRect(0,0,640,120);bc.fillStyle='#f0eee2';bc.font='900 58px Arial';bc.textAlign='center';bc.textBaseline='middle';bc.fillText('МОСКВА · ЯРОСЛАВСКИЙ ВОКЗАЛ',320,62);
+ const boardTex=new THREE.CanvasTexture(board),boardMesh=new THREE.Mesh(new THREE.PlaneGeometry(2.7,.5),new THREE.MeshBasicMaterial({map:boardTex,toneMapped:false}));boardMesh.position.set(0,3.75,-506.9);train.add(boardMesh);
+ // A covered pedestrian bridge links the platforms beyond the terminal concourses.
+ box(500,.7,8,material(0x777d79),190,11.2,-455);
+ box(500,7.5,.55,material(0x53615e),190,7.2,-459);
  for(const x of [-55,435]){box(4,12,4,material(0x8c938a),x,6,-455);box(5,.7,5,material(0x384744),x,12.1,-455)}
 }
+
 function createLeningradskayaHotel(){
  const g=new THREE.Group();g.position.set(-285,0,-675);scene.add(g);
  const stone=material(0xd8cfb9),trim=material(0xa99a7c),roof=material(0x414947);
