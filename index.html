@@ -142,7 +142,7 @@ const lowPowerDevice=matchMedia('(pointer:coarse)').matches||innerWidth<760;
 try{
  renderer=new THREE.WebGLRenderer({canvas,antialias:!lowPowerDevice,alpha:false,powerPreference:'high-performance',precision:'highp'});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,lowPowerDevice?1.05:1.45));renderer.setSize(innerWidth,innerHeight,false);
- renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
+ renderer.shadowMap.enabled=!lowPowerDevice;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.sortObjects=true;
 }catch(e){$('startScreen').innerHTML='<div class="start-card"><h2>Нужен браузер с поддержкой WebGL</h2><p class="start-copy">Открой игру в актуальном Chrome или Firefox и включи аппаратное ускорение.</p></div>';throw e}
 scene=new THREE.Scene();scene.background=new THREE.Color(0x9aaeb5);scene.fog=new THREE.Fog(0x9aaeb5,300,4200);
@@ -163,7 +163,7 @@ if(!lowPowerDevice){
  }).catch(error=>{composer=null;bokehPass=null;console.warn('Depth-of-field unavailable; standard renderer remains active.',error)});
 }
 const hemi=new THREE.HemisphereLight(0xdfe8ee,0x394237,1.75);scene.add(hemi);
-const sun=new THREE.DirectionalLight(0xffe5c2,2.25);sun.position.set(-65,95,50);sun.target.position.set(0,0,0);scene.add(sun.target);sun.castShadow=true;sun.shadow.mapSize.set(matchMedia('(pointer:coarse)').matches?768:1024,matchMedia('(pointer:coarse)').matches?768:1024);sun.shadow.camera.left=-145;sun.shadow.camera.right=145;sun.shadow.camera.top=130;sun.shadow.camera.bottom=-130;sun.shadow.camera.near=1;sun.shadow.camera.far=260;sun.shadow.bias=-.00018;sun.shadow.normalBias=.035;sun.shadow.radius=4;scene.add(sun);
+const sun=new THREE.DirectionalLight(0xffe5c2,2.25);sun.position.set(-65,95,50);sun.target.position.set(0,0,0);scene.add(sun.target);sun.castShadow=!lowPowerDevice;sun.shadow.mapSize.set(lowPowerDevice?512:1024,lowPowerDevice?512:1024);sun.shadow.camera.left=-145;sun.shadow.camera.right=145;sun.shadow.camera.top=130;sun.shadow.camera.bottom=-130;sun.shadow.camera.near=1;sun.shadow.camera.far=260;sun.shadow.bias=-.00018;sun.shadow.normalBias=.035;sun.shadow.radius=4;scene.add(sun);
 function makeSkyDome(){
  const cv=document.createElement('canvas');cv.width=1024;cv.height=512;const c=cv.getContext('2d');
  const grad=c.createLinearGradient(0,0,0,512);grad.addColorStop(0,'#526b85');grad.addColorStop(.42,'#8fa7b2');grad.addColorStop(.78,'#c4c4b7');grad.addColorStop(1,'#e1c5a1');c.fillStyle=grad;c.fillRect(0,0,1024,512);
@@ -2064,7 +2064,9 @@ function drawMap(ctx,width,height,local=false){
  ctx.save();ctx.translate(px,pz);ctx.rotate(-angle);ctx.fillStyle='#c8f05a';ctx.beginPath();ctx.moveTo(0,-Math.max(6,width/75));ctx.lineTo(Math.max(4,width/150),Math.max(4,width/140));ctx.lineTo(-Math.max(4,width/150),Math.max(4,width/140));ctx.closePath();ctx.fill();ctx.restore();
  ctx.strokeStyle='#fff8';ctx.lineWidth=1;ctx.strokeRect(.5,.5,width-1,height-1);
 }
-function updateMini(){
+let lastMiniRenderAt=0;
+function updateMini(now=performance.now()){
+ if(now-lastMiniRenderAt<140)return;lastMiniRenderAt=now;
  drawMap(mctx,220,220,true);
  if(mapOpen){const full=$('worldMap'),ctx=full.getContext('2d');drawMap(ctx,full.width,full.height)}
  if(performance.now()>nextNavigationUIAt){updateNavigationUI();nextNavigationUIAt=performance.now()+350}
@@ -2895,6 +2897,6 @@ $('touchAim').addEventListener('pointerdown',e=>{e.preventDefault();if(!player.i
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight,false);if(composer)composer.setSize(innerWidth,innerHeight)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&started&&!paused&&!cinematic){paused=true;$('pauseScreen').style.display='flex';syncSave();save(true)}});
 setInterval(()=>{if(started&&!paused){syncSave();save(true)}},15000);
-ensureSafePlayerSpawn();playerGroup.position.set(player.pos.x,.14,player.pos.z);updateCityStreaming(true);updateAtmosphere();updateHUD();if(player.mission!==null)setTargetMarker();refreshGun();cameraYaw=-player.yaw;updateThirdPersonCamera(1);window.__GTA_MODULE_READY__=true;</script>
+ensureSafePlayerSpawn();playerGroup.position.set(player.pos.x,.14,player.pos.z);try{updateCityStreaming(true)}catch(error){console.error('Initial city sector load failed; continuing with streamed fallback.',error)}updateAtmosphere();updateHUD();if(player.mission!==null)setTargetMarker();refreshGun();cameraYaw=-player.yaw;updateThirdPersonCamera(1);window.__GTA_MODULE_READY__=true;</script>
 </body>
 </html>
