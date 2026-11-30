@@ -135,10 +135,6 @@
 </script>
 <script type="module">
 import * as THREE from 'three';
-import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
-import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
-import {BokehPass} from 'three/addons/postprocessing/BokehPass.js';
-import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 const $=id=>document.getElementById(id);
 const canvas=$('game3d'),mini=$('minimap'),mctx=mini.getContext('2d');
 let renderer,scene,camera,clock,composer=null,bokehPass=null;
@@ -151,7 +147,20 @@ try{
 }catch(e){$('startScreen').innerHTML='<div class="start-card"><h2>Нужен браузер с поддержкой WebGL</h2><p class="start-copy">Открой игру в актуальном Chrome или Firefox и включи аппаратное ускорение.</p></div>';throw e}
 scene=new THREE.Scene();scene.background=new THREE.Color(0x9aaeb5);scene.fog=new THREE.Fog(0x9aaeb5,300,4200);
 camera=new THREE.PerspectiveCamera(66,innerWidth/innerHeight,.1,32000);camera.position.set(0,18,28);
-if(!lowPowerDevice){try{composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));bokehPass=new BokehPass(scene,camera,{focus:7.5,aperture:0.018,maxblur:0.006,width:innerWidth,height:innerHeight});composer.addPass(bokehPass);composer.addPass(new OutputPass());composer.setSize(innerWidth,innerHeight)}catch(e){composer=null;bokehPass=null}}
+if(!lowPowerDevice){
+ try{
+  const [composerModule,renderModule,bokehModule,outputModule]=await Promise.all([
+   import('three/addons/postprocessing/EffectComposer.js'),
+   import('three/addons/postprocessing/RenderPass.js'),
+   import('three/addons/postprocessing/BokehPass.js'),
+   import('three/addons/postprocessing/OutputPass.js')
+  ]);
+  composer=new composerModule.EffectComposer(renderer);
+  composer.addPass(new renderModule.RenderPass(scene,camera));
+  bokehPass=new bokehModule.BokehPass(scene,camera,{focus:7.5,aperture:0.018,maxblur:0.006,width:innerWidth,height:innerHeight});
+  composer.addPass(bokehPass);composer.addPass(new outputModule.OutputPass());composer.setSize(innerWidth,innerHeight);
+ }catch(e){composer=null;bokehPass=null;console.warn('Depth-of-field disabled; continuing with standard renderer.',e)}
+}
 const hemi=new THREE.HemisphereLight(0xdfe8ee,0x394237,1.75);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xffe5c2,2.25);sun.position.set(-65,95,50);sun.target.position.set(0,0,0);scene.add(sun.target);sun.castShadow=true;sun.shadow.mapSize.set(matchMedia('(pointer:coarse)').matches?768:1024,matchMedia('(pointer:coarse)').matches?768:1024);sun.shadow.camera.left=-145;sun.shadow.camera.right=145;sun.shadow.camera.top=130;sun.shadow.camera.bottom=-130;sun.shadow.camera.near=1;sun.shadow.camera.far=260;sun.shadow.bias=-.00018;sun.shadow.normalBias=.035;sun.shadow.radius=4;scene.add(sun);
 function makeSkyDome(){
@@ -599,6 +608,12 @@ const brandedStores=[
  {id:'fitservice',brand:'FIT SERVICE',x:-80,z:32,kind:'garage',bg:'#24292c',accent:'#f28a34',offers:[]},
  {id:'medsi',brand:'МЕДСИ',x:-80,z:-18,kind:'clinic',bg:'#147b79',accent:'#c5eee5',offers:[]}
 ];
+// Store service coordinates exist before their visual sectors are streamed in.
+for(const store of brandedStores){
+ store.entry={x:store.x,z:store.z+8.25};
+ store.counter={x:store.x+2.6,z:store.z+2.05};
+ store.inside=false;store.group=null;store.interiorGroup=null;store.staff=null;
+}
 const citySectorCache=new Map(),citySectorQueue=[];
 let cityBuildGroup=null,lastCityStreamAt=0,cityBuildSerial=0;
 const rawSceneAdd=scene.add.bind(scene);
@@ -801,7 +816,7 @@ function updateCityStreaming(force=false){
   if(level&&(!citySectorCache.has(key)||citySectorCache.get(key).level!==level))queue.push({ix,iz,level,dist});
  }
  queue.sort((a,b)=>a.dist-b.dist);citySectorQueue.length=0;citySectorQueue.push(...queue);
- const allowance=force?8:1;
+ const allowance=force?1:(lowPowerDevice?1:3);
  for(let i=0;i<Math.min(allowance,citySectorQueue.length);i++){
   const item=citySectorQueue[i];if(!citySectorCache.has(cityCellKey(item.ix,item.iz)))buildCitySector(item.ix,item.iz,item.level);
  }
@@ -2849,7 +2864,7 @@ function updateGame(dt,now){
  if(player.health<=0){if(arrestStruggle){arrestStruggle=null;$('strugglePanel').style.display='none'}player.health=35;player.money=Math.max(0,player.money-500);player.pos.set(START_POS.x,0,START_POS.z);playerVelocity.set(0,0,0);if(player.inCar){player.inCar.player=false;player.inCar=null}toast('Ты очнулся в клинике. Списано 500 ₽');updateHUD();syncSave();save(true)}
 }
 function updateBullets(dt){for(let i=bullets.length-1;i>=0;i--){const b=bullets[i];b.life-=dt;if(b.life<=0){scene.remove(b.mesh);b.mesh.geometry.dispose();b.mesh.material.dispose();bullets.splice(i,1)}}}
-function animate(now){requestAnimationFrame(animate);const dt=Math.min(.04,(now-lastFrame)/1000||0);lastFrame=now;updateStoreAnimations(dt,now);if(cinematic)updateCutscene(now);else if(started&&!paused)updateGame(dt,now);updateCityStreaming();updateBullets(dt);updateImpactEffects(dt);if(composer)composer.render();else renderer.render(scene,camera);updateMini()}
+function animate(now){requestAnimationFrame(animate);const dt=Math.min(.04,(now-lastFrame)/1000||0);lastFrame=now;updateStoreAnimations(dt,now);if(cinematic)updateCutscene(now);else if(started&&!paused)updateGame(dt,now);updateCityStreaming();updateBullets(dt);updateImpactEffects(dt);if(composer){try{composer.render()}catch(error){console.warn('Postprocessing failed; switching to standard renderer.',error);composer=null;bokehPass=null;renderer.render(scene,camera)}}else renderer.render(scene,camera);updateMini()}
 requestAnimationFrame(animate);
 function startGame(){if(started)return;started=true;$('startScreen').style.display='none';$('hud').style.display='block';$('mobileControls').style.display=(navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches)?'flex':'none';cameraYaw=-player.yaw;cameraPitch=.19;cameraDistance=7;cameraCurrentDistance=7;playerVelocity.set(0,0,0);playerGroup.position.set(player.pos.x,.14,player.pos.z);playerGroup.rotation.y=player.yaw;if(player.mission!==null)restoreMissionStage();setTargetMarker();updateHUD();
  const firstArrival=!saved.prologueSeen&&player.done===0&&player.mission===null&&nearPos(player.pos,shopPoints.mission,12);
