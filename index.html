@@ -728,7 +728,7 @@ function makeMoscowLandmark(kind,cx,cz){
    const finial=new THREE.Mesh(new THREE.ConeGeometry(.3,.9,8),gold);finial.position.set(.45,2.6,0);figure.add(finial);
   }
   // Main pavilion with a broad portico, pediment, columns and gold roof sculpture.
-  box(64,13,31,marble,cx,6.5,cz-88);box(68,1.4,34,cream,cx,13.8,cz-88);
+  box(64,13,31,marble,cx,6.5,cz-88);box(68,1.4,34,cream,cx,13.8,cz-88);addSolid(cx,cz-88,65,32,15);
   for(let i=0;i<10;i++){const x=cx-27+i*6;const col=new THREE.Mesh(new THREE.CylinderGeometry(.7,.9,10,16),cream);col.position.set(x,7,cz-71);scene.add(col)}
   const pediment=new THREE.Mesh(new THREE.ConeGeometry(36,13,3),cream);pediment.position.set(cx,21,cz-71);pediment.rotation.y=Math.PI;pediment.scale.set(1,.52,.24);scene.add(pediment);
   const pavilionDome=new THREE.Mesh(new THREE.SphereGeometry(5,18,12,0,Math.PI*2,0,Math.PI/2),gold);pavilionDome.position.set(cx,18,cz-88);pavilionDome.scale.y=1.3;scene.add(pavilionDome);
@@ -738,6 +738,7 @@ function makeMoscowLandmark(kind,cx,cz){
    if(Math.abs(x-cx)<42)continue;
    box(17,9,18,material(i%2?0xcbbda1:0xd9d2c2),x,4.5,cz-20+(i%2)*30);
    box(18,.8,19,material(0x68776c),x,9.3,cz-20+(i%2)*30);
+   addSolid(x,cz-20+(i%2)*30,18,19,10);
    for(const dx of [-5,0,5])box(1.2,4,.2,material(0x59645f),x+dx,4.7,cz-10+(i%2)*30);
   }
   return;
@@ -779,14 +780,14 @@ function makeMoscowLandmark(kind,cx,cz){
    const x=cx+i*10.4;
    if(i===0)continue;
    const height=Math.abs(i)===1?17:13;
-   box(3.2,height,4.2,stone,x,height/2,gateZ);
+   box(3.2,height,4.2,stone,x,height/2,gateZ);addSolid(x,gateZ,3.3,4.3,height+.5);
    box(4.4,.85,5.5,trim,x,height+.45,gateZ);
    box(4,.6,5.1,stone,x,1,gateZ);
   }
   box(18,4,4.5,stone,cx,18,gateZ);
   createSign('ПАРК ГОРЬКОГО',cx,gateZ+4,'#e1c98b');
   for(const side of [-1,1]){
-   const wing=box(3.5,8,4,stone,cx+side*48,4,gateZ);wing.rotation.z=side*.04;
+   const wing=box(3.5,8,4,stone,cx+side*48,4,gateZ);wing.rotation.z=side*.04;addSolid(cx+side*48,gateZ,3.6,4.1,8.5);
    for(let j=0;j<3;j++)box(3,.8,5,trim,cx+side*(34+j*7),8.2,gateZ);
   }
   // Formal approach, flower beds, park paths and seating.
@@ -2821,7 +2822,7 @@ function zoomWorldMap(nextScale,clientX,clientY){
 const worldMapCanvas=$('worldMap');
 worldMapCanvas.addEventListener('pointerdown',e=>{
  if(e.button!==0)return;
- mapDragState={pointerId:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,moved:false};
+ mapSuppressClick=false;mapDragState={pointerId:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,moved:false};
  worldMapCanvas.setPointerCapture(e.pointerId);worldMapCanvas.style.cursor='grabbing';
 });
 worldMapCanvas.addEventListener('pointermove',e=>{
